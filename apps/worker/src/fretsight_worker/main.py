@@ -8,6 +8,7 @@ import signal
 import sys
 import threading
 import time
+import warnings
 
 from fretsight_worker import __version__, youtube
 from fretsight_worker.client import ApiClient, ApiRejected, ApiUnavailable
@@ -160,6 +161,12 @@ def _configure_logging(level: str) -> None:
     # One line per HTTP request is noise at this rate.
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
+    # Neither is a problem, but both look like one: basic-pitch lists the runtimes we do without,
+    # and pydub has old escape sequences that Python mentions when it first compiles them.
+    logging.getLogger().addFilter(
+        lambda record: "is not installed. If you plan to use" not in record.getMessage()
+    )
+    warnings.filterwarnings("ignore", category=SyntaxWarning, module=r".*pydub")
 
 
 def _hint(error: Exception) -> str:

@@ -6,11 +6,14 @@ shows up as a clear message on the song instead of stopping the worker.
 
 from __future__ import annotations
 
+import logging
 from importlib import import_module
 from typing import Any
 
 from fretsight_worker.settings import Settings, SettingsError
 from fretsight_worker.types import BeatTracker, ChordDetector, Separator, Stages
+
+log = logging.getLogger(__name__)
 
 _NEEDS_TORCH = {"demucs", "beat_this", "lv_chordia"}
 
@@ -31,7 +34,7 @@ def _pick_device(settings: Settings) -> str:
     if not chosen & _NEEDS_TORCH:
         return "cpu"
     try:
-        return _adapter("device", "pick_device")(settings.device)
+        device = _adapter("device", "pick_device")(settings.device)
     except ValueError as error:
         raise SettingsError(str(error)) from error
     except ModuleNotFoundError as error:
@@ -39,6 +42,8 @@ def _pick_device(settings: Settings) -> str:
             "The model packages are not installed. Run `uv sync --extra cpu` (or `--extra cuda`), "
             "or set PIPELINE=fixture to try Fretsight without them"
         ) from error
+    log.info("models run on %s", _adapter("device", "describe_device")(device))
+    return device
 
 
 def _separator(name: str, device: str) -> Separator:
