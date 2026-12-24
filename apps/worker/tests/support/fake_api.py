@@ -8,7 +8,14 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from fretsight_worker.contracts import Complete, Fail, Lease, LeaseRequest, Progress
+from fretsight_worker.contracts import (
+    Complete,
+    Fail,
+    InterpretRequest,
+    Lease,
+    LeaseRequest,
+    Progress,
+)
 
 TOKEN = "t" * 32
 
@@ -25,6 +32,11 @@ class JobState:
     gone: bool = False
     """Answer 409 from now on."""
     refuse_result: bool = False
+    refuse_tracks: bool = False
+    interpretation: bytes | None = None
+    """The body to answer `interpret` with. None = Astra is not available."""
+    interpret_seconds: float = 0
+    evidence: list[InterpretRequest] = field(default_factory=list)
     ended: threading.Event = field(default_factory=threading.Event)
     started: threading.Event = field(default_factory=threading.Event)
 
@@ -94,7 +106,14 @@ class FakeApi:
                 job.started.set()
             case "GET", ["source"]:
                 return (200, job.source) if job.source else (404, b"")
+            case "POST", ["interpret"]:
+                job.evidence.append(InterpretRequest.model_validate_json(body))
+                time.sleep(job.interpret_seconds)
+                if job.interpretation is not None:
+                    return 200, job.interpretation
             case "PUT", ["tracks", kind]:
+                if job.refuse_tracks:
+                    return 413, b""
                 job.tracks[kind] = body
             case "POST", ["complete"]:
                 if job.refuse_result:

@@ -10,17 +10,22 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from fretsight_worker.models.device import Movable, placed_on, run_on_device
+from fretsight_worker.models.device import Movable, run_model
+from fretsight_worker.models.download import Weights, fetch_checkpoint
 from fretsight_worker.models.loading import Lazy, package_version
 from fretsight_worker.models.pcm import Samples, read_stereo
 from fretsight_worker.models.progress import forward_only
 from fretsight_worker.models.stems import write_stems
 from fretsight_worker.types import Audio, Report, Stems
 
-# A pinned revision: the file names the class to build, so it must not change under us.
-REPOSITORY = "adefossez/HTDemucs-6s"
-REVISION = "3c5ee475be622df764938de97e4281a7b07ffa58"
-WEIGHTS = "5c90dfd2.safetensors"
+# Pinned by content: the file names the class to build, so it must not change under us.
+WEIGHTS = Weights(
+    name="htdemucs_6s-5c90dfd2.safetensors",
+    url="https://huggingface.co/adefossez/HTDemucs-6s/resolve"
+    "/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors",
+    sha256="d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411",
+    size=54_885_744,
+)
 
 STEMS = ("guitar", "vocals")
 OVERLAP = 0.25
@@ -59,9 +64,8 @@ class HtDemucs:
 
 def load_htdemucs() -> SegmentModel:
     from demucs.hf import load_safetensors_model
-    from huggingface_hub import hf_hub_download
 
-    model = load_safetensors_model(hf_hub_download(REPOSITORY, WEIGHTS, revision=REVISION))
+    model = load_safetensors_model(fetch_checkpoint(WEIGHTS))
     model.eval()
     return HtDemucs(model)
 
@@ -88,6 +92,9 @@ def separate_mix(model: SegmentModel, mix: Samples, report: Report) -> dict[str,
     starts = range(0, frames, int(segment * (1 - OVERLAP)))
     for done, start in enumerate(starts, start=1):
         output = model.predict(normalized, start)[keep]
+        if not np.isfinite(output).all():
+            # Some GPUs return garbage instead of failing. Raising lets the CPU have a try.
+            raise RuntimeError("The model returned values that are not numbers")
         end = start + output.shape[-1]
         total[..., start:end] += output * fade[: end - start]
         weight[start:end] += fade[: end - start]
@@ -112,11 +119,11 @@ class DemucsSeparator:
     def separate(self, audio: Audio, out_dir: Path, report: Report) -> Stems:
         report(0.0)
         mix = read_stereo(audio.path)
-        model, progress = self._model.get(), forward_only(report)
-
-        def work(device: str) -> dict[str, Samples]:
-            with placed_on(model, device):
-                return separate_mix(model, mix, progress)
-
-        stems, self.device_used = run_on_device(self._device, work, task="Separating the guitar")
+        progress = forward_only(report)
+        stems, self.device_used = run_model(
+            self._model,
+            self._device,
+            lambda model: separate_mix(model, mix, progress),
+            task="Separating the guitar",
+        )
         return write_stems(mix, guitar=stems["guitar"], vocals=stems["vocals"], out_dir=out_dir)

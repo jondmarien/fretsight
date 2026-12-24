@@ -31,6 +31,9 @@ _SPELLED_OUT = (
 )
 _DEGREES = {2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 10, 9: 2, 11: 5, 13: 9}
 
+_RAISED = (1, 6, 8)
+"""C#, F# and G#. As the root of a half-diminished chord nobody calls them Db, Gb and Ab."""
+
 _LETTER_STEPS = (0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6)
 """Letters from the root to a tone this many semitones above it."""
 
@@ -204,8 +207,10 @@ def transpose_symbol(symbol: str, semitones: int, *, flats: bool | None = None) 
     if chord is None:
         return symbol
     root_pc = (chord.root + semitones) % 12
-    if chord.quality.startswith(("dim", "°")):
-        # Diminished chords nearly always lead up into the next one: G#dim to Am.
+    if chord.quality.startswith(("dim", "°")) or (
+        chord.quality.startswith(("m7b5", "ø")) and root_pc in _RAISED
+    ):
+        # They nearly always lead up into the next chord: G#dim to Am, F#m7b5 to B7 or G.
         root = SHARP_NAMES[root_pc]
     elif flats is None:
         root = common_name(root_pc, minor=chord.minor)
@@ -229,6 +234,7 @@ def _bass_name(root: str, interval: int) -> str:
     return letter + {-1: "b", 0: "", 1: "#"}[offset]
 
 
-def key_uses_flats(tonic: str, mode: str) -> bool:
-    major = pitch_class(tonic) + (3 if mode == "minor" else 0)
-    return major % 12 in (0, 1, 3, 5, 8, 10)
+def key_uses_flats(tonic: str, mode: str) -> bool | None:
+    """None for C major and A minor, which borrow from both sides: Bb and Eb, but also F#m."""
+    major = (pitch_class(tonic) + (3 if mode == "minor" else 0)) % 12
+    return None if major == 0 else major in (1, 3, 5, 8, 10)

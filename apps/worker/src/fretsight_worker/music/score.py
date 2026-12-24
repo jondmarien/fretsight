@@ -9,6 +9,7 @@ from fretsight_worker.contracts import (
     Arrangement,
     Bar,
     ChordEvent,
+    Interpretation,
     Key,
     Section,
     SyncPoint,
@@ -17,6 +18,11 @@ from fretsight_worker.contracts import (
 )
 from fretsight_worker.music.arrange import arrange
 from fretsight_worker.music.grid import build_bars
+from fretsight_worker.music.interpretation import (
+    interpreted_chords,
+    interpreted_sections,
+    real_notes,
+)
 from fretsight_worker.music.key import find_key
 from fretsight_worker.music.quantize import quantize_notes, snap_chords
 from fretsight_worker.music.sections import find_sections
@@ -48,17 +54,29 @@ def build_score(
     chords: Sequence[RawChord],
     notes: Sequence[RawNote],
     duration_ms: float,
+    *,
+    interpretation: Interpretation | None = None,
 ) -> Score:
     """Bars, chords, a tuning and three arrangements from what the models heard.
+
+    An `interpretation` has the last word on chords, false notes and section names, and an opinion
+    on the tuning and the simplified versions. Its beats count in `grid.beats_ms` and its false
+    notes in `notes`, so both must be in the order in which they were sent.
 
     Never fails on poor input: missing beats, chords or notes give an emptier score and a warning.
     """
     warnings = []
     if len(grid.beats_ms) < 2:
         warnings.append("No steady beat was found, so the bars are an even grid.")
+    if interpretation:
+        notes = real_notes(notes, interpretation)
     bars, sync_points, tempo = build_bars(grid, duration_ms, notes)
+    if interpretation:
+        chords = interpreted_chords(interpretation, grid.beats_ms, chords, bars)
     events = snap_chords(chords, bars)
-    grid_notes = quantize_notes(notes, bars)
+    # An answer without false notes may just have nothing to say, so our own filter stays.
+    checked = interpretation is not None and bool(interpretation.falseNotes)
+    grid_notes = quantize_notes(notes, bars, checked=checked)
     key = find_key(events, grid_notes)
     if key:
         flats = key_uses_flats(key.tonic, key.mode)
@@ -71,15 +89,19 @@ def build_score(
     if not grid_notes:
         warnings.append("No guitar notes were found, so the original version is empty.")
 
-    suggestions = suggest(grid_notes, events, bars)
+    sections = interpreted_sections(interpretation, grid.beats_ms, bars) if interpretation else []
+    suggestions = suggest(
+        grid_notes, events, bars, hint=interpretation.tuningHint if interpretation else None
+    )
     tuning, capo = suggestions[0].tuning, suggestions[0].capo
-    arranged = arrange(grid_notes, events, bars, tuning, capo)
+    style = interpretation.style if interpretation else None
+    arranged = arrange(grid_notes, events, bars, tuning, capo, style=style)
     return Score(
         tempo_bpm=tempo,
         key=key,
         bars=bars,
         sync_points=sync_points,
-        sections=find_sections(events, bars),
+        sections=sections or find_sections(events, bars),
         chords=arranged.chords,
         tuning=tuning,
         capo=capo,

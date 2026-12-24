@@ -14,48 +14,41 @@ STRINGS = 6
 SILENT = -1
 _HIGHEST_HAND = 12
 """Hand positions tried while only open strings are played."""
+_OPEN_POSITIONS = 5
+"""Up to this fret open strings mix well with fretted ones."""
 _LIMIT = 160
 """States kept per group. Only six-note clusters come close."""
 
 
 @dataclass(frozen=True)
 class Weights:
-    """Costs in "fret shifts": 1.0 is about as bad as moving the hand one or two frets."""
+    """What a player would rather avoid. Only the proportions matter for the choice.
 
-    height: float = 0.11
-    """Per fret of hand position: open position first."""
-    open_string: float = -0.25
-    """Per open string: easier, and it keeps ringing."""
-    finger: float = 0.1
-    """Per finger. A barre counts as one finger ..."""
-    barre: float = 0.5
-    """... plus this."""
-    reach: float = 0.3
-    """Covering four frets."""
-    stretch: float = 2.5
+    Tuned on three of the six players of GuitarSet, within limits that a teacher would set: scales
+    and chords that fit in open position stay there, and a pinch keeps its melody on a thin string.
+    """
+
+    height: float = 0.025
+    """Per fret of hand position."""
+    open_string: float = -0.12
+    """Per open string: easier, and it keeps ringing ..."""
+    open_up_the_neck: float = 0.6
+    """... but it fits less with notes further up: per fret between those and the fifth."""
+    reach: float = 5.0
+    """Covering four frets at once."""
+    stretch: float = 7.0
     """Covering five frets, one finger stretched."""
-    gap: float = 0.25
-    """Per unplayed string inside a group: harder to pluck, impossible to strum."""
-    thin_bass: float = 0.5
-    """The bass of a wide group on one of the three thin strings."""
-    hint: float = 1.2
+    hint: float = 4.0
     """Per note away from the string a model or player chose."""
-    off_shape: float = 1.0
-    """Per note that the held chord has on another string."""
-    outside_shape: float = 0.15
-    """Per note the chord shape does not contain."""
-    away_from_shape: float = 0.1
-    """Per fret between the hand and the chord shape."""
-    move: float = 0.35
-    """Moving the hand at all ..."""
-    move_per_fret: float = 0.9
-    """... plus this per fret."""
-    cut: float = 0.7
-    """Per string whose sounding note is cut off by a different note."""
-    let_go: float = 0.6
-    """Per fretted note that stops ringing because the hand moves away."""
-    jump: float = 0.04
-    """Per string between consecutive single notes."""
+    off_shape: float = 0.15
+    """Per note played elsewhere than in the shape of the chord."""
+    move: float = 3.0
+    """Per fret the hand moves."""
+    cut: float = 1.8
+    """Per string whose sounding note is cut off by a different note. Much more would fit GuitarSet
+    even better, but the note lengths a model detects are not that reliable."""
+    wander: float = 2.0
+    """Per note that is struck again on another string."""
 
 
 @dataclass(frozen=True)
@@ -63,13 +56,7 @@ class Guide:
     """The chord shape the hand is probably holding."""
 
     frets: Frets
-    pitches: frozenset[int]
     weight: float
-
-    @property
-    def position(self) -> int:
-        fretted = [f for f in self.frets if f]
-        return min(fretted) if fretted else 1
 
 
 @dataclass(frozen=True)
@@ -81,8 +68,8 @@ class States:
     hands: np.ndarray
     """Fret under the index finger."""
     costs: np.ndarray
-    centre: np.ndarray
-    """Mean string index, for jumps between single notes."""
+    strings: dict[int, np.ndarray]
+    """For every pitch, the string it is played on in each state."""
 
 
 @dataclass(frozen=True)
@@ -129,10 +116,10 @@ class Positions:
             if guide:
                 cost += self._guide_cost(fingering.frets, guide)
             for hand in fingering.hands:
+                lowest = min((f for f in fingering.frets if f > 0), default=hand)
+                up = max(lowest - _OPEN_POSITIONS, 0) * fingering.frets.count(0)
                 total = cost + self.weights.height * (hand - 1)
-                if guide:
-                    away = abs(hand - guide.position)
-                    total += self.weights.away_from_shape * guide.weight * away
+                total += self.weights.open_up_the_neck * up
                 rows.append((round(total, 6), fingering.frets, hand))
         if not rows:
             return None
@@ -140,12 +127,14 @@ class Positions:
         rows.sort()
         del rows[_LIMIT:]
         frets = np.array([row[1] for row in rows], dtype=np.int64)
-        played = frets != SILENT
         return States(
             frets=frets,
             hands=np.array([row[2] for row in rows], dtype=np.int64),
             costs=np.array([row[0] for row in rows]),
-            centre=(played * np.arange(STRINGS)).sum(axis=1) / played.sum(axis=1),
+            strings={
+                pitch: np.argmax((frets != SILENT) & (frets + self.open == pitch), axis=1)
+                for pitch in set(pitches)
+            },
         )
 
     def _find(self, pitches: tuple[int, ...]) -> list[_Fingering]:
@@ -180,19 +169,11 @@ class Positions:
         if held is None:
             return None
         w = self.weights
-        played = [i for i, f in enumerate(frets) if f != SILENT]
-        cost = held.fingers * w.finger + frets.count(0) * w.open_string
-        cost += w.barre if held.barre else 0
-        cost += (played[-1] - played[0] - len(played) + 1) * w.gap
+        cost = frets.count(0) * w.open_string
         if held.reach == COMFORTABLE_REACH:
             cost += w.reach
         elif held.reach > COMFORTABLE_REACH:
             cost += w.stretch
-        if len(played) > 1:
-            pitches = [self.open[i] + frets[i] for i in played]
-            low = pitches.index(min(pitches))
-            if max(pitches) - min(pitches) > 7 and played[low] < 3:
-                cost += w.thin_bass
         if not held.lowest:
             hands = tuple(range(1, _HIGHEST_HAND + 1))
         else:
@@ -212,10 +193,7 @@ class Positions:
         return missed * self.weights.hint
 
     def _guide_cost(self, frets: tuple[int, ...], guide: Guide) -> float:
-        cost = 0.0
-        for string, fret in enumerate(frets):
-            if fret == SILENT or guide.frets[string] == fret:
-                continue
-            in_shape = self.open[string] + fret in guide.pitches
-            cost += self.weights.off_shape if in_shape else self.weights.outside_shape
-        return cost * guide.weight
+        elsewhere = sum(
+            1 for string, fret in enumerate(frets) if fret not in (SILENT, guide.frets[string])
+        )
+        return elsewhere * self.weights.off_shape * guide.weight

@@ -2,8 +2,8 @@
 
 The pipeline needs two entry points:
 
-- `score.build_score(grid, chords, notes, duration_ms) -> Score`: every musical field of a
-  `SongAnalysis` for a new song.
+- `score.build_score(grid, chords, notes, duration_ms, interpretation=None) -> Score`: every
+  musical field of a `SongAnalysis` for a new song.
 - `rearrange.rearrange(song, request) -> SongAnalysis`: the same song in another tuning, capo or
   key.
 

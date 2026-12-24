@@ -12,7 +12,16 @@ from typing import Any
 import httpx
 from pydantic import ValidationError
 
-from fretsight_worker.contracts import Complete, Fail, Lease, LeaseRequest, Progress, SongAnalysis
+from fretsight_worker.contracts import (
+    Complete,
+    Fail,
+    Interpretation,
+    InterpretRequest,
+    Lease,
+    LeaseRequest,
+    Progress,
+    SongAnalysis,
+)
 from fretsight_worker.types import JobCancelled, Report
 
 log = logging.getLogger(__name__)
@@ -20,6 +29,8 @@ log = logging.getLogger(__name__)
 # The API holds an idle lease request for up to 20 s.
 _LEASE_TIMEOUT = httpx.Timeout(10, read=40)
 _TRANSFER_TIMEOUT = httpx.Timeout(10, read=120, write=120)
+# Astra thinks for a while about a long song. The API should give up earlier and answer 204.
+_INTERPRET_TIMEOUT = httpx.Timeout(10, read=180, write=60)
 _CHUNK = 256 * 1024
 _RETRY_DELAYS = (0.5, 1, 2, 4, 8)
 # 408 is the API giving up on a body that arrived too slowly.
@@ -101,6 +112,26 @@ class ApiClient:
 
         self._retry(attempt)
 
+    def interpret(self, lease: Lease, evidence: InterpretRequest) -> Interpretation | None:
+        """One attempt only: each one that reaches Astra costs money."""
+        response = self._send(
+            lease,
+            "POST",
+            "interpret",
+            content=evidence.model_dump_json().encode(),
+            headers={"Content-Type": "application/json"},
+            timeout=_INTERPRET_TIMEOUT,
+        )
+        if response.status_code == httpx.codes.NO_CONTENT:
+            return None
+        try:
+            return Interpretation.model_validate_json(response.content)
+        except ValidationError:
+            # `from None`: the details would print the answer, which describes the user's song.
+            raise ApiRejected(
+                response.status_code, "interpret with an answer this worker version cannot read"
+            ) from None
+
     def upload_track(self, lease: Lease, kind: str, path: Path, report: Report) -> None:
         size = path.stat().st_size
         headers = {"Content-Type": "audio/mp4", "Content-Length": str(size)}
@@ -131,21 +162,24 @@ class ApiClient:
         """Like `fail`, but one quick attempt: used while shutting down."""
         self._send(lease, "POST", "fail", json=failure.model_dump(), timeout=3)
 
-    def _retry(self, attempt: Callable[[], None]) -> None:
+    def _retry(self, attempt: Callable[[], object]) -> None:
         for delay in _RETRY_DELAYS:
             try:
-                return attempt()
+                attempt()
             except ApiUnavailable as error:
                 log.warning("%s; trying again in %s s", error, delay)
                 self._sleep(delay)
-        return attempt()
+            else:
+                return
+        attempt()
 
-    def _send(self, lease: Lease, method: str, action: str, **options: Any) -> None:
+    def _send(self, lease: Lease, method: str, action: str, **options: Any) -> httpx.Response:
         headers = {**options.pop("headers", {}), "X-Lease-Token": lease.leaseToken}
         response = self._request(
             method, f"/jobs/{lease.jobId}/{action}", action, headers=headers, **options
         )
         _check_job(response, action)
+        return response
 
     def _request(self, method: str, path: str, action: str, **options: Any) -> httpx.Response:
         try:

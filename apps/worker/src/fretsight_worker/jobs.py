@@ -54,6 +54,10 @@ class JobRunner:
         except StageError as error:
             log.warning("%s failed: %s", name, error.code)
             self._fail(lease, _describe(error))
+        except ApiRejected as error:
+            # The same work would be refused again, so another attempt is wasted time.
+            log.error("%s failed: %s", name, error)  # noqa: TRY400 - the cause is in the message
+            self._fail(lease, Fail(code="analysis_failed", message=_GENERIC, retryable=False))
         except Exception:
             log.exception("%s crashed", name)
             self._fail(lease, Fail(code="analysis_failed", message=_GENERIC, retryable=True))
@@ -68,11 +72,7 @@ class JobRunner:
             job = Job(lease, folder, self._client, progress, self._media)
             analysis = self._pipeline.run(job)
             progress.check()
-            try:
-                self._client.complete(lease, analysis)
-            except ApiRejected as error:
-                # The same result would be refused again, so another attempt is wasted time.
-                raise StageError("analysis_failed", _GENERIC) from error
+            self._client.complete(lease, analysis)
 
     def _fail(self, lease: Lease, failure: Fail) -> None:
         try:

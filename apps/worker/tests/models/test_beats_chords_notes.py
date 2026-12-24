@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from fretsight_worker.models.basic_pitch import BasicPitchTranscriber
+from fretsight_worker.models.basic_pitch import BasicPitchTranscriber, join_windows
 from fretsight_worker.models.beat_this import BeatThisTracker
 from fretsight_worker.models.librosa_beats import strongest_phase
 from fretsight_worker.models.lv_chordia import FRAME_MS, LvChordiaDetector
@@ -85,6 +85,22 @@ def test_notes_are_clean_and_sorted(make_audio, recorder) -> None:
     ]
     assert type(notes[1].midi) is int
     assert report.values == [0.0, 0.4, 1.0]
+
+
+def test_doubtful_notes_are_kept_for_the_later_steps(make_audio, recorder) -> None:
+    def model(*_: object):
+        return [(0.1 * i, 0.1 * i + 0.05, 60, level) for i, level in enumerate((0.9, 0.3, 0.01))]
+
+    notes = BasicPitchTranscriber(load=lambda: model).transcribe(make_audio(), recorder())
+    assert [note.confidence for note in notes] == [0.9, 0.3, 0.01]
+
+
+def test_note_windows_join_up_to_the_last_moment() -> None:
+    # Windows of 172 frames overlap by 30, so each adds 142. Frames are numbered as they belong.
+    windows = np.stack([np.arange(172) - 15 + 142 * index for index in range(3)])[..., None]
+    joined = join_windows(windows.astype(np.float32), 2.5)
+    assert joined.shape == (355, 1)
+    assert np.array_equal(joined[:, 0], np.arange(355))
 
 
 @pytest.mark.parametrize("stage", ["beats", "chords", "notes"])

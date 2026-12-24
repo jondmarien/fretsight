@@ -14,6 +14,9 @@ from fretsight_worker.music.voicings import Voicing, voicings
 _OPTIONS = 40
 _COVERAGE = 10.0
 """A shape that contains every note played over the chord beats one that is this much cheaper."""
+_STRUCK_TOGETHER = 3
+"""Notes at once that show the shape itself. They count this many times, because one hand held
+them all. Notes one after the other may just as well be a melody around the shape."""
 
 
 def fit_shapes(
@@ -26,29 +29,31 @@ def fit_shapes(
     """Give every chord a diagram. One symbol keeps one shape through the song, so the hand and
     the diagrams stay predictable."""
     track = ChordTrack(chords, starts)
-    heard: dict[str, Counter[int]] = {}
+    heard: dict[str, list[tuple[int, float]]] = {}
+    notes = list(notes)
+    at_once = Counter(note.start for note in notes)
     for note in notes:
         chord = track.at(note.start)
         if chord:
-            heard.setdefault(chord.symbol, Counter())[note.midi] += 1
+            chordal = at_once[note.start] >= _STRUCK_TOGETHER
+            value = _COVERAGE * (_STRUCK_TOGETHER if chordal else 1)
+            heard.setdefault(chord.symbol, []).append((note.midi, value))
     shapes = {
-        symbol: _best_shape(symbol, heard.get(symbol, Counter()), tuning, capo)
+        symbol: _best_shape(symbol, heard.get(symbol, []), tuning, capo)
         for symbol in {c.symbol for c in chords}
     }
     return [c.model_copy(update={"shape": shapes[c.symbol]}) for c in chords]
 
 
 def _best_shape(
-    symbol: str, heard: Counter[int], tuning: Tuning, capo: int
+    symbol: str, heard: Sequence[tuple[int, float]], tuning: Tuning, capo: int
 ) -> list[int | None] | None:
-    total = heard.total()
+    """`heard` is every note over this chord and what it is worth when the shape contains it."""
 
     def cost(shape: Voicing) -> float:
-        if not total:
-            return shape.cost
         held = set(shape.pitches(tuning, capo).values())
-        covered = sum(count for midi, count in heard.items() if midi in held)
-        return shape.cost - _COVERAGE * covered / total
+        covered = sum(value for midi, value in heard if midi in held)
+        return shape.cost - covered / max(len(heard), 1)
 
     best = min(voicings(symbol, tuning, capo, _OPTIONS), key=cost, default=None)
     return list(best.frets) if best else None
@@ -80,7 +85,7 @@ def guide_for(
         # Rounded so that equal chords share their cached states.
         weight = round(max(chord.confidence, 0.3) * agreement**8, 1)
         frets = tuple(chord.shape) if chord.shape else ()
-        guides.append(Guide(frets, pitches[index], weight) if frets and weight else None)
+        guides.append(Guide(frets, weight) if frets and weight else None)
 
     def at(tick: int) -> Guide | None:
         index = track.index_at(tick)

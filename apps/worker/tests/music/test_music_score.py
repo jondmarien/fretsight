@@ -127,3 +127,9 @@ def test_repeated_chord_sequences_become_parts() -> None:
 
 def test_without_chords_there_are_no_sections() -> None:
     assert find_sections([], even_bars(8)) == []
+
+
+def test_a_part_that_ends_differently_is_still_the_same_part() -> None:
+    form = ["G", "D", "Em", "C", "C", "C", "D", "D", "G", "D", "Em", "D"]
+    sections = find_sections([chord(s, bar) for bar, s in enumerate(form)], even_bars(len(form)))
+    assert [s.name for s in sections] == ["Part A", "Part B", "Part A"]

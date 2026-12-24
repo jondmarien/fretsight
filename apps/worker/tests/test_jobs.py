@@ -103,6 +103,19 @@ def test_shutdown_hands_the_job_back(run) -> None:
     assert (failed.code, failed.retryable) == ("worker_lost", True)
 
 
+def test_refused_tracks_are_not_tried_again(run, api: tuple[FakeApi, str]) -> None:
+    """Minutes of work would end in the same refusal, three times."""
+
+    def work(job: Job) -> None:
+        api[0].jobs[job.lease.jobId].refuse_tracks = True
+        track = job.folder / "guitar.m4a"
+        track.write_bytes(b"audio")
+        job.client.upload_track(job.lease, "guitar", track, lambda _: None)
+
+    failed = run(work).failed
+    assert (failed.code, failed.retryable) == ("analysis_failed", False)
+
+
 def test_a_refused_result_is_not_tried_again(run) -> None:
     failed = run(lambda _: demo_song(), refuse_result=True).failed
     assert (failed.code, failed.retryable) == ("analysis_failed", False)

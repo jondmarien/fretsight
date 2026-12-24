@@ -19,7 +19,7 @@ from fretsight_worker.rearrange import run_rearrange
 from fretsight_worker.settings import SettingsError
 from fretsight_worker.types import Report
 
-_ANALYSIS_STAGES = ("beats", "chords", "notes", "arrange", "review")
+_ANALYSIS_STAGES = ("beats", "chords", "notes", "review", "arrange")
 _STEP_SECONDS = 0.1
 
 

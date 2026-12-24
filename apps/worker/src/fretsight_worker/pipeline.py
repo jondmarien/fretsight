@@ -3,34 +3,56 @@
 from __future__ import annotations
 
 import logging
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 from fretsight_worker.assemble import StageLog, assemble
-from fretsight_worker.contracts import SongAnalysis
+from fretsight_worker.contracts import Interpretation, InterpretRequest, SongAnalysis
+from fretsight_worker.interpreter import (
+    ApiInterpreter,
+    gather_evidence,
+    strongest,
+    sure_notes,
+)
 from fretsight_worker.job import Job
 from fretsight_worker.media import is_silent
 from fretsight_worker.music.score import build_score
 from fretsight_worker.rearrange import run_rearrange
-from fretsight_worker.types import Audio, JobCancelled, Reviewer, StageError, Stages, Stems
+from fretsight_worker.types import Audio, Interpreter, JobCancelled, StageError, Stages, Stems
 
 log = logging.getLogger(__name__)
 
 _NO_GUITAR_STEM = (
     "The guitar was not separated from the other instruments, so the tab may contain their notes."
 )
-_NO_REVIEW = "The optional review did not finish. This is the result without it."
+_NOT_INTERPRETED = "Astra did not check this song, so it may contain more wrong notes and chords."
+
+
+def ask_api(job: Job) -> Interpreter:
+    return ApiInterpreter(job.client, job.lease, job.check)
 
 
 class AnalysisPipeline:
-    def __init__(self, stages: Stages, *, ytdlp_enabled: bool) -> None:
+    def __init__(
+        self,
+        stages: Stages,
+        *,
+        ytdlp_enabled: bool,
+        interpreter: Callable[[Job], Interpreter] = ask_api,
+    ) -> None:
         self._stages = stages
         self._ytdlp_enabled = ytdlp_enabled
+        self._interpreter = interpreter
 
     def run(self, job: Job) -> SongAnalysis | None:
         if job.lease.kind == "rearrange":
             return run_rearrange(job)
         records = StageLog()
         audio = job.ingest(job.stage("ingest"), ytdlp_enabled=self._ytdlp_enabled)
+        # Before separating, which takes minutes.
+        if job.lease.kind == "analyze" and is_silent(audio.path):
+            raise StageError("no_audio", "This recording is silent.")
         stems = self._separate(job, audio, records)
         tracks = _tracks(audio, stems)
         song = None
@@ -48,8 +70,6 @@ class AnalysisPipeline:
             return separator.separate(audio, folder, report)
 
     def _analyze(self, job: Job, audio: Audio, stems: Stems, records: StageLog) -> SongAnalysis:
-        if is_silent(audio.path):
-            raise StageError("no_audio", "This recording is silent.")
         stages = self._stages
         report = job.stage("beats")
         with records.timed("beats", stages.beats):
@@ -60,31 +80,43 @@ class AnalysisPipeline:
         report = job.stage("notes")
         guitar = Audio(stems.guitar, audio.duration_ms) if stems.guitar else audio
         with records.timed("notes", stages.notes):
-            notes = stages.notes.transcribe(guitar, report)
+            notes = strongest(stages.notes.transcribe(guitar, report))
+
+        # The interpretation points at notes by index, so it always goes with this exact list.
+        evidence = gather_evidence(grid, chords, notes, audio.duration_ms)
+        interpretation = self._interpret(job, evidence, records)
+        if interpretation is None:
+            records.warn(_NOT_INTERPRETED)
+            notes = sure_notes(notes)
 
         job.stage("arrange")
         with records.timed("arrange"):
-            score = build_score(grid, chords, notes, audio.duration_ms)
+            score = build_score(
+                grid, chords, notes, audio.duration_ms, interpretation=interpretation
+            )
         if stems.guitar is None:
             records.warn(_NO_GUITAR_STEM)
-        song = assemble(job.lease, audio.duration_ms, score, records)
-        return self._review(job, stages.reviewer, song, audio, records) if stages.reviewer else song
+        return assemble(job.lease, audio.duration_ms, score, records)
 
-    def _review(
-        self, job: Job, reviewer: Reviewer, draft: SongAnalysis, audio: Audio, records: StageLog
-    ) -> SongAnalysis:
-        """An opinion on a finished result, so its failure must not cost the user the song."""
-        report = job.stage("review")
-        song = draft
+    def _interpret(
+        self, job: Job, evidence: InterpretRequest | None, records: StageLog
+    ) -> Interpretation | None:
+        """Better with it, fine without it: no failure here may cost the user the song."""
+        job.stage("review")
+        if evidence is None:
+            return None
+        started = time.monotonic()
+        interpreter = self._interpreter(job)
         try:
-            with records.timed("review", reviewer):
-                song = reviewer.review(draft, audio, report)
+            interpretation = interpreter.interpret(evidence)
         except JobCancelled:
             raise
         except Exception:
-            log.exception("the reviewer failed")
-            records.warn(_NO_REVIEW)
-        return records.attach(song)
+            log.exception("the interpreter failed")
+            return None
+        if interpretation:
+            records.record("interpret", started, interpreter)
+        return interpretation
 
 
 def _tracks(audio: Audio, stems: Stems) -> dict[str, Path]:

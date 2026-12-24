@@ -28,6 +28,17 @@ TUNINGS = {tuning.id: tuning for tuning in PRESETS}
         ("D/F#", "200232"),
         ("G/B", "x20003"),
         ("Fmaj7", "xx3210"),
+        ("Bm", "x24432"),
+        ("B", "x24442"),
+        ("Cm", "x35543"),
+        ("Gm", "355333"),
+        ("C#m", "x46654"),
+        ("Ab", "466544"),
+        ("Db", "x46664"),
+        ("Eb", "xx1343"),
+        ("A5", "x022xx"),
+        ("G5", "355xxx"),
+        ("D5", "xx023x"),
     ],
 )
 def test_the_first_choice_is_the_shape_everyone_learns(symbol: str, shape: str) -> None:
@@ -40,6 +51,13 @@ def test_a_capo_turns_a_barre_into_an_open_shape() -> None:
 
 def test_half_step_down_keeps_the_standard_shapes() -> None:
     assert written(voicings("Eb", TUNINGS["half-step-down"], 0)[0].frets) == "022100"
+
+
+def test_a_retuned_string_only_changes_the_shapes_that_use_it() -> None:
+    drop_d = TUNINGS["drop-d"]
+    assert written(voicings("C", drop_d, 0)[0].frets) == "x32010"
+    assert written(voicings("Bm", drop_d, 0)[0].frets) == "x24432"
+    assert written(voicings("E", drop_d, 0)[0].frets) != "022100"
 
 
 def test_open_tunings_use_their_open_strings() -> None:
@@ -66,6 +84,25 @@ def test_the_easy_version_avoids_the_full_barre() -> None:
         voicing = easy_voicing(symbol, STANDARD, 0)
         assert voicing is not None
         assert not voicing.barre, symbol
+
+
+@pytest.mark.parametrize(
+    ("symbol", "shape"),
+    [
+        ("Bm", "xx4432"),
+        ("Bb", "xx3331"),
+        ("Gm", "xx5333"),
+        ("F#m", "xx4222"),
+        ("F7", "xx3211"),
+        ("C", "x32010"),
+        ("G", "320003"),
+        ("A7", "x02020"),
+    ],
+)
+def test_the_easy_version_is_one_that_teachers_use(symbol: str, shape: str) -> None:
+    voicing = easy_voicing(symbol, STANDARD, 0)
+    assert voicing is not None
+    assert written(voicing.frets) == shape
 
 
 def test_no_chord_has_no_shape() -> None:

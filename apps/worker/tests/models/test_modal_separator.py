@@ -36,6 +36,7 @@ class FakeCall:
 
 class LocalSeparator:
     name, version = "local", "1"
+    device_used = "mps"
 
     def separate(self, audio, out_dir, report) -> Stems:
         report(1.0)
@@ -85,6 +86,22 @@ def test_a_remote_failure_uses_the_local_separator(make_audio, tmp_path: Path, c
         )
     assert stems == Stems(None, None, None)
     assert "secret-token" not in caplog.text
+
+
+def test_the_record_says_where_the_song_was_really_separated(make_audio, tmp_path: Path) -> None:
+    calls = iter([halves, RuntimeError(), halves])
+    remote = ModalSeparator(
+        LocalSeparator(), connect=lambda: lambda flac: separator_call(next(calls), flac)
+    )
+    devices = []
+    for _ in range(3):
+        remote.separate(make_audio(), tmp_path, lambda _: None)
+        devices.append(remote.device_used)
+    assert devices == ["modal", "mps", "modal"]
+
+
+def separator_call(reply: object, flac: bytes) -> FakeCall:
+    return FakeCall(reply(flac) if callable(reply) else reply)
 
 
 def test_without_a_fallback_it_can_be_retried(make_audio, tmp_path: Path) -> None:

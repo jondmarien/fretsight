@@ -32,9 +32,7 @@ class Settings(BaseSettings):
     separator: Literal["demucs", "modal", "none"] = "demucs"
     beat_tracker: Literal["beat_this", "librosa"] = "beat_this"
     chord_detector: Literal["lv_chordia", "template"] = "lv_chordia"
-    reviewer: Literal["none", "astra"] = "none"
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
-    openai_api_key: SecretStr | None = None
 
     ytdlp_enabled: bool = True
     ffmpeg_path: Path | None = None

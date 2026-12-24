@@ -2,7 +2,6 @@ import subprocess
 import sys
 
 import pytest
-from pydantic import SecretStr
 
 from fretsight_worker import registry
 from fretsight_worker.settings import Settings, SettingsError
@@ -16,7 +15,6 @@ def test_builds_the_defaults() -> None:
     stages = registry.build_stages(settings())
     names = [stages.separator.name, stages.beats.name, stages.chords.name, stages.notes.name]
     assert names == ["demucs-htdemucs_6s", "beat-this-final0", "lv-chordia", "basic-pitch-onnx"]
-    assert stages.reviewer is None
     assert stages.device == "cpu"
 
 
@@ -26,19 +24,11 @@ def test_builds_every_alternative() -> None:
             separator="modal",
             beat_tracker="librosa",
             chord_detector="template",
-            reviewer="astra",
-            openai_api_key=SecretStr("not-a-real-key"),
         )
     )
     names = [stages.separator.name, stages.beats.name, stages.chords.name]
     assert names == ["modal-htdemucs_6s", "librosa-beats", "chroma-templates"]
-    assert stages.reviewer is not None
     assert registry.build_stages(settings(separator="none")).separator.name == "none"
-
-
-def test_astra_needs_a_key() -> None:
-    with pytest.raises(SettingsError, match="OPENAI_API_KEY"):
-        registry.build_stages(settings(reviewer="astra", openai_api_key=None))
 
 
 def test_missing_model_packages_are_explained(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -49,6 +39,28 @@ def test_missing_model_packages_are_explained(monkeypatch: pytest.MonkeyPatch) -
         device="auto", separator="none", beat_tracker="librosa", chord_detector="template"
     )
     assert registry.build_stages(light).device == "cpu"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ImportError("DLL load failed while importing _C"),
+        OSError("[WinError 126] The specified module could not be found"),
+    ],
+)
+def test_a_broken_pytorch_is_not_called_missing(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    class Broken:
+        def find_spec(self, name: str, *_: object) -> None:
+            if name == "torch":
+                raise error
+
+    monkeypatch.delitem(sys.modules, "torch", raising=False)
+    monkeypatch.setattr(sys, "meta_path", [Broken(), *sys.meta_path])
+    with pytest.raises(SettingsError, match="installed but does not start") as caught:
+        registry.build_stages(settings(device="auto"))
+    assert "not installed" not in str(caught.value)
 
 
 def test_nothing_heavy_is_imported_up_front() -> None:

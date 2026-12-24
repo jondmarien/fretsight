@@ -1,6 +1,6 @@
 import pytest
 
-from fretsight_worker.music.theory import parse_chord, transpose_symbol
+from fretsight_worker.music.theory import key_uses_flats, parse_chord, transpose_symbol
 
 
 @pytest.mark.parametrize(
@@ -65,6 +65,9 @@ def test_the_slash_bass_belongs_to_the_chord() -> None:
         ("G#dim7", 0, True, "G#dim7"),
         ("C/Bb", 0, None, "C/Bb"),
         ("N.C.", 5, None, "N.C."),
+        ("Gbm7b5", 0, True, "F#m7b5"),
+        ("C#m7b5", 0, True, "C#m7b5"),
+        ("A#m7b5", 0, True, "Bbm7b5"),
         ("Dmaj7", -14, None, "Cmaj7"),
         ("Gm7b5add9add11add13b9/D", 1, None, "G#m"),
     ],
@@ -73,3 +76,18 @@ def test_transposes_and_spells(
     symbol: str, semitones: int, flats: bool | None, expected: str
 ) -> None:
     assert transpose_symbol(symbol, semitones, flats=flats) == expected
+
+
+@pytest.mark.parametrize(
+    ("tonic", "mode", "symbol", "expected"),
+    [
+        ("C", "major", "Gbm", "F#m"),
+        ("A", "minor", "A#", "Bb"),
+        ("F", "major", "A#", "Bb"),
+        ("D", "major", "Gbm", "F#m"),
+        ("E", "minor", "Gb7", "F#7"),
+        ("Db", "major", "F#", "Gb"),
+    ],
+)
+def test_the_key_decides_the_spelling(tonic: str, mode: str, symbol: str, expected: str) -> None:
+    assert transpose_symbol(symbol, 0, flats=key_uses_flats(tonic, mode)) == expected

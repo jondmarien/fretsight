@@ -1,7 +1,9 @@
 """The real pipeline with fake models, a real ffmpeg and the real music code."""
 
+import json
 import threading
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -69,14 +71,14 @@ class FakeNotes(Fake):
         return [RawNote(500 * i, 500 * i + 450, midi, 0.9) for i, midi in enumerate(pitches)]
 
 
-class BrokenReviewer(Fake):
-    def review(self, draft, audio, report):
-        raise RuntimeError("the service is down")
+class DoubtfulNotes(Fake):
+    """Every second note is a quiet one, two octaves above the rest."""
 
-
-class TitleReviewer(Fake):
-    def review(self, draft, audio, report):
-        return draft.model_copy(update={"tempoBpm": 121})
+    def transcribe(self, guitar: Audio, report) -> list[RawNote]:
+        return [
+            RawNote(500 * i, 500 * i + 450, 79 if i % 2 else 55, 0.35 if i % 2 else 0.9)
+            for i in range(16)
+        ]
 
 
 def stages(**changes: object) -> Stages:
@@ -89,17 +91,29 @@ def stages(**changes: object) -> Stages:
     return Stages(**(parts | changes))  # type: ignore[arg-type]
 
 
-def analyze(tmp_path: Path, chosen: Stages, *, kind: str = "analyze", quiet=False) -> JobState:
+def analyze(
+    tmp_path: Path,
+    chosen: Stages,
+    *,
+    kind: str = "analyze",
+    quiet: bool = False,
+    lease_seconds: int = 60,
+    pipeline: dict[str, Any] | None = None,
+    **api_behaviour: object,
+) -> JobState:
     time = np.arange(SECONDS * SAMPLE_RATE) / SAMPLE_RATE
     tone = np.zeros_like(time) if quiet else 0.3 * np.sin(2 * np.pi * 196 * time)
     upload = tmp_path / "upload.wav"
     write_wav(upload, np.stack([tone, tone], axis=1))
     with running_api() as (api, url):
-        state = api.add(make_lease(kind), upload.read_bytes())
+        lease = make_lease(kind, leaseSeconds=lease_seconds)
+        state = api.add(lease, upload.read_bytes())
+        for name, value in api_behaviour.items():
+            setattr(state, name, value)
         client = ApiClient(url, TOKEN, "tester")
         JobRunner(
             client,
-            AnalysisPipeline(chosen, ytdlp_enabled=False),
+            AnalysisPipeline(chosen, ytdlp_enabled=False, **(pipeline or {})),
             Media.from_settings(Settings(worker_token=TOKEN)),
             Workspace(tmp_path / "work"),
             threading.Event(),
@@ -122,7 +136,7 @@ def test_a_song_goes_through_every_stage(tmp_path: Path) -> None:
     assert set(state.tracks) == {"original", "instrumental", "guitarless", "guitar"}
     assert all(data[4:8] == b"ftyp" for data in state.tracks.values())
     assert state.stages == [
-        *("ingest", "separate", "beats", "chords", "notes", "arrange", "finish")
+        *("ingest", "separate", "beats", "chords", "notes", "review", "arrange", "finish")
     ]
     assert chosen.notes.heard == ["guitar.wav"]
 
@@ -148,18 +162,71 @@ def test_without_separation_the_mix_is_used_and_the_user_is_told(tmp_path: Path)
     assert any("not separated" in warning for warning in warnings)
 
 
-def test_a_broken_reviewer_costs_nothing_but_a_warning(tmp_path: Path) -> None:
-    state = analyze(tmp_path, stages(reviewer=BrokenReviewer()))
+def original_pitches(state: JobState) -> list[int]:
+    song = state.completed.analysis
+    original = next(item for item in song.arrangements if item.id == "original")
+    return [n.midi for bar in original.bars for beat in bar.beats for n in beat.notes]
+
+
+def interpretation(**changes: object) -> bytes:
+    empty = {"chords": [], "falseNotes": [], "sections": [], "tuningHint": None, "style": None}
+    return json.dumps(empty | changes).encode()
+
+
+def test_an_interpretation_shapes_the_song(tmp_path: Path) -> None:
+    answer = interpretation(
+        chords=[{"startBeat": 0, "symbol": "C"}, {"startBeat": 8, "symbol": "F"}],
+        falseNotes=[0, 4, 8, 12],
+    )
+    state = analyze(tmp_path, stages(), interpretation=answer)
+    song = state.completed.analysis
+    assert {chord.symbol for chord in song.chords} == {"C", "F"}
+    pitches = original_pitches(state)
+    assert 43 not in pitches
+    assert 55 in pitches
+    assert ("interpret", "astra") in [
+        (record.stage, record.implementation) for record in song.provenance.stages
+    ]
+    assert not any("Astra" in warning for warning in song.provenance.warnings)
+    assert [len(sent.notes) for sent in state.evidence] == [16]
+
+
+def test_astra_sees_doubtful_notes_and_decides_about_them(tmp_path: Path) -> None:
+    state = analyze(tmp_path, stages(notes=DoubtfulNotes()), interpretation=interpretation())
+    assert {note.confidence for note in state.evidence[0].notes} == {0.35, 0.9}
+    assert 79 in original_pitches(state)
+
+
+@pytest.mark.parametrize("answer", [None, b"nonsense"])
+def test_without_an_interpretation_doubtful_notes_go(tmp_path: Path, answer: bytes | None) -> None:
+    state = analyze(tmp_path, stages(notes=DoubtfulNotes()), interpretation=answer)
+    assert set(original_pitches(state)) == {55}
     provenance = state.completed.analysis.provenance
-    assert any("review" in warning for warning in provenance.warnings)
-    assert "review" not in [record.stage for record in provenance.stages]
-    assert "review" in state.stages
+    assert any("Astra did not check" in warning for warning in provenance.warnings)
+    assert "interpret" not in [record.stage for record in provenance.stages]
 
 
-def test_a_review_is_kept_and_recorded(tmp_path: Path) -> None:
-    song = analyze(tmp_path, stages(reviewer=TitleReviewer())).completed.analysis
-    assert song.tempoBpm == 121
-    assert song.provenance.stages[-1].stage == "review"
+def test_a_broken_interpreter_costs_nothing_but_a_warning(tmp_path: Path) -> None:
+    class Broken(Fake):
+        def interpret(self, evidence):
+            raise RuntimeError("a bug")
+
+    state = analyze(tmp_path, stages(), pipeline={"interpreter": lambda _: Broken()})
+    warnings = state.completed.analysis.provenance.warnings
+    assert any("Astra did not check" in warning for warning in warnings)
+
+
+def test_the_lease_stays_alive_while_astra_thinks(tmp_path: Path) -> None:
+    # A lease of 4 s means a heartbeat every second.
+    state = analyze(
+        tmp_path,
+        stages(),
+        lease_seconds=4,
+        interpretation=interpretation(),
+        interpret_seconds=3.5,
+    )
+    assert state.completed
+    assert [item.stage for item in state.progress].count("review") >= 4
 
 
 def test_a_separate_job_only_makes_tracks(tmp_path: Path) -> None:
@@ -171,5 +238,22 @@ def test_a_separate_job_only_makes_tracks(tmp_path: Path) -> None:
     assert chosen.notes.heard == []
 
 
-def test_silence_is_refused(tmp_path: Path) -> None:
-    assert analyze(tmp_path, stages(), quiet=True).failed.code == "no_audio"
+def test_silence_is_refused_before_the_long_work(tmp_path: Path) -> None:
+    state = analyze(tmp_path, stages(), quiet=True)
+    assert state.failed.code == "no_audio"
+    assert state.stages == ["ingest"]
+
+
+def test_a_locked_upload_does_not_fail_the_song(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Virus scanners on Windows hold new files open for a moment."""
+    unlink = Path.unlink
+
+    def locked(path: Path, **options: bool) -> None:
+        if path.name == "upload":
+            raise PermissionError(13, "The process cannot access the file")
+        unlink(path, **options)
+
+    monkeypatch.setattr(Path, "unlink", locked)
+    assert analyze(tmp_path, stages(), kind="separate").completed

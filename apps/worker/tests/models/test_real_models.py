@@ -8,16 +8,23 @@ on real songs: that is what the evaluation harness measures.
 
 from __future__ import annotations
 
+import math
 import pickle
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from fretsight_worker.models.basic_pitch import BasicPitchTranscriber
+from fretsight_worker.models.basic_pitch import HIGHEST_HZ, LOWEST_HZ, BasicPitchTranscriber
 from fretsight_worker.models.beat_this import BeatThisTracker
-from fretsight_worker.models.demucs import DemucsSeparator, load_htdemucs, separate_mix
+from fretsight_worker.models.demucs import (
+    DemucsSeparator,
+    load_htdemucs,
+    separate_mix,
+)
 from fretsight_worker.models.device import pick_device
 from fretsight_worker.models.librosa_beats import LibrosaBeatTracker
 from fretsight_worker.models.lv_chordia import LvChordiaDetector
@@ -190,6 +197,122 @@ def test_basic_pitch(clip: Clip, recorder) -> None:
     ]
     assert np.mean(found) > 0.7
     assert len(report.values) > 5
+
+
+def test_notes_are_those_of_the_package(clip: Clip) -> None:
+    from basic_pitch import FilenameSuffix, build_icassp_2022_model_path
+    from basic_pitch.inference import predict
+
+    path = build_icassp_2022_model_path(FilenameSuffix.onnx)
+    limits = {"minimum_frequency": LOWEST_HZ, "maximum_frequency": HIGHEST_HZ}
+    _, _, events = predict(clip.guitar.path, path, **limits)
+    expected = {
+        (round(start * 1000), int(pitch), round(float(level), 3))
+        for start, _, pitch, level, _ in events
+    }
+    ours = {
+        (round(note.start_ms), note.midi, round(note.confidence, 3))
+        for note in BasicPitchTranscriber().transcribe(clip.guitar, lambda _: None)
+    }
+    assert len(expected) > 50
+    assert expected <= ours
+
+
+def test_notes_are_found_until_the_end_of_a_long_song(clip: Clip, tmp_path: Path) -> None:
+    bars = read_stereo(clip.guitar.path)[:, : int((LEAD_IN + BARS * 4 * BEAT) * SAMPLE_RATE)]
+    song = np.tile(bars, 12)
+    write_stereo(tmp_path / "long.wav", song)
+    duration_ms = song.shape[1] * 1000 / SAMPLE_RATE
+    notes = BasicPitchTranscriber().transcribe(
+        Audio(tmp_path / "long.wav", duration_ms), lambda _: None
+    )
+    last_beat = duration_ms - BEAT * 1000
+    assert {n.midi for n in notes if abs(n.start_ms - last_beat) < 50} >= set(CHORDS["G7"][-3:])
+    assert max(note.end_ms for note in notes) <= duration_ms
+
+
+def ugly(kind: str) -> np.ndarray:
+    seconds = 1 if kind == "one second" else 5
+    frames = seconds * SAMPLE_RATE
+    if kind == "silence":
+        return np.zeros((2, frames))
+    if kind == "constant offset":
+        return np.full((2, frames), 0.5)
+    if kind == "single click":
+        click = np.zeros((2, frames))
+        click[:, frames // 2] = 1
+        return click
+    noise = np.random.default_rng(1).normal(0, 1, (2, frames))
+    return np.sign(noise) if kind == "clipped noise" else noise * 0.1
+
+
+@pytest.mark.parametrize(
+    "kind", ["silence", "constant offset", "single click", "clipped noise", "one second"]
+)
+def test_ugly_recordings_give_valid_results(kind: str, tmp_path: Path) -> None:
+    samples = ugly(kind)
+    write_stereo(tmp_path / "ugly.wav", samples.astype(np.float32))
+    duration = samples.shape[1] * 1000 / SAMPLE_RATE
+    audio = Audio(tmp_path / "ugly.wav", duration)
+
+    for tracker in (BeatThisTracker(), LibrosaBeatTracker()):
+        grid = tracker.track(audio, lambda _: None)
+        assert all(0 <= time <= duration for time in [*grid.beats_ms, *grid.downbeats_ms])
+        assert set(grid.downbeats_ms) <= set(grid.beats_ms)
+    for detector in (LvChordiaDetector(), TemplateChordDetector()):
+        chords = detector.detect(audio, NO_STEMS, lambda _: None)
+        assert all(0 <= chord.confidence <= 1 for chord in chords)
+        assert all(0 <= chord.start_ms < chord.end_ms <= duration for chord in chords)
+    for note in BasicPitchTranscriber().transcribe(audio, lambda _: None):
+        assert 0 <= note.start_ms < note.end_ms <= duration
+        assert math.isfinite(note.confidence)
+
+
+BROKEN_LIBRARY = """
+import sys
+from pathlib import Path
+from fretsight_worker.models.{module} import {adapter}
+from fretsight_worker.types import Audio, StageError, Stems
+
+class Broken:
+    def find_spec(self, name, *_):
+        if name == {package!r}:
+            raise {error}("cannot open shared object file")
+
+sys.meta_path.insert(0, Broken())
+audio = Audio(Path(sys.argv[1]), 1000.0)
+arguments = [audio, Stems(None, None, None)] if {method!r} == "detect" else [audio]
+try:
+    {adapter}().{method}(*arguments, lambda _: None)
+except StageError as error:
+    sys.stdout.write(f"{{error.retryable}} {{error.message}}")
+"""
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        "basic_pitch BasicPitchTranscriber transcribe onnxruntime ImportError",
+        "basic_pitch BasicPitchTranscriber transcribe soundfile OSError",
+        "lv_chordia LvChordiaDetector detect soundfile OSError",
+        "beat_this BeatThisTracker track torch OSError",
+        "librosa_beats LibrosaBeatTracker track soundfile OSError",
+        "template_chords TemplateChordDetector detect llvmlite OSError",
+    ],
+)
+def test_a_broken_library_is_named_as_such(make_audio, names: str) -> None:
+    module, adapter, method, package, error = names.split()
+    script = BROKEN_LIBRARY.format(
+        module=module, adapter=adapter, method=method, package=package, error=error
+    )
+    result = subprocess.run(  # noqa: S603 - our own interpreter and script
+        [sys.executable, "-c", script, str(make_audio().path)],
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert result.stdout.startswith("False "), result.stderr
+    assert "system library is missing" in result.stdout
 
 
 def test_real_checkpoints_hold_only_tensors() -> None:

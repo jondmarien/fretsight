@@ -113,3 +113,11 @@ def test_an_endless_recording_is_refused_politely() -> None:
     with pytest.raises(StageError) as error:
         build_bars(BeatGrid(times, times[::4]), 9000 * 500)
     assert error.value.code == "too_long"
+
+
+def test_the_cursor_follows_a_beat_that_comes_late_inside_a_bar() -> None:
+    times = beats(33)
+    times[6] += 120  # Beat 3 of the second bar of music.
+    _, points, _ = build_bars(BeatGrid(times, times[::4]), 19_000)
+    late = [(p.barIndex, p.position, p.ms) for p in points if p.position not in (0, 1)]
+    assert late == [(2, 0.5, times[6])]

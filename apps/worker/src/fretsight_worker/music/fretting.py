@@ -6,8 +6,7 @@ each state, moving from one to the next costs:
 
 - shifting the hand, more when there is little time;
 - cutting off a string that is still sounding;
-- letting go of a fretted note that is still sounding because the hand moves out of reach;
-- jumping across strings between single notes.
+- striking the same pitch again on another string.
 
 What is still sounding depends on the whole path, not only on the last state, so every state
 remembers the strings of its own best path. That is an approximation, and a good one.
@@ -68,7 +67,6 @@ class _Path:
 
     costs: np.ndarray
     states: States
-    single: bool
     start: int
     ring_end: np.ndarray
     ring_fret: np.ndarray
@@ -100,31 +98,48 @@ def place(
         groups.append((group, states))
     chosen, cost = _search(groups, np.array(positions.open), weights)
     by_key = {
-        note.key: Placement(int(string) + 1, int(frets[string]), note.midi)
+        key: placement
         for (group, _), frets in zip(groups, chosen, strict=True)
-        for note in group
-        for string in np.flatnonzero(frets != SILENT)
-        if positions.open[string] + frets[string] == note.midi
+        for key, placement in _placements(group, frets, positions.open)
     }
     return Placed(by_key, frozenset(moved - dropped), frozenset(dropped), cost)
+
+
+def _placements(
+    group: Sequence[Pluck], frets: np.ndarray, open_strings: Sequence[int]
+) -> list[tuple[int, Placement]]:
+    """Which note went where. Notes of a unison take their strings in order."""
+    strings: dict[int, list[int]] = {}
+    for string, (open_pitch, fret) in enumerate(zip(open_strings, frets.tolist(), strict=True)):
+        if fret != SILENT:
+            strings.setdefault(open_pitch + fret, []).append(string)
+    result = []
+    for note in group:
+        string = strings[note.midi].pop(0)
+        result.append((note.key, Placement(string + 1, int(frets[string]), note.midi)))
+    return result
 
 
 def _into_range(
     notes: Iterable[Pluck], positions: Positions, moved: set[int], dropped: set[int]
 ) -> list[Pluck]:
-    """Move notes the guitar does not have by octaves, and keep one note per pitch."""
-    by_pitch: dict[int, Pluck] = {}
+    """Move notes the guitar does not have by octaves. A moved note never doubles another one, but
+    a unison that was written on two strings stays when it is playable."""
+    by_pitch: dict[int, list[Pluck]] = {}
     # Notes that can stay go first, so a moved note never takes the place of a real one.
     for note in sorted(notes, key=lambda n: not positions.playable((n.midi,))):
         midi = positions.nearest_octave(note.midi)
-        if midi is None or midi in by_pitch:
+        same = by_pitch.get(midi, []) if midi is not None else []
+        if midi is None or (
+            same and (midi != note.midi or not positions.playable((midi,) * (len(same) + 1)))
+        ):
             dropped.add(note.key)
         elif midi == note.midi:
-            by_pitch[midi] = note
+            by_pitch.setdefault(midi, []).append(note)
         else:
             moved.add(note.key)
-            by_pitch[midi] = replace(note, midi=midi, string=None)
-    return [by_pitch[midi] for midi in sorted(by_pitch, reverse=True)]
+            by_pitch[midi] = [replace(note, midi=midi, string=None)]
+    return [note for midi in sorted(by_pitch, reverse=True) for note in by_pitch[midi]]
 
 
 def _thin_out(group: list[Pluck], positions: Positions, dropped: set[int]) -> list[Pluck]:
@@ -165,9 +180,9 @@ def _search(
         for note in group:
             ends[played & (states.frets + open_strings == note.midi)] = note.end
         if path is None:
-            path = _Path(states.costs, states, len(group) == 1, start, ends, states.frets)
+            path = _Path(states.costs, states, start, ends, states.frets)
             continue
-        steps = path.costs[:, None] + _transitions(path, states, start, len(group) == 1, weights)
+        steps = path.costs[:, None] + _transitions(path, states, start, weights)
         best = np.argmin(np.round(steps, 6), axis=0)
         back.append(best)
         held_end, held_fret = path.ring_end[best], path.ring_fret[best]
@@ -175,7 +190,6 @@ def _search(
         path = _Path(
             costs=steps[best, np.arange(len(best))] + states.costs,
             states=states,
-            single=len(group) == 1,
             start=start,
             ring_end=np.where(played, ends, np.where(held, held_end, 0)),
             ring_fret=np.where(played, states.frets, np.where(held, held_fret, SILENT)),
@@ -190,23 +204,21 @@ def _search(
     return rows[::-1], total
 
 
-def _transitions(
-    path: _Path, states: States, start: int, single: bool, weights: Weights
-) -> np.ndarray:
+def _transitions(path: _Path, states: States, start: int, weights: Weights) -> np.ndarray:
     """(previous states, states) cost of getting from one to the other."""
     distance = np.abs(path.states.hands[:, None] - states.hands[None, :])
     haste = min(max(_EIGHTH / (start - path.start), 0.4), 1.5)
-    cost = haste * (weights.move * (distance > 0) + weights.move_per_fret * distance)
+    cost = haste * weights.move * distance
 
     # How much of each ringing note would be lost, up to a quarter note.
     left = np.clip((path.ring_end - start) / TICKS_PER_QUARTER, 0, 1)[:, None, :]
     played = (states.frets != SILENT)[None, :, :]
     same = path.ring_fret[:, None, :] == states.frets[None, :, :]
     cost += weights.cut * (left * (played & ~same)).sum(axis=2)
-    reachable = _within_reach(path.ring_fret[:, None, :], states.hands[None, :, None])
-    cost += weights.let_go * (left * (~played & ~reachable)).sum(axis=2)
-    if single and path.single:
-        cost += weights.jump * np.abs(path.states.centre[:, None] - states.centre[None, :])
+
+    for pitch in path.states.strings.keys() & states.strings.keys():
+        before, after = path.states.strings[pitch], states.strings[pitch]
+        cost += weights.wander * (before[:, None] != after[None, :])
     return cost
 
 

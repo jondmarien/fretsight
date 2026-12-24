@@ -31,6 +31,12 @@ class StageLog:
         """Records the stage only if it succeeds. Without an implementation it is our own code."""
         started = time.monotonic()
         yield
+        self.record(stage, started, implementation)
+
+    def record(
+        self, stage: str, started: float, implementation: Implementation | None = None
+    ) -> None:
+        """`started` is a `time.monotonic()` value."""
         self._stages.append(
             StageRecord(
                 stage=stage,
@@ -53,10 +59,6 @@ class StageLog:
             stages=self._stages,
             warnings=warnings[:_MAX_WARNINGS],
         )
-
-    def attach(self, song: SongAnalysis) -> SongAnalysis:
-        provenance = self.provenance(song.provenance.warnings)
-        return song.model_copy(update={"provenance": provenance})
 
 
 def assemble(lease: Lease, duration_ms: float, score: Score, records: StageLog) -> SongAnalysis:

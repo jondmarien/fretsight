@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import subprocess
@@ -18,6 +19,8 @@ from fretsight_worker import guard
 DEFAULT_OUTPUT_LIMIT = 256 * 1024
 _POLL_SECONDS = 0.1
 _CHUNK = 64 * 1024
+_GUARD_SECONDS = 6
+"""How long the guard may take to kill a command. It gives up on stragglers after 5 s."""
 _SECRET_NAME = re.compile(r"TOKEN|SECRET|PASSWORD|API_?KEY|CREDENTIAL", re.IGNORECASE)
 
 
@@ -61,11 +64,25 @@ def run(
                 raise ProcessTimeout(f"{Path(command[0]).name} took more than {timeout:.0f} s")
     finally:
         if process.poll() is None:
-            guard.kill_tree(process.pid)
-            process.wait()
+            _stop(process)
         process.stdin.close()
         output, errors = stdout.finish(), stderr.finish()
     return Completed(process.returncode, output, errors)
+
+
+def _stop(process: subprocess.Popen[bytes]) -> None:
+    """Have the guard kill the command.
+
+    Killing the guard just as it starts the command would leave the command running unwatched.
+    """
+    assert process.stdin
+    with contextlib.suppress(OSError):
+        process.stdin.close()
+    try:
+        process.wait(_GUARD_SECONDS)
+    except subprocess.TimeoutExpired:
+        guard.kill_tree(process.pid)
+        process.wait()
 
 
 class _Collector:

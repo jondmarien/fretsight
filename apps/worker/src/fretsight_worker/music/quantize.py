@@ -63,8 +63,11 @@ class _Attack:
     notes: list[RawNote]
 
 
-def quantize_notes(notes: Sequence[RawNote], bars: Sequence[Bar]) -> list[GridNote]:
-    """Snap notes to sixteenths, in order of time and pitch. Ghost notes are left out.
+def quantize_notes(
+    notes: Sequence[RawNote], bars: Sequence[Bar], *, checked: bool = False
+) -> list[GridNote]:
+    """Snap notes to sixteenths, in order of time and pitch. Ghost notes are left out, unless
+    someone who knows more has `checked` the notes already.
 
     Notes that ring into the next bar end at the bar line.
     """
@@ -72,7 +75,7 @@ def quantize_notes(notes: Sequence[RawNote], bars: Sequence[Bar]) -> list[GridNo
     end_of_song = clock.starts[-1]
     attacks = [
         _Attack(clock.tick(min(n.start_ms for n in group)) / GRID_TICKS, group)
-        for group in _together(remove_ghosts(notes))
+        for group in _together(_usable(notes) if checked else remove_ghosts(notes))
     ]
     last_step = end_of_song // GRID_TICKS - 1
     attacks = [a for a in attacks if -0.5 <= a.at <= last_step + 0.75]
@@ -100,9 +103,9 @@ def quantize_notes(notes: Sequence[RawNote], bars: Sequence[Bar]) -> list[GridNo
     return [loudest[key] for key in sorted(loudest)]
 
 
-def remove_ghosts(notes: Sequence[RawNote]) -> list[RawNote]:
-    """Drop what a transcriber hears but nobody played: blips, very faint notes and overtones."""
-    usable = [
+def _usable(notes: Sequence[RawNote]) -> list[RawNote]:
+    """Notes that a guitar can play and that last long enough to be one."""
+    return [
         n
         for n in notes
         if math.isfinite(n.start_ms)
@@ -110,6 +113,11 @@ def remove_ghosts(notes: Sequence[RawNote]) -> list[RawNote]:
         and LOWEST_NOTE <= n.midi <= HIGHEST_NOTE
         and n.end_ms - n.start_ms >= _SHORTEST_NOTE_MS
     ]
+
+
+def remove_ghosts(notes: Sequence[RawNote]) -> list[RawNote]:
+    """Drop what a transcriber hears but nobody played: blips, very faint notes and overtones."""
+    usable = _usable(notes)
     if not usable:
         return []
     # Quiet recordings get lower confidence throughout, so the limit follows the song.

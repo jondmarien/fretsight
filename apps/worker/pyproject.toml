@@ -24,7 +24,6 @@ models = [
 ]
 youtube = ["yt-dlp[default,deno]"]
 modal = ["modal"]
-astra = ["openai"]
 eval = ["mir-eval", "jams"]
 
 [dependency-groups]
@@ -98,3 +97,10 @@ markers = ["ml: needs the models extra and downloaded weights"]
 
 [tool.ty.src]
 exclude = ["src/fretsight_worker/contracts.py"]
+
+[tool.ty.analysis]
+# Only present with the cpu, cuda or eval extra. CI checks types without them.
+allowed-unresolved-imports = [
+  "basic_pitch.**", "beat_this.**", "demucs.**", "librosa.**", "lv_chordia.**", "mir_eval.**",
+  "onnxruntime.**", "soundfile.**", "torch.**",
+]

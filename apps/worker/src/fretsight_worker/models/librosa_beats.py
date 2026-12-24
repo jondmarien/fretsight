@@ -1,14 +1,12 @@
 """Beat tracking without a neural network. Assumes four beats to the bar."""
 
-# ruff: noqa: PLC0415 - heavy packages load only when a song needs them
-
 from __future__ import annotations
 
 import numpy as np
 from numpy.typing import ArrayLike
 
 from fretsight_worker.models.device import run_on_device
-from fretsight_worker.models.loading import loading, package_version
+from fretsight_worker.models.loading import import_librosa, loading, package_version
 from fretsight_worker.types import Audio, BeatGrid, Report
 
 BEATS_PER_BAR = 4
@@ -25,7 +23,7 @@ class LibrosaBeatTracker:
     def track(self, audio: Audio, report: Report) -> BeatGrid:
         report(0.0)
         with loading("the beat tracker"):
-            import librosa
+            librosa = import_librosa()
 
         def work(_: str) -> tuple[list[float], list[float]]:
             samples, _rate = librosa.load(str(audio.path), sr=SAMPLE_RATE, mono=True)

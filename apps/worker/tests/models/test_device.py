@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import sys
+from types import SimpleNamespace
+
 import pytest
 
-from fretsight_worker.models.device import pick_device, placed_on, run_on_device
+from fretsight_worker.models.device import pick_device, placed_on, run_model, run_on_device
+from fretsight_worker.models.loading import Lazy
 from fretsight_worker.types import JobCancelled, StageError
 
 
@@ -81,3 +85,84 @@ def test_cpu_needs_no_torch_and_nonsense_is_refused() -> None:
     assert pick_device("cpu") == "cpu"
     with pytest.raises(ValueError, match="Unknown device"):
         pick_device("tpu")
+
+
+def fake_torch(monkeypatch: pytest.MonkeyPatch, *, cuda: bool, mps: bool) -> None:
+    torch = SimpleNamespace(
+        cuda=SimpleNamespace(is_available=lambda: cuda),
+        backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: mps)),
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch)
+
+
+@pytest.mark.parametrize(
+    ("cuda", "mps", "best"),
+    [(True, True, "cuda"), (True, False, "cuda"), (False, True, "mps"), (False, False, "cpu")],
+)
+def test_the_best_device_is_picked(monkeypatch, cuda: bool, mps: bool, best: str) -> None:
+    fake_torch(monkeypatch, cuda=cuda, mps=mps)
+    assert pick_device() == best
+    assert pick_device("cpu") == "cpu"
+
+
+def test_a_device_that_is_not_there_is_refused(monkeypatch) -> None:
+    fake_torch(monkeypatch, cuda=False, mps=True)
+    assert pick_device("mps") == "mps"
+    with pytest.raises(ValueError, match="'cuda' was requested"):
+        pick_device("cuda")
+
+
+class BrokenTorch:
+    """An import hook: PyTorch is installed but one of its libraries is not."""
+
+    def __init__(self, error: Exception) -> None:
+        self._error = error
+
+    def find_spec(self, name: str, *_: object) -> None:
+        if name == "torch":
+            raise self._error
+
+
+@pytest.mark.parametrize("error", [OSError("c10.dll not found"), ImportError("libgomp.so.1")])
+def test_a_broken_pytorch_is_explained_at_the_start(monkeypatch, error: Exception) -> None:
+    monkeypatch.delitem(sys.modules, "torch", raising=False)
+    monkeypatch.setattr(sys, "meta_path", [BrokenTorch(error), *sys.meta_path])
+    with pytest.raises(ValueError, match="installed but does not start"):
+        pick_device()
+
+
+def test_a_missing_pytorch_stays_a_missing_package(monkeypatch) -> None:
+    monkeypatch.setitem(sys.modules, "torch", None)
+    with pytest.raises(ModuleNotFoundError):
+        pick_device()
+
+
+class StuckOnGpu:
+    """After a hard CUDA error every later CUDA call fails, also the one that copies weights back"""
+
+    def __init__(self) -> None:
+        self.device = "cpu"
+
+    def move_to(self, device: str) -> None:
+        if self.device == "cuda":
+            raise RuntimeError("CUDA error: device-side assert triggered")
+        self.device = device
+
+    def run(self) -> str:
+        if self.device == "cuda":
+            raise RuntimeError("CUDA error: device-side assert triggered")
+        return "done"
+
+
+def test_a_model_stuck_on_a_broken_gpu_does_not_spoil_the_cpu() -> None:
+    model = Lazy(StuckOnGpu, "the model")
+    for _ in range(2):
+        assert run_model(model, "cuda", StuckOnGpu.run, task="T") == ("done", "cpu")
+
+
+def test_a_model_is_kept_between_songs() -> None:
+    loads: list[StuckOnGpu] = []
+    model = Lazy(lambda: loads.append(StuckOnGpu()) or loads[-1], "the model")
+    for _ in range(2):
+        run_model(model, "cpu", StuckOnGpu.run, task="T")
+    assert len(loads) == 1

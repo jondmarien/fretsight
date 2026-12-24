@@ -7,6 +7,7 @@ from pathlib import Path
 import psutil
 import pytest
 
+from fretsight_worker import guard
 from fretsight_worker.process import ProcessTimeout, run
 
 PYTHON = sys.executable
@@ -95,6 +96,24 @@ def test_check_can_stop_the_command(tmp_path: Path) -> None:
     assert wait_for(lambda: not is_running(read_pid(pid_file)))
 
 
+def test_the_guard_is_never_killed_while_it_starts_the_command(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """That left the command running with nobody watching it, about once in 70 cancels."""
+    killed: list[int] = []
+    monkeypatch.setattr(guard, "kill_tree", killed.append)
+
+    class Stop(Exception):
+        pass
+
+    def check() -> None:
+        raise Stop
+
+    with pytest.raises(Stop):  # before the guard has started anything
+        run([PYTHON, "-c", SPAWN_GRANDCHILD, tmp_path / "pid"], timeout=60, check=check)
+    assert killed == []
+
+
 def test_children_die_when_the_worker_is_killed(tmp_path: Path) -> None:
     pid_file = tmp_path / "pid"
     worker_code = (
@@ -111,9 +130,9 @@ def test_children_die_when_the_worker_is_killed(tmp_path: Path) -> None:
 
 def test_credentials_are_not_passed_on(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("WORKER_TOKEN", "hidden")
-    monkeypatch.setenv("OPENAI_API_KEY", "hidden")
+    monkeypatch.setenv("SOME_API_KEY", "hidden")
     monkeypatch.setenv("HTTPS_PROXY", os.environ.get("HTTPS_PROXY", "http://proxy.test"))
     result = run([PYTHON, "-c", "import os; print(sorted(os.environ))"], timeout=20)
     assert "WORKER_TOKEN" not in result.stdout
-    assert "OPENAI_API_KEY" not in result.stdout
+    assert "SOME_API_KEY" not in result.stdout
     assert "HTTPS_PROXY" in result.stdout

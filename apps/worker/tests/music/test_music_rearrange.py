@@ -73,6 +73,31 @@ def test_transposing_moves_notes_chords_and_key_once() -> None:
     assert back.suggestions != down.suggestions
 
 
+def test_suggestions_after_transposing_know_the_notes_that_did_not_fit() -> None:
+    song = demo_song()
+    lowest = min(n.midi for n in original_notes(song))
+    down = rearrange(song, request(capo=0, transpose=-(lowest - 38)))
+    # The low D had to move up an octave in standard tuning. Drop D has it.
+    standard = next(s for s in down.suggestions if (s.tuning.id, s.capo) == ("standard", 0))
+    assert standard.playable < 1
+
+
+def test_a_unison_on_two_strings_survives() -> None:
+    song = demo_song()
+    beat = song.arrangements[0].bars[1].beats[0]
+    # Fret 5 of the B string next to the open high E, both under the capo at 2.
+    unison = [
+        beat.notes[0].model_copy(update={"id": f"mine-{string}", "string": string, "fret": fret})
+        for string, fret in ((1, 0), (2, 5))
+    ]
+    beat.notes = [n.model_copy(update={"midi": 66, "edited": True}) for n in unison]
+    result = rearrange(song, request(DROP_D, 0))
+    kept = result.arrangements[0].bars[1].beats[0].notes
+    assert sorted(n.id for n in kept) == ["mine-1", "mine-2"]
+    assert [n.midi for n in kept] == [66, 66]
+    assert len({n.string for n in kept}) == 2
+
+
 def test_range_warnings_describe_the_latest_setup_only() -> None:
     song = demo_song()
     song.provenance.warnings.append("Something else")

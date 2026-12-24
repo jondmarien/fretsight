@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -59,7 +60,9 @@ class Job:
             max_ms=self.lease.maxDurationMs,
             check=self.check,
         )
-        raw.unlink()
+        # Only to save space. Virus scanners on Windows may still hold the file.
+        with contextlib.suppress(OSError):
+            raw.unlink()
         report(1.0)
         return audio
 

@@ -1,7 +1,5 @@
 """Chord detection by matching chroma against chord templates. Small, simple and less accurate."""
 
-# ruff: noqa: PLC0415 - heavy packages load only when a song needs them
-
 from __future__ import annotations
 
 import numpy as np
@@ -9,7 +7,7 @@ from numpy.typing import NDArray
 
 from fretsight_worker.models.chord_labels import NO_CHORD, frames_to_chords
 from fretsight_worker.models.device import run_on_device
-from fretsight_worker.models.loading import loading, package_version
+from fretsight_worker.models.loading import import_librosa, loading, package_version
 from fretsight_worker.types import Audio, RawChord, Report, Stems
 
 SAMPLE_RATE = 22_050
@@ -38,7 +36,7 @@ class TemplateChordDetector:
         # Drums and vocals blur the chroma, so prefer the isolated guitar when there is one.
         source = stems.guitar or audio.path
         with loading("the chord detector"):
-            import librosa
+            librosa = import_librosa()
 
         def work(_: str) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
             samples, _rate = librosa.load(str(source), sr=SAMPLE_RATE, mono=True)

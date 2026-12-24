@@ -10,7 +10,7 @@ from importlib import import_module
 from typing import Any
 
 from fretsight_worker.settings import Settings, SettingsError
-from fretsight_worker.types import BeatTracker, ChordDetector, Reviewer, Separator, Stages
+from fretsight_worker.types import BeatTracker, ChordDetector, Separator, Stages
 
 _NEEDS_TORCH = {"demucs", "beat_this", "lv_chordia"}
 
@@ -22,7 +22,6 @@ def build_stages(settings: Settings) -> Stages:
         beats=_beats(settings.beat_tracker, device),
         chords=_chords(settings.chord_detector, device),
         notes=_adapter("basic_pitch", "BasicPitchTranscriber")(),
-        reviewer=_reviewer(settings),
         device=device,
     )
 
@@ -34,8 +33,8 @@ def _pick_device(settings: Settings) -> str:
     try:
         return _adapter("device", "pick_device")(settings.device)
     except ValueError as error:
-        raise SettingsError(f"DEVICE: {error}") from error
-    except ImportError as error:
+        raise SettingsError(str(error)) from error
+    except ModuleNotFoundError as error:
         raise SettingsError(
             "The model packages are not installed. Run `uv sync --extra cpu` (or `--extra cuda`), "
             "or set PIPELINE=fixture to try Fretsight without them"
@@ -59,14 +58,6 @@ def _chords(name: str, device: str) -> ChordDetector:
     if name == "template":
         return _adapter("template_chords", "TemplateChordDetector")()
     return _adapter("lv_chordia", "LvChordiaDetector")(device)
-
-
-def _reviewer(settings: Settings) -> Reviewer | None:
-    if settings.reviewer == "none":
-        return None
-    if not settings.openai_api_key:
-        raise SettingsError("OPENAI_API_KEY: required when REVIEWER=astra")
-    return _adapter("astra", "AstraReviewer")(settings.openai_api_key.get_secret_value())
 
 
 def _adapter(module: str, name: str) -> Any:

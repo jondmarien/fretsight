@@ -13,8 +13,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fretsight_worker.models.chord_labels import frames_to_chords, to_symbol
-from fretsight_worker.models.device import Movable, placed_on, run_on_device
-from fretsight_worker.models.loading import Lazy, package_version
+from fretsight_worker.models.device import Movable, run_model
+from fretsight_worker.models.loading import Lazy, import_librosa, package_version
 from fretsight_worker.models.progress import forward_only, part
 from fretsight_worker.models.safe_load import load_checkpoint
 from fretsight_worker.types import Audio, RawChord, Report, Stems
@@ -101,6 +101,7 @@ def load_lv_chordia() -> ChordModel:
     from lv_chordia.extractors.xhmm_ismir import XHMMDecoder
     from lv_chordia.mir.common import CACHE_DATA_PATH
 
+    import_librosa()
     folder = Path(str(CACHE_DATA_PATH))
     networks = []
     for name in MODEL_NAMES[:MODEL_COUNT]:
@@ -130,15 +131,12 @@ class LvChordiaDetector:
     def detect(self, audio: Audio, stems: Stems, report: Report) -> list[RawChord]:
         """Uses the full mix, which the model was trained on, not the stems."""
         report(0.0)
-        model, progress = self._model.get(), forward_only(report)
-        progress(0.05)
-
-        def work(device: str) -> tuple[list[str], list[float]]:
-            with placed_on(model, device):
-                return model.label_frames(audio.path, part(progress, 0.05, 0.95))
-
-        (labels, confidence), self.device_used = run_on_device(
-            self._device, work, task="Finding the chords"
+        frames_done = part(forward_only(report), 0.05, 0.95)
+        (labels, confidence), self.device_used = run_model(
+            self._model,
+            self._device,
+            lambda model: model.label_frames(audio.path, frames_done),
+            task="Finding the chords",
         )
         symbols = {label: to_symbol(label) for label in set(labels)}
         report(1.0)

@@ -109,3 +109,9 @@ def test_repeated_detections_of_a_chord_are_joined() -> None:
 def test_a_label_we_cannot_show_becomes_no_chord() -> None:
     (event,) = snap_chords([RawChord(0, 2000, "C major?", 0.9)], even_bars(1))
     assert event.symbol == "N.C."
+
+
+def test_a_note_halfway_goes_to_the_stronger_place() -> None:
+    # 65 ms is a little past the middle between the beat and the first sixteenth.
+    assert [n.tick for n in quantize_notes([raw(65, 60)], even_bars(1))] == [0]
+    assert [n.tick for n in quantize_notes([raw(80, 60)], even_bars(1))] == [240]

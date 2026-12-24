@@ -4,6 +4,7 @@ import random
 import time
 
 import pytest
+from music.music_checks import written
 
 from fretsight_worker.contracts import Tuning
 from fretsight_worker.music.fretting import Placed, Pluck, place
@@ -31,9 +32,98 @@ def test_an_open_chord_is_played_in_open_position() -> None:
     assert positions(c_major) == [(1, 0), (2, 1), (3, 0), (4, 2), (5, 3)]
 
 
-def test_a_scale_stays_in_open_position() -> None:
-    placed = place(line(48, 50, 52, 53, 55, 57, 59, 60), STANDARD, 0)
-    assert positions(placed) == [(5, 3), (4, 0), (4, 2), (4, 3), (3, 0), (3, 2), (2, 0), (2, 1)]
+@pytest.mark.parametrize(
+    ("scale", "strings"),
+    [
+        ((48, 50, 52, 53, 55, 57, 59, 60), (5, 4, 4, 4, 3, 3, 2, 2)),
+        ((43, 45, 47, 48, 50, 52, 54, 55, 57, 59, 60, 62), (6, 5, 5, 5, 4, 4, 4, 3, 3, 2, 2, 2)),
+        ((40, 43, 45, 47, 50, 52, 55, 57, 59, 62, 64, 67), (6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1)),
+    ],
+    ids=["C major", "G major", "E minor pentatonic"],
+)  # fmt: skip
+def test_a_scale_stays_in_open_position(scale: tuple[int, ...], strings: tuple[int, ...]) -> None:
+    for up, expected in ((scale, strings), (scale[::-1], strings[::-1])):
+        assert tuple(string for string, _ in positions(place(line(*up), STANDARD, 0))) == expected
+
+
+@pytest.mark.parametrize(
+    ("pitches", "strings"),
+    [
+        ((48, 64), (5, 1)),
+        ((43, 67), (6, 1)),
+        ((45, 60), (5, 2)),
+        ((43, 59), (6, 2)),
+        ((50, 66), (4, 1)),
+        ((48, 60, 64), (5, 2, 1)),
+        ((40, 56, 64), (6, 3, 1)),
+        ((50, 62, 66), (4, 2, 1)),
+    ],
+)
+def test_a_pinch_keeps_the_melody_on_a_thin_string(
+    pitches: tuple[int, ...], strings: tuple[int, ...]
+) -> None:
+    """Players of GuitarSet strum compact chords. Fingerstyle must not be bent to fit that."""
+    placed = place(line(pitches), STANDARD, 0)
+    assert tuple(string for string, _ in positions(placed)) == strings
+
+
+@pytest.mark.parametrize(
+    ("pitches", "frets"),
+    [
+        ((40, 60, 65), "0xxx11"),
+        ((43, 48, 60), "33xx1x"),
+        ((53, 59, 62), "xx343x"),
+        ((48, 62, 67), "x3xx33"),
+        ((48, 55, 64), "x3x0x0"),
+        ((50, 57, 66), "xx02x2"),
+    ],
+)
+def test_three_note_chords_are_played_near_the_nut(pitches: tuple[int, ...], frets: str) -> None:
+    played = {p.string: p.fret for p in place(line(pitches), STANDARD, 0).by_key.values()}
+    assert written([played.get(string) for string in range(1, 7)]) == frets
+
+
+def test_neighbouring_frets_are_easier_than_a_wide_grip() -> None:
+    # E and high C at frets 9 and 8, not at 5 and 8.
+    assert positions(place(line(57, (64, 72)), STANDARD, 0)) == [(4, 7), (3, 9), (1, 8)]
+
+
+def test_a_note_struck_again_stays_on_its_string() -> None:
+    placed = positions(place(line(57, (43, 57, 71)), STANDARD, 0))
+    assert placed[0] == placed[2] == (4, 7)
+
+
+def test_the_hand_shifts_where_there_is_time() -> None:
+    # Fifth position, one note that both positions have, then open position.
+    def middle(first_gap: int, second_gap: int) -> int:
+        notes = [Pluck(i, 0, 240, m) for i, m in enumerate((45, 52, 57, 61, 64, 69))]
+        between, last = first_gap, first_gap + second_gap
+        notes.append(Pluck(6, between, between + 240, 62))
+        notes += [Pluck(7 + i, last, last + 240, m) for i, m in enumerate((41, 48, 53, 57, 60, 65))]
+        return place(notes, STANDARD, 0).by_key[6].fret
+
+    assert middle(240, 3840) > middle(3840, 240)
+
+
+def test_a_repeated_chord_keeps_its_fingering() -> None:
+    # An A7 at the fifth fret, then the same D twice. There is more time to move after the first.
+    a7, d, unknown = (45, 52, 55, 61), (50, 57, 62, 66), (None,) * 4
+    notes = [
+        Pluck(len(group) * 10 + i + at, at, at + 240, midi, string=string)
+        for at, group, strings in ((0, a7, (6, 5, 4, 3)), (240, d, unknown), (1920, d, unknown))
+        for i, (midi, string) in enumerate(zip(group, strings, strict=True))
+    ]  # fmt: skip
+    placed = place(notes, STANDARD, 0).by_key
+    first, again = ([placed[n.key] for n in notes if n.start == at] for at in (240, 1920))
+    assert first == again
+
+
+def test_open_strings_ring_under_a_melody_on_the_fifth_fret() -> None:
+    # From a folk picking take in G: the open G and B sound on under the melody.
+    picked = line((40, 59, 66), 59, (55, 69), 59, (43, 59, 66))
+    placed = place(picked, STANDARD, 0).by_key
+    played = {n.midi: (placed[n.key].string, placed[n.key].fret) for n in picked}
+    assert played == {40: (6, 0), 59: (2, 0), 66: (1, 2), 55: (3, 0), 69: (1, 5), 43: (6, 3)}
 
 
 def test_the_hand_stays_put_for_a_passage_up_the_neck() -> None:
@@ -55,8 +145,7 @@ def test_ringing_notes_get_their_own_strings() -> None:
 
 def test_a_held_chord_shape_decides_between_equal_positions() -> None:
     shape = (3, 3, 4, 5, 5, 3)  # G barre at the third fret.
-    pitches = frozenset(o + f for o, f in zip(STANDARD.strings, shape, strict=True))
-    guided = place(line(59, 62, 59, 62), STANDARD, 0, lambda _: Guide(shape, pitches, 1.0))
+    guided = place(line(59, 62, 59, 62), STANDARD, 0, lambda _: Guide(shape, 1.0))
     assert positions(guided) == [(3, 4), (2, 3), (3, 4), (2, 3)]
 
 
@@ -150,3 +239,11 @@ def test_a_dense_four_minute_song_is_fast() -> None:
     start = time.perf_counter()
     place(notes, STANDARD, 0)
     assert time.perf_counter() - start < 5
+
+
+def test_a_ringing_note_is_not_cut_off_by_its_neighbour() -> None:
+    # B and C both lie best on the second string, but then the B stops.
+    short = positions(place(line(59, 60), STANDARD, 0))
+    ringing = positions(place(line(59, 60, ring=4 * EIGHTH), STANDARD, 0))
+    assert [string for string, _ in short] == [2, 2]
+    assert len({string for string, _ in ringing}) == 2

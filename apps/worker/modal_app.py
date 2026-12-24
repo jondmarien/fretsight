@@ -19,7 +19,7 @@ image = (
     modal.Image.debian_slim(python_version="3.12")
     .uv_pip_install(
         "demucs==4.1.0",
-        "huggingface-hub",
+        "httpx",
         "numpy",
         "pydantic",
         "safetensors",
@@ -27,9 +27,8 @@ image = (
         "torch==2.16.0",
     )
     .add_local_python_source("fretsight_worker", copy=True)
+    # The weights become part of the image, so a cold start downloads nothing.
     .run_function(download_weights)
-    # The weights are in the image now, so a cold start never waits for Hugging Face.
-    .env({"HF_HUB_OFFLINE": "1"})
 )
 
 app = modal.App(APP_NAME, image=image)

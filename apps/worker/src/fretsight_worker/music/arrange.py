@@ -8,7 +8,9 @@ from dataclasses import dataclass
 from fretsight_worker.contracts import Arrangement, Bar, ChordEvent, TabBar, Tuning
 from fretsight_worker.music.fretting import Placed, Pluck, place
 from fretsight_worker.music.guide import fit_shapes, guide_for
-from fretsight_worker.music.simplify import simple_picking, simple_strumming
+from fretsight_worker.music.patterns import Style
+from fretsight_worker.music.picking import RICH_PICKING, simple_picking
+from fretsight_worker.music.strumming import RICH_STRUMMING, simple_strumming
 from fretsight_worker.music.tab import plucks, tab_bars
 from fretsight_worker.music.timeline import bar_starts
 from fretsight_worker.types import GridNote
@@ -28,12 +30,16 @@ def arrange(
     bars: Sequence[Bar],
     tuning: Tuning,
     capo: int,
+    *,
+    style: Style | None = None,
 ) -> Arranged:
     """Original, simple picking and simple strumming."""
     placed, shaped = assign(plucks(notes, bar_starts(bars)), chords, bars, tuning, capo)
     original = tab_bars(notes, placed.by_key, bars)
     return Arranged(
-        all_three(original, shaped, bars, tuning, capo), shaped, range_warnings(placed, len(notes))
+        all_three(original, shaped, bars, tuning, capo, style=style),
+        shaped,
+        range_warnings(placed, len(notes)),
     )
 
 
@@ -57,12 +63,22 @@ def all_three(
     bars: Sequence[Bar],
     tuning: Tuning,
     capo: int,
+    *,
+    style: Style | None = None,
 ) -> list[Arrangement]:
     return [
         Arrangement(id="original", name="Original", bars=original),
-        simple_picking(original, chords, bars, tuning, capo),
-        simple_strumming(chords, bars, tuning, capo),
+        simple_picking(original, chords, bars, tuning, capo, style=style),
+        simple_strumming(original, chords, bars, tuning, capo, style=style),
     ]
+
+
+def style_of(arrangements: Sequence[Arrangement]) -> Style | None:
+    """The style the simplified versions were made for. Only their names remember it."""
+    names = {arrangement.name for arrangement in arrangements}
+    if RICH_PICKING in names:
+        return "fingerpicking"
+    return "strumming" if RICH_STRUMMING in names else None
 
 
 def range_warnings(placed: Placed, total: int) -> list[str]:

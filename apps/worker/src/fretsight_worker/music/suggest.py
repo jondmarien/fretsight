@@ -12,7 +12,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 
-from fretsight_worker.contracts import Bar, ChordEvent, Tuning, TuningSuggestion
+from fretsight_worker.contracts import Bar, ChordEvent, Tuning, TuningHint, TuningSuggestion
 from fretsight_worker.music.fretting import Pluck, place
 from fretsight_worker.music.guide import fit_shapes, guide_for
 from fretsight_worker.music.tab import plucks
@@ -31,7 +31,7 @@ _COMFORTABLE_FRET = 15
 
 # Points off for effort before the first note. Retuning is a hurdle, a high capo changes the sound.
 _RETUNING = {
-    "standard": 0, "half-step-down": 13, "full-step-down": 16, "drop-d": 9, "drop-c": 18,
+    "standard": 0, "half-step-down": 15, "full-step-down": 18, "drop-d": 9, "drop-c": 18,
     "dadgad": 15, "open-g": 16, "open-d": 17, "open-e": 19, "open-c": 20,
 }  # fmt: skip
 _CUSTOM_TUNING = 6
@@ -41,8 +41,11 @@ _CHORD_EFFORT = 7.0
 _OUT_OF_RANGE = 220.0
 _OPEN_STRINGS = 10.0
 _FINGERING = 9.0
+_HINT = 5.0
+"""An outside opinion only decides between setups that are about equally easy."""
 _BEST = 100.0
 _FULL_RANGE = 0.995
+_MOSTLY_PLAYABLE = 0.9
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,8 @@ class _Setup:
     tuning: Tuning
     capo: int
     song: _Song
+    hint: str | None = None
+    """Why someone else thinks the song was played like this."""
 
     @property
     def open_pitches(self) -> tuple[int, ...]:
@@ -96,6 +101,7 @@ class _Setup:
     @cached_property
     def quick_score(self) -> float:
         score = _BEST - _RETUNING.get(self.tuning.id, _CUSTOM_TUNING) - _CAPO[self.capo]
+        score += _HINT if self.hint else 0
         score -= _OUT_OF_RANGE * (1 - self.playable)
         score += _OPEN_STRINGS * (min(self.open_share, 0.6) - 0.6 if self.song.pitches else 0)
         return score - _CHORD_EFFORT * self._chord_effort
@@ -110,7 +116,8 @@ class _Setup:
         guide = guide_for(shaped, song.starts, song.sample, self.tuning, self.capo)
         placed = place(song.sample, self.tuning, self.capo, guide)
         groups = len({note.start for note in song.sample})
-        return self.quick_score - _FINGERING * max(placed.cost / groups, 0)
+        lost = len(placed.dropped) / len(song.sample)
+        return self.quick_score - _FINGERING * max(placed.cost / groups, 0) - _OUT_OF_RANGE * lost
 
     @property
     def _chord_effort(self) -> float:
@@ -137,10 +144,12 @@ def suggest(
     chords: Sequence[ChordEvent],
     bars: Sequence[Bar],
     custom: Tuning | None = None,
+    hint: TuningHint | None = None,
 ) -> list[TuningSuggestion]:
     """The best setups, easiest first, always at least one.
 
-    A `custom` tuning competes with the presets and is always part of the answer.
+    A `custom` tuning competes with the presets and is always part of the answer. A `hint` gives
+    its setup a small bonus and is shown with its reason, unless many notes do not fit.
     """
     starts = bar_starts(bars)
     symbols = Counter[str]()
@@ -154,26 +163,34 @@ def suggest(
             _suggestion(plain, _BEST, ["The usual starting point: no notes or chords to compare"])
         ]
 
-    setups = _distinct(song, [*PRESETS, *([custom] if custom else [])])
+    setups = _distinct(song, [*PRESETS, *([custom] if custom else [])], hint)
     finalists = setups[:_FINGERED]
-    ranked = sorted(finalists, key=lambda s: -round(s.score, 6))
-    chosen = ranked[:SUGGESTIONS]
     # The guitar as it hangs on the wall is always worth knowing about.
     plain = next(s for s in setups if s.open_pitches == tuple(STANDARD.strings))
-    if plain not in chosen and plain.playable > 0.9:
-        chosen[-1] = plain
-    if custom and not any(s.tuning.strings == custom.strings for s in chosen):
-        own = max(
-            (s for s in setups if s.tuning.strings == custom.strings), key=lambda s: s.quick_score
-        )
-        chosen = [*chosen[: SUGGESTIONS - 1], own]
+    wanted = [s for s in setups if (s is plain or s.hint) and s.playable > _MOSTLY_PLAYABLE]
+    if custom:
+        own = [s for s in setups if s.tuning.strings == custom.strings]
+        best = max([s for s in own if s in finalists] or own[:1], key=lambda s: s.score)
+        wanted += [best] if best not in wanted else []
+    others = sorted((s for s in finalists if s not in wanted), key=lambda s: -round(s.score, 6))
+    chosen = [*wanted, *others[: max(0, SUGGESTIONS - len(wanted))]]
     chosen.sort(key=lambda s: -round(s.score, 6))
     return [_suggestion(s, s.score, _reasons(s)) for s in chosen]
 
 
-def _distinct(song: _Song, tunings: Sequence[Tuning]) -> list[_Setup]:
+def _distinct(song: _Song, tunings: Sequence[Tuning], hint: TuningHint | None) -> list[_Setup]:
     """All setups, best first, one per set of open strings."""
-    setups = [_Setup(tuning, capo, song) for tuning in tunings for capo in range(HIGHEST_CAPO + 1)]
+
+    def reason(tuning: Tuning, capo: int) -> str | None:
+        if hint is None or (hint.tuningId, hint.capo) != (tuning.id, capo):
+            return None
+        return " ".join(hint.reason.split()) or None
+
+    setups = [
+        _Setup(tuning, capo, song, reason(tuning, capo))
+        for tuning in tunings
+        for capo in range(HIGHEST_CAPO + 1)
+    ]
     setups.sort(key=lambda s: -round(s.quick_score, 6))
     unique: dict[tuple[int, ...], _Setup] = {}
     for setup in setups:
@@ -198,7 +215,7 @@ def _shape_names(setup: _Setup) -> list[str]:
 
 
 def _reasons(setup: _Setup) -> list[str]:
-    reasons = []
+    reasons = [setup.hint] if setup.hint else []
     names = dict(zip(setup.shapes, _all_names(setup), strict=True))
     if names:
         easy = [n for s, n in names.items() if (v := setup.shapes[s]) and v.open_position]

@@ -18,12 +18,13 @@ from support.fake_api import TOKEN, FakeApi, JobState, running_api
 from support.jobs import demo_song, make_lease, short_song
 
 from fretsight_worker import main as worker
-from fretsight_worker.contracts import SongAnalysis
+from fretsight_worker.client import ApiClient
+from fretsight_worker.contracts import Lease, SongAnalysis
 from fretsight_worker.media import Media, write_wav
 from fretsight_worker.settings import Settings
 from fretsight_worker.types import SAMPLE_RATE
 
-ALL_STAGES = ["ingest", "separate", "beats", "chords", "notes", "arrange", "review", "finish"]
+ALL_STAGES = ["ingest", "separate", "beats", "chords", "notes", "review", "arrange", "finish"]
 DROP_D = {"id": "drop-d", "name": "Drop D", "strings": [64, 59, 55, 50, 45, 38]}
 
 
@@ -179,6 +180,25 @@ def test_waits_for_an_api_that_is_down(
         finished(api[0].add(make_lease("rearrange")))
 
 
+def test_a_lane_survives_an_unexpected_error(
+    api: tuple[FakeApi, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lease, broken = ApiClient.lease, threading.Event()
+
+    def flaky(self: ApiClient, kinds: list[str]) -> Lease | None:
+        if not broken.is_set():
+            broken.set()
+            raise RuntimeError("nobody expected this")
+        return lease(self, kinds)
+
+    monkeypatch.setattr(worker, "LANES", {"light": ["rearrange"]})
+    monkeypatch.setattr(worker, "_FIRST_RETRY", 0.05)
+    monkeypatch.setattr(ApiClient, "lease", flaky)
+    with running_worker(api[1], tmp_path / "work"):
+        finished(api[0].add(make_lease("rearrange")))
+    assert broken.is_set()
+
+
 def start_process(url: str, folder: Path, **env: str) -> subprocess.Popen[bytes]:
     own_group = (
         {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
@@ -242,6 +262,16 @@ def test_only_a_later_second_signal_skips_the_clean_exit(monkeypatch: pytest.Mon
     finally:
         for number, handler in original.items():
             signal.signal(number, handler)
+
+
+def test_an_unusable_work_folder_is_a_clear_message(tmp_path: Path) -> None:
+    taken = tmp_path / "work"
+    taken.write_bytes(b"a file, not a folder")
+    process = start_process("http://127.0.0.1:9", taken)
+    _, errors = process.communicate(timeout=30)
+    assert process.returncode == 2
+    assert b"WORK_DIR" in errors
+    assert b"Traceback" not in errors
 
 
 def test_bad_configuration_stops_at_once_with_a_clear_message(tmp_path: Path) -> None:

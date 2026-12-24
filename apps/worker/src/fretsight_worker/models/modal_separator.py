@@ -57,7 +57,6 @@ def connect() -> Spawn:
 
 class ModalSeparator:
     name = "modal-htdemucs_6s"
-    device_used = "modal"
 
     def __init__(
         self,
@@ -67,6 +66,7 @@ class ModalSeparator:
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.version = package_version("modal")
+        self.device_used = "modal"
         self._fallback = fallback
         self._connect = connect
         self._clock = clock
@@ -86,7 +86,10 @@ class ModalSeparator:
                 raise StageError(
                     "analysis_failed", "The remote separation service failed.", retryable=True
                 ) from None
-            return self._fallback.separate(audio, out_dir, progress)
+            stems = self._fallback.separate(audio, out_dir, progress)
+            self.device_used = getattr(self._fallback, "device_used", "cpu")
+            return stems
+        self.device_used = "modal"
         return write_stems(mix, guitar=stems["guitar"], vocals=stems["vocals"], out_dir=out_dir)
 
     def _separate_remotely(self, mix: Samples, report: Report) -> dict[str, Samples]:

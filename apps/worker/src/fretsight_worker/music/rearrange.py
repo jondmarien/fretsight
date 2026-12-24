@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from dataclasses import replace
 
 from fretsight_worker.contracts import Request, SongAnalysis, TabBar, TabBeat, Tuning
-from fretsight_worker.music.arrange import all_three, assign, range_warnings
+from fretsight_worker.music.arrange import all_three, assign, range_warnings, style_of
 from fretsight_worker.music.fretting import Placement, Pluck
 from fretsight_worker.music.key import transpose_key
 from fretsight_worker.music.suggest import suggest
@@ -49,7 +50,9 @@ def rearrange(song: SongAnalysis, request: Request) -> SongAnalysis:
 
     suggestions = song.suggestions
     if shift:
-        suggestions = suggest(grid_notes(bars), shaped, song.bars, custom=_custom(request.tuning))
+        # From the pitches as they should sound, not as they were folded into this tuning.
+        wanted = [replace(note, midi=note.midi + shift) for note in grid_notes(original)]
+        suggestions = suggest(wanted, shaped, song.bars, custom=_custom(request.tuning))
     kept = [w for w in song.provenance.warnings if not _EARLIER_WARNING.match(w)]
     provenance = song.provenance.model_copy(update={"warnings": (found + kept)[:_MAX_WARNINGS]})
     return song.model_copy(
@@ -60,7 +63,14 @@ def rearrange(song: SongAnalysis, request: Request) -> SongAnalysis:
             "capo": request.capo,
             "transpose": request.transpose,
             "suggestions": suggestions,
-            "arrangements": all_three(bars, shaped, song.bars, request.tuning, request.capo),
+            "arrangements": all_three(
+                bars,
+                shaped,
+                song.bars,
+                request.tuning,
+                request.capo,
+                style=style_of(song.arrangements),
+            ),
             "provenance": provenance,
         }
     )

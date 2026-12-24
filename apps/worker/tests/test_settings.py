@@ -17,7 +17,7 @@ def test_defaults_match_the_design() -> None:
     assert settings.pipeline == "real"
     assert settings.ytdlp_enabled
     assert (settings.separator, settings.beat_tracker) == ("demucs", "beat_this")
-    assert (settings.chord_detector, settings.reviewer) == ("lv_chordia", "none")
+    assert settings.chord_detector == "lv_chordia"
     assert settings.fixture_song.is_file()
 
 

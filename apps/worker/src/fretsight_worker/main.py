@@ -57,8 +57,12 @@ class Lane(threading.Thread):
             asked_at = time.monotonic()
             try:
                 lease = self._client.lease(self._kinds)
-            except (ApiUnavailable, ApiRejected) as error:
-                log.warning("%s; trying again in %.0f s%s", error, retry, _hint(error))
+            except Exception as error:
+                # Whatever it was, a lane that ends here would leave its songs waiting forever.
+                if isinstance(error, (ApiUnavailable, ApiRejected)):
+                    log.warning("%s; trying again in %.0f s%s", error, retry, _hint(error))
+                else:
+                    log.exception("asking for work failed; trying again in %.0f s", retry)
                 self._stop_event.wait(retry)
                 retry = min(_LAST_RETRY, retry * 2)
                 continue
@@ -85,7 +89,10 @@ def serve(settings: Settings, stop: threading.Event) -> bool:
     """Work until `stop` is set. False if a job did not stop in time."""
     media = Media.from_settings(settings)
     pipeline = build_pipeline(settings)
-    workspace = Workspace(settings.work_dir)
+    try:
+        workspace = Workspace(settings.work_dir)
+    except OSError as error:
+        raise SettingsError(f"WORK_DIR: cannot be used ({error.strerror})") from error
     client = ApiClient(
         str(settings.api_url),
         settings.worker_token.get_secret_value(),

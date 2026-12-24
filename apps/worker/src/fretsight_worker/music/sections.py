@@ -43,11 +43,14 @@ def find_sections(chords: Sequence[ChordEvent], bars: Sequence[Bar]) -> list[Sec
         sections.insert(0, ("Intro", 0, first))
     if last < len(bars):
         sections.append(("Outro", last, len(bars)))
-    if len(sections) > MAX_SECTIONS:
-        return []
+    return section_list(sections) if len(sections) <= MAX_SECTIONS else []
+
+
+def section_list(parts: Sequence[tuple[str, int, int]]) -> list[Section]:
+    """From (name, first bar, end)."""
     return [
         Section(id=f"sec-{i}", name=name, startBar=start, endBar=end)
-        for i, (name, start, end) in enumerate(sections)
+        for i, (name, start, end) in enumerate(parts)
     ]
 
 

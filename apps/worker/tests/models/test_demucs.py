@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from fretsight_worker.models.demucs import DemucsSeparator, separate_mix
+from fretsight_worker.models.loading import downloading
 from fretsight_worker.models.pcm import read_stereo
 from fretsight_worker.types import JobCancelled, StageError
 
@@ -92,6 +93,18 @@ def test_a_broken_gpu_falls_back_to_the_cpu(make_audio, tmp_path: Path, recorder
     assert report.values == sorted(report.values)
 
 
+def test_a_gpu_that_returns_garbage_falls_back_to_the_cpu(make_audio, tmp_path: Path) -> None:
+    class Garbage(FakeModel):
+        def predict(self, mix: np.ndarray, start: int) -> np.ndarray:
+            output = super().predict(mix, start)
+            return output * np.nan if self.device == "mps" else output
+
+    separator = DemucsSeparator("mps", load=Garbage)
+    stems = separator.separate(make_audio(noise(3000)), tmp_path / "out", lambda _: None)
+    assert stems.guitar is not None
+    assert separator.device_used == "cpu"
+
+
 def test_running_out_of_memory_everywhere_is_a_stage_error(make_audio, tmp_path: Path) -> None:
     separator = DemucsSeparator("cuda", load=lambda: FakeModel(broken_on=("cuda", "cpu")))
     with pytest.raises(StageError, match="Separating the guitar"):
@@ -107,7 +120,8 @@ def test_the_model_is_loaded_once_and_a_failed_download_can_be_retried(
         nonlocal attempts
         attempts += 1
         if attempts == 1:
-            raise ConnectionError("https://example.invalid/?token=abc")
+            with downloading():
+                raise ConnectionError("https://example.invalid/?token=abc")
         return FakeModel()
 
     separator = DemucsSeparator(load=load)
