@@ -21,7 +21,7 @@ models = [
   "lv-chordia==1.1.0",
   "onnxruntime",
   "safetensors",
-  "setuptools<81", # resampy, used by basic-pitch, still imports pkg_resources
+  "setuptools<85", # resampy, used by basic-pitch, still imports pkg_resources
 ]
 youtube = ["yt-dlp[default,deno]"]
 modal = ["modal"]
