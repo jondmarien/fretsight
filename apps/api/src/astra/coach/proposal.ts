@@ -11,7 +11,6 @@ import {
 import { chordTones, findUnplayable, NO_CHORD } from "@fretsight/score";
 import { z } from "zod";
 import type { ApplyEdits } from "../../songs/service.ts";
-import { findBlockedStrings } from "./hand.ts";
 import { barLength, barText, type DraftBeat, parseBeat } from "./notation.ts";
 import type { BarRange } from "./song-text.ts";
 
@@ -60,8 +59,7 @@ export function buildProposal(
     ...barEdits(bars, scope.arrangement),
     ...chordEdits(answer.chords, scope, problems),
   ];
-  const unplayable = findUnplayable(bars);
-  problems.push(...new Set(unplayable.length > 0 ? unplayable : findBlockedStrings(bars)));
+  problems.push(...new Set(findUnplayable(bars)));
   if (edits.length > MAX_EDITS) problems.push("There are too many changes at once.");
   if (problems.length === 0 && edits.length > 0) problems.push(...applyProblems(edits, scope));
   return { edits, problems: problems.slice(0, MAX_PROBLEMS) };

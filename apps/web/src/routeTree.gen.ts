@@ -233,7 +233,9 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellIndexRoute: AuthedShellIndexRoute,
 };
 
-const AuthedShellRouteWithChildren = AuthedShellRoute._addFileChildren(AuthedShellRouteChildren);
+const AuthedShellRouteWithChildren = AuthedShellRoute._addFileChildren(
+  AuthedShellRouteChildren,
+);
 
 interface AuthedRouteChildren {
   AuthedShellRoute: typeof AuthedShellRouteWithChildren;
@@ -245,7 +247,8 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedSongsSongIdRoute: AuthedSongsSongIdRoute,
 };
 
-const AuthedRouteWithChildren = AuthedRoute._addFileChildren(AuthedRouteChildren);
+const AuthedRouteWithChildren =
+  AuthedRoute._addFileChildren(AuthedRouteChildren);
 
 const rootRouteChildren: RootRouteChildren = {
   AuthedRoute: AuthedRouteWithChildren,

@@ -14,10 +14,9 @@ test("records from the microphone", async ({ player: page }) => {
 
 test("explains a file that is not audio", async ({ player: page }) => {
   await upload(page, "notes.mp3", Buffer.from("just some text, not music\n".repeat(200)));
-  await expect(page.getByTestId("song-failed")).toBeVisible();
-  await expect(page.getByTestId("song-failed")).not.toContainText(
-    /ffmpeg|ffprobe|traceback|\/tmp/i,
-  );
+  const status = page.getByTestId("song-status");
+  await expect(status).toHaveAttribute("data-status", "failed");
+  await expect(status).not.toContainText(/ffmpeg|ffprobe|traceback|\/tmp/i);
 });
 
 test("rejects links that are not YouTube videos", async ({ player: page }) => {

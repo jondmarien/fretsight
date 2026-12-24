@@ -1,6 +1,7 @@
 import type { AstraRun, Interpretation, InterpretRequest } from "@fretsight/schema";
 import type { JobService, LeaseCredentials } from "../../jobs/service.ts";
 import { errorFields } from "../../log.ts";
+import { sha256 } from "../../security.ts";
 import type { AstraAccounts } from "../accounts.ts";
 import type { AstraDeps } from "../session.ts";
 import { runInterpretation } from "./run.ts";
@@ -25,10 +26,12 @@ export class Interpreter {
     evidence: InterpretRequest,
   ): Promise<Interpretation | null> {
     const { jobs } = this.deps;
-    const song = jobs.beginInterpretation(lease);
+    const evidenceHash = sha256(JSON.stringify(evidence));
+    const song = jobs.beginInterpretation(lease, evidenceHash);
+    if (song?.known) return song.known;
     if (!song || !isWorthAsking(evidence)) return null;
     const { run, interpretation } = await this.#ask(song, evidence, () => jobs.isLeased(lease));
-    jobs.finishInterpretation(lease, song.songId, run);
+    jobs.finishInterpretation(lease, song.songId, run, { evidenceHash, interpretation });
     return interpretation;
   }
 

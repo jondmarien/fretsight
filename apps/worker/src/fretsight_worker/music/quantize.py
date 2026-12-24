@@ -63,11 +63,8 @@ class _Attack:
     notes: list[RawNote]
 
 
-def quantize_notes(
-    notes: Sequence[RawNote], bars: Sequence[Bar], *, checked: bool = False
-) -> list[GridNote]:
-    """Snap notes to sixteenths, in order of time and pitch. Ghost notes are left out, unless
-    someone who knows more has `checked` the notes already.
+def quantize_notes(notes: Sequence[RawNote], bars: Sequence[Bar]) -> list[GridNote]:
+    """Snap notes to sixteenths, in order of time and pitch. Ghost notes are left out.
 
     Notes that ring into the next bar end at the bar line.
     """
@@ -75,7 +72,7 @@ def quantize_notes(
     end_of_song = clock.starts[-1]
     attacks = [
         _Attack(clock.tick(min(n.start_ms for n in group)) / GRID_TICKS, group)
-        for group in _together(_usable(notes) if checked else remove_ghosts(notes))
+        for group in _together(remove_ghosts(notes))
     ]
     last_step = end_of_song // GRID_TICKS - 1
     attacks = [a for a in attacks if -0.5 <= a.at <= last_step + 0.75]

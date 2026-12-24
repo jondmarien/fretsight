@@ -96,12 +96,12 @@ def test_false_notes_are_dropped_by_their_place_in_the_input() -> None:
     assert len(pitches(read)) == len(NOTES)
 
 
-def test_a_quiet_octave_it_did_not_call_false_stays() -> None:
-    # Our own filter takes this for an overtone. The interpretation looked at it and kept it.
+def test_our_own_filters_still_count_when_it_answers() -> None:
+    # Measured on GuitarSet: each finds false notes the other misses.
     notes = [*NOTES, note(0, 67, confidence=0.4)]
     assert pitches(score_of(None, notes)).count(67) == 8
     read = interpretation(falseNotes=[4])
-    assert pitches(score_of(read, notes)).count(67) == 9
+    assert pitches(score_of(read, notes)).count(67) == 8
 
 
 def pitches(score: Score) -> list[int]:

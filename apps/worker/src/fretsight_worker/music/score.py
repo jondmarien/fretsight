@@ -26,7 +26,7 @@ from fretsight_worker.music.interpretation import (
 from fretsight_worker.music.key import find_key
 from fretsight_worker.music.quantize import quantize_notes, snap_chords
 from fretsight_worker.music.sections import find_sections
-from fretsight_worker.music.suggest import suggest
+from fretsight_worker.music.suggest import starting_setup, suggest
 from fretsight_worker.music.theory import NO_CHORD, key_uses_flats, transpose_symbol
 from fretsight_worker.types import BeatGrid, RawChord, RawNote
 
@@ -74,9 +74,7 @@ def build_score(
     if interpretation:
         chords = interpreted_chords(interpretation, grid.beats_ms, chords, bars)
     events = snap_chords(chords, bars)
-    # An answer without false notes may just have nothing to say, so our own filter stays.
-    checked = interpretation is not None and bool(interpretation.falseNotes)
-    grid_notes = quantize_notes(notes, bars, checked=checked)
+    grid_notes = quantize_notes(notes, bars)
     key = find_key(events, grid_notes)
     if key:
         flats = key_uses_flats(key.tonic, key.mode)
@@ -93,7 +91,8 @@ def build_score(
     suggestions = suggest(
         grid_notes, events, bars, hint=interpretation.tuningHint if interpretation else None
     )
-    tuning, capo = suggestions[0].tuning, suggestions[0].capo
+    start = starting_setup(suggestions)
+    tuning, capo = start.tuning, start.capo
     style = interpretation.style if interpretation else None
     arranged = arrange(grid_notes, events, bars, tuning, capo, style=style)
     return Score(

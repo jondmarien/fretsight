@@ -13,10 +13,10 @@ from fretsight_worker.interpreter import (
     ApiInterpreter,
     gather_evidence,
     strongest,
-    sure_notes,
 )
 from fretsight_worker.job import Job
 from fretsight_worker.media import is_silent
+from fretsight_worker.music.interpretation import sure_notes
 from fretsight_worker.music.score import build_score
 from fretsight_worker.rearrange import run_rearrange
 from fretsight_worker.types import Audio, Interpreter, JobCancelled, StageError, Stages, Stems

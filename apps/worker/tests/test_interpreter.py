@@ -16,8 +16,8 @@ from fretsight_worker.interpreter import (
     ApiInterpreter,
     gather_evidence,
     strongest,
-    sure_notes,
 )
+from fretsight_worker.music.interpretation import sure_notes
 from fretsight_worker.progress import ShuttingDown
 from fretsight_worker.types import BeatGrid, RawChord, RawNote
 

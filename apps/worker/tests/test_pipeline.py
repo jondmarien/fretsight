@@ -191,10 +191,10 @@ def test_an_interpretation_shapes_the_song(tmp_path: Path) -> None:
     assert [len(sent.notes) for sent in state.evidence] == [16]
 
 
-def test_astra_sees_doubtful_notes_and_decides_about_them(tmp_path: Path) -> None:
+def test_astra_sees_doubtful_notes_but_cannot_vouch_for_them(tmp_path: Path) -> None:
     state = analyze(tmp_path, stages(notes=DoubtfulNotes()), interpretation=interpretation())
     assert {note.confidence for note in state.evidence[0].notes} == {0.35, 0.9}
-    assert 79 in original_pitches(state)
+    assert 79 not in original_pitches(state)
 
 
 @pytest.mark.parametrize("answer", [None, b"nonsense"])

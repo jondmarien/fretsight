@@ -44,6 +44,8 @@ _FINGERING = 9.0
 _HINT = 5.0
 """An outside opinion only decides between setups that are about equally easy."""
 _BEST = 100.0
+_CLEARLY_EASIER = 8.0
+"""On GuitarSet, all of it played without a capo, this keeps capos to keys such as Eb and Ab."""
 _FULL_RANGE = 0.995
 _MOSTLY_PLAYABLE = 0.9
 
@@ -176,6 +178,19 @@ def suggest(
     chosen = [*wanted, *others[: max(0, SUGGESTIONS - len(wanted))]]
     chosen.sort(key=lambda s: -round(s.score, 6))
     return [_suggestion(s, s.score, _reasons(s)) for s in chosen]
+
+
+def starting_setup(suggestions: Sequence[TuningSuggestion]) -> TuningSuggestion:
+    """What the tab uses until the player decides: the easiest setup, if it is clearly easier.
+
+    Another tuning or a capo is a guess about the recording, and most songs need neither.
+    """
+    best = suggestions[0]
+    plain = next(
+        (s for s in suggestions if s.tuning.id == STANDARD.id and s.capo == 0 and s.playable > 0),
+        best,
+    )
+    return best if best.score - plain.score > _CLEARLY_EASIER else plain
 
 
 def _distinct(song: _Song, tunings: Sequence[Tuning], hint: TuningHint | None) -> list[_Setup]:

@@ -17,9 +17,18 @@ _UNCONFIRMED = 0.5
 """Confidence of a chord that our own model heard differently."""
 
 
+_SURE_ENOUGH = 0.4
+
+
+def sure_notes(notes: Sequence[RawNote]) -> list[RawNote]:
+    """Without the notes the model itself doubts. Removes about a quarter of the false ones."""
+    return [note for note in notes if note.confidence >= _SURE_ENOUGH]
+
+
 def real_notes(notes: Sequence[RawNote], interpretation: Interpretation) -> list[RawNote]:
+    """Without the notes that Astra or the model doubts: each finds false notes the other misses."""
     false = set(interpretation.falseNotes)
-    return [note for i, note in enumerate(notes) if i not in false]
+    return sure_notes([note for i, note in enumerate(notes) if i not in false])
 
 
 def interpreted_chords(

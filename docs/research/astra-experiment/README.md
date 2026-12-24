@@ -5,4 +5,7 @@ They are throwaway code with hard-coded scratch paths; the real version belongs 
 
 - `evidence/`: output of our local models. Based on [GuitarSet](https://zenodo.org/records/3371780) recordings (CC BY 4.0).
 - `answers/`: `ears` = audio only, `evidence` = audio and evidence, `blind` = evidence without audio.
-- `spending.json`: every paid call. **$1.06 of Jon's $5 is used. The scripts refuse to pass $4.50 in total.** Carry this number over.
+- `spending.json`: the calls of this first experiment, $1.06.
+- `product/`: the finished product on 22 other recordings, and three answers of the coach on the demo song. $0.67.
+
+**In total about $1.73 of Jon's $5 is used.** Carry this number over.

@@ -2,6 +2,7 @@ import type {
   AstraRun,
   AstraStatus,
   ErrorCode,
+  Interpretation,
   JobKind,
   JobStage,
   RearrangeRequest,
@@ -21,6 +22,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import type { HiddenNote } from "../songs/hidden-notes.ts";
 
 const date = (name: string) => integer(name, { mode: "timestamp_ms" });
 
@@ -125,6 +127,8 @@ export const song = sqliteTable(
     errorMessage: text("error_message"),
     revision: integer("revision").notNull().default(0),
     analysis: text("analysis", { mode: "json" }).$type<SongAnalysis>(),
+    /** Notes of the original that the current tuning and capo cannot play as they were heard. */
+    hiddenNotes: text("hidden_notes", { mode: "json" }).$type<HiddenNote[]>(),
     /** File the user sent, kept until a job has turned it into tracks. */
     sourceFile: text("source_file"),
     mediaExpiresAt: integer("media_expires_at"),
@@ -171,6 +175,9 @@ export const job = sqliteTable(
     baseRevision: integer("base_revision"),
     /** The attempt that last asked Astra. One attempt may ask once, because every answer costs money. */
     interpretedAttempt: integer("interpreted_attempt").notNull().default(0),
+    /** What Astra said and what it was asked, so that a retry does not pay for the same answer. */
+    interpretation: text("interpretation", { mode: "json" }).$type<Interpretation>(),
+    evidenceHash: text("evidence_hash"),
     createdAt: integer("created_at").notNull(),
   },
   (table) => [

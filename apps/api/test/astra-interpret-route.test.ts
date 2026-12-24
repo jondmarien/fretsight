@@ -162,7 +162,9 @@ test("one attempt can ask once, and a later attempt adds to the bill", async () 
 
   await harness.worker.fail(lease, "worker_lost", true);
   const again = await harness.worker.lease(["analyze"]);
-  expect((await interpret(again)).status).toBe(200);
+  // Slightly different measurements, so the first answer does not fit them.
+  const measuredAgain = { ...sample, durationMs: sample.durationMs + 1 };
+  expect((await interpret(again, measuredAgain)).status).toBe(200);
   expect((await owner.song(id)).astra?.costUsd).toBeCloseTo(2 * USAGE_USD, 9);
 });
 
@@ -259,4 +261,17 @@ test("neither the title, the notes, the tips nor the keys reach the log", async 
   expect(log).toContain("astra call");
   for (const secret of ["Very private", "Keep the bass", SERVER_KEY, "C3 C4", "secrets-key"])
     expect(log).not.toContain(secret);
+});
+
+test("a retry with the same evidence gets the same answer without paying again", async () => {
+  const { id, lease } = await start();
+  openai.next(good());
+  const first = await (await interpret(lease)).json();
+  await harness.worker.fail(lease, "worker_lost", true);
+
+  const retry = await harness.worker.lease(["analyze"]);
+  expect(await (await interpret(retry)).json()).toEqual(first);
+  expect(openai.sent).toHaveLength(1);
+  await harness.worker.complete(retry, demoSong());
+  expect((await owner.song(id)).astra).toMatchObject({ outcome: "used", costUsd: USAGE_USD });
 });

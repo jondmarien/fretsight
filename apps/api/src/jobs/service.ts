@@ -4,6 +4,7 @@ import {
   type ErrorCode,
   type Fail,
   findSongProblems,
+  type Interpretation,
   type JobKind,
   type Lease,
   type Progress,
@@ -18,6 +19,7 @@ import { job, song, stagedTrack, track } from "../db/schema.ts";
 import { HttpError } from "../errors.ts";
 import type { Logger } from "../log.ts";
 import type { MediaStore } from "../media/store.ts";
+import { findHiddenNotes, type HiddenNote, restoreHiddenNotes } from "../songs/hidden-notes.ts";
 import { newToken, secretsMatch, sha256 } from "../security.ts";
 import type { JobSignal } from "./signal.ts";
 
@@ -46,6 +48,19 @@ type SongRow = typeof song.$inferSelect;
 export interface LeaseCredentials {
   jobId: string;
   leaseToken: string;
+}
+
+/** A request for the setup the song already has gives nothing to finger, so nothing is restored. */
+function rearrangeInput(
+  analysis: SongAnalysis,
+  { hiddenNotes }: Pick<SongRow, "hiddenNotes">,
+  { tuning, capo, transpose }: RearrangeRequest,
+): SongAnalysis {
+  const isUnchanged =
+    capo === analysis.capo &&
+    transpose === analysis.transpose &&
+    tuning.strings.every((pitch, i) => pitch === analysis.tuning.strings[i]);
+  return isUnchanged ? analysis : restoreHiddenNotes(analysis, hiddenNotes);
 }
 
 const leaseGone = (): HttpError =>
@@ -154,11 +169,18 @@ export class JobService {
 
   /**
    * The song to interpret, or null when this attempt has asked before: every answer costs its owner
-   * money, and a worker that misbehaves must not be able to spend it all.
+   * money, and a worker that misbehaves must not be able to spend it all. `known` is the answer an
+   * earlier attempt got to the same evidence.
    */
   beginInterpretation(
     lease: LeaseCredentials,
-  ): (Pick<SongRow, "ownerId" | "title" | "artist"> & { songId: string }) | null {
+    evidenceHash: string,
+  ):
+    | (Pick<SongRow, "ownerId" | "title" | "artist"> & {
+        songId: string;
+        known: Interpretation | null;
+      })
+    | null {
     return writeTransaction(this.deps.db, (tx) => {
       const current = this.#renew(tx, lease);
       if (current.kind !== "analyze")
@@ -173,7 +195,8 @@ export class JobService {
         .where(eq(job.id, current.id))
         .run();
       const { ownerId, title, artist } = this.#song(tx, current.songId);
-      return { songId: current.songId, ownerId, title, artist };
+      const known = current.evidenceHash === evidenceHash ? current.interpretation : null;
+      return { songId: current.songId, ownerId, title, artist, known };
     });
   }
 
@@ -186,10 +209,18 @@ export class JobService {
    * Keeps on the song what Astra did. Null = it was not asked. The cost of every attempt adds up, also
    * of one that lost its lease meanwhile, but what that one found out no longer counts.
    */
-  finishInterpretation(lease: LeaseCredentials, songId: string, run: AstraRun | null): void {
+  finishInterpretation(
+    lease: LeaseCredentials,
+    songId: string,
+    run: AstraRun | null,
+    answer: { evidenceHash: string; interpretation: Interpretation | null },
+  ): void {
     const isLeased = writeTransaction(this.deps.db, (tx) => {
       const isCurrent = this.#findLease(tx, lease) !== null;
-      if (isCurrent) this.#renew(tx, lease);
+      if (isCurrent) {
+        const { id } = this.#renew(tx, lease);
+        tx.update(job).set(answer).where(eq(job.id, id)).run();
+      }
       const before = tx.select({ astra: song.astra }).from(song).where(eq(song.id, songId)).get();
       const costUsd = (before?.astra?.costUsd ?? 0) + (run?.costUsd ?? 0);
       const result = isCurrent ? run : (before?.astra ?? null);
@@ -324,7 +355,10 @@ export class JobService {
           : { type: "youtube", videoId: target.youtubeId },
       rearrange:
         row.rearrange && target.analysis
-          ? { request: row.rearrange, analysis: target.analysis }
+          ? {
+              request: row.rearrange,
+              analysis: rearrangeInput(target.analysis, target, row.rearrange),
+            }
           : null,
     };
   }
@@ -418,6 +452,15 @@ export class JobService {
     return [...old.map((row) => row.file), ...(target.sourceFile ? [target.sourceFile] : [])];
   }
 
+  #hiddenAfter(current: JobRow, target: SongRow, analysis: SongAnalysis): HiddenNote[] | null {
+    if (!current.rearrange || !target.analysis) return null;
+    const input = rearrangeInput(target.analysis, target, current.rearrange);
+    // Nothing was restored for the same setup, so what was hidden still is.
+    return input === target.analysis && target.hiddenNotes?.length
+      ? target.hiddenNotes
+      : findHiddenNotes(input, analysis);
+  }
+
   #finish(tx: Tx, current: JobRow, target: SongRow, analysis: SongAnalysis | null): void {
     tx.delete(job).where(eq(job.id, current.id)).run();
     const artist = target.artist ?? analysis?.artist ?? null;
@@ -426,6 +469,7 @@ export class JobService {
       status: "ready",
       ...(analysis && {
         analysis: { ...analysis, title: target.title, artist },
+        hiddenNotes: this.#hiddenAfter(current, target, analysis),
         artist,
         durationMs: analysis.durationMs,
         revision: target.revision + 1,

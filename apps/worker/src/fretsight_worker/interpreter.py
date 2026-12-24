@@ -22,8 +22,6 @@ log = logging.getLogger(__name__)
 
 MAX_NOTES = 12_000
 """The most notes an `InterpretRequest` may hold."""
-_SURE_ENOUGH = 0.4
-"""Measured on GuitarSet, see docs/research/2026-12-24-stack.md."""
 _POLL_SECONDS = 0.2
 
 
@@ -110,11 +108,6 @@ def strongest(notes: list[RawNote], limit: int = MAX_NOTES) -> list[RawNote]:
         return notes
     ranked = sorted(range(len(notes)), key=lambda index: -notes[index].confidence)
     return [notes[index] for index in sorted(ranked[:limit])]
-
-
-def sure_notes(notes: Sequence[RawNote]) -> list[RawNote]:
-    """The free alternative to an interpretation. It removes about a quarter of the false notes."""
-    return [note for note in notes if note.confidence >= _SURE_ENOUGH]
 
 
 def _fits(answer: Interpretation, evidence: InterpretRequest) -> bool:

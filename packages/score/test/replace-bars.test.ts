@@ -68,6 +68,22 @@ describe("findUnplayable", () => {
     for (const a of loadDemo().arrangements) expect(findUnplayable(a.bars)).toEqual([]);
   });
 
+  test("does not let a barre cross a ringing open string", () => {
+    const held = bar(2);
+    const template = held.beats[0]!.notes[0]!;
+    const hold = (frets: number[]) => {
+      held.beats[0]!.notes = frets.map((fret, i) => ({
+        ...template,
+        id: `n${i}`,
+        string: i + 1,
+        fret,
+      }));
+      return findUnplayable([held]);
+    };
+    expect(hold([1, 1, 2, 3, 3, 1])).toEqual([]);
+    expect(hold([1, 2, 0, 2, 2, 1])[0]).toContain("5 fingers");
+  });
+
   test("reports a stretch no hand can make, but ignores open strings", () => {
     const wide = bar(2);
     const notes = wide.beats[0]!.notes;
