@@ -17,6 +17,8 @@ const env = {
   ...process.env,
   DATA_DIR: resolve(ROOT, process.env["DATA_DIR"] ?? "data"),
   WEB_DIST: resolve(ROOT, "apps/web/dist"),
+  // Only this computer can connect, unless .env says otherwise.
+  HOST: process.env["HOST"] ?? "127.0.0.1",
   API_URL: process.env["API_URL"] ?? `http://127.0.0.1:${port}`,
   PYTHONUTF8: "1",
   PYTHONUNBUFFERED: "1",
