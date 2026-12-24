@@ -115,9 +115,11 @@ def score_take(take: Take, heard: dict) -> dict[str, float]:
         if name == "written":
             result["Tab F1 (note and string)"] = scores["tab_f1"]
             result["Right string, of the right notes"] = scores["same_string"]
-    first = score.suggestions[0]
-    result["Standard tuning, no capo suggested first"] = float(
-        first.tuning.id == "standard" and first.capo == 0
+            if score.tuning.id == "standard" and score.capo == 0:
+                result["Tab F1, takes with the right setup"] = scores["tab_f1"]
+                result["Right string, takes with the right setup"] = scores["same_string"]
+    result["Right setup chosen (standard, no capo)"] = float(
+        score.tuning.id == "standard" and score.capo == 0
     )
     return result
 

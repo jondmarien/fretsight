@@ -69,14 +69,14 @@ def chord_scores(
         reference, list(take.chord_labels), spans, labels
     )
     weights = mir_eval.util.intervals_to_durations(merged)
-    return {
-        name: float(
-            mir_eval.chord.weighted_accuracy(
-                getattr(mir_eval.chord, name)(expected, found), weights
-            )
-        )
-        for name in ("root", "majmin", "sevenths")
-    }
+    scores = {}
+    for name in ("root", "majmin", "sevenths"):
+        marks = getattr(mir_eval.chord, name)(expected, found)
+        # -1 = the played chord is outside this vocabulary, such as a power chord for majmin. A take
+        # with nothing to compare has no score, which is not the same as scoring zero.
+        if (marks >= 0).any():
+            scores[name] = float(mir_eval.chord.weighted_accuracy(marks, weights))
+    return scores
 
 
 def beat_f1(take: Take, grid: BeatGrid) -> float:
