@@ -1,1 +1,5 @@
+# Generated on every build
 apps/web/src/routeTree.gen.ts
+# Hand-set prose, tables and recorded data
+*.md
+docs/
