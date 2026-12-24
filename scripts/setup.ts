@@ -53,6 +53,7 @@ if (existsSync(ENV_FILE)) {
     template
       .replace("AUTH_SECRET=", `AUTH_SECRET=${secret()}`)
       .replace("WORKER_TOKEN=", `WORKER_TOKEN=${secret()}`)
+      .replace("SECRETS_KEY=", `SECRETS_KEY=${secret()}`)
       .replace("PIPELINE=real", `PIPELINE=${fixture ? "fixture" : "real"}`),
   );
   say("Wrote .env with new secrets.");

@@ -41,9 +41,12 @@ async function relay(name: Name, stream: ReadableStream<Uint8Array>): Promise<vo
 }
 
 function start(name: Name, command: string[], cwd: string): Bun.Subprocess {
-  // The worker handles untrusted media, so it never sees the key that signs sessions.
-  const { AUTH_SECRET, ...shared } = env as Record<string, string | undefined>;
-  const childEnv = name === "api" ? { ...shared, AUTH_SECRET } : shared;
+  // The worker handles untrusted media, so it never sees these.
+  const { AUTH_SECRET, SECRETS_KEY, OPENAI_API_KEY, ...shared } = env as Record<
+    string,
+    string | undefined
+  >;
+  const childEnv = name === "api" ? env : shared;
   const child = Bun.spawn(command, { cwd, env: childEnv, stdio: ["ignore", "pipe", "pipe"] });
   void relay(name, child.stdout);
   void relay(name, child.stderr);

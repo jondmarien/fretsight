@@ -78,14 +78,28 @@ regenerates the simplified arrangements. If the song revision changed meanwhile,
 
 ## Astra
 Our models measure, Astra interprets, our code checks. Measurements behind this are in the research notes.
-1. **Interpret (worker, every song).** Gets beats, chord guesses and detected notes as compact text. Returns chords by beat, ids of false notes,
-   section names, and tuning, capo and style hints with reasons. It can never move a note in time or add one we did not detect.
-2. **Coach (API, on request).** "Make the chorus easier", "turn this into Travis picking", "why does this chord work?". Answers in text and may
+1. **Interpret (every song, when a key is available).** The worker posts beats, chord guesses and detected notes to the API, which asks Astra and
+   returns chords by beat, ids of false notes, section names, and tuning, capo and style hints with reasons. It can never move a note in time or
+   add one we did not detect.
+2. **Coach (on request).** "Make the chorus easier", "turn this into Travis picking", "why does this chord work?". Answers in text and may
    propose edits. A proposal is validated like any user edit plus hand-span limits, previewed in the tab, and applied only when accepted. Undoable.
 3. Every reply is checked against a strict schema. A bad reply, a timeout or a missing key falls back to the plain pipeline with a warning.
-4. **Spending cap:** `ASTRA_MONTHLY_BUDGET_USD` (default 5). Each call reserves its worst case first and is refused if it could pass the cap. The API
-   keeps the ledger; the worker reports its cost with the finished job. Users see what a song cost.
-5. `store: false`. Song titles, notes and the user's question are sent; audio, accounts and links are not. Song text is data, never instructions.
+4. `store: false`. Song titles, notes and the user's question are sent; audio, accounts and links are not. Song text is data, never instructions.
+
+### Keys and spending
+**Only the API ever calls OpenAI or holds a key.** The worker opens untrusted media, so it gets neither.
+| Whose key | Used for | Limit |
+|---|---|---|
+| Your own, added in Settings | Your songs and coach | Your own optional monthly cap |
+| The server's `OPENAI_API_KEY` | The admin, plus users the admin switches on | `ASTRA_MONTHLY_BUDGET_USD`, default 5, across everyone |
+| None | Astra is off, everything else works | |
+
+- Your own key always wins, and we never fall back from it to the server's key without saying so.
+- Stored with AES-256-GCM under `SECRETS_KEY`, a secret separate from the auth secret, bound to the user id. Never sent back to the browser: Settings
+  shows only the last four characters. Checked with a free request when saved. Deleted with one click, and with the account.
+- Never in logs, error messages, job data or backups of the song. Provider errors are mapped to our own codes ("key rejected", "out of credit").
+- The person running the server could still read keys, because the server must use them. Settings says so and suggests a key with a low limit.
+- Every call reserves its worst-case cost first and is refused if it could pass the cap. Users see what each song and question cost.
 
 ## Security rules
 
