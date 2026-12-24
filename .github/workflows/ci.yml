@@ -86,3 +86,19 @@ jobs:
         run: |
           uv sync --frozen --extra cpu --extra youtube
           uv run --no-sync pytest -q -m ml
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { PIPELINE: fixture, OPENAI_API_KEY: "" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - name: Create throwaway secrets
+        run: for name in AUTH_SECRET WORKER_TOKEN SECRETS_KEY; do echo "$name=$(openssl rand -hex 32)" >> .env; done
+      - run: docker compose up --build --detach --wait --wait-timeout 300
+      - run: bun scripts/smoke.ts http://localhost:8787 "$(docker compose exec -T app bun apps/api/src/cli.ts invite)"
+      - run: docker compose logs --tail 100
+        if: failure()
