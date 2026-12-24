@@ -26,10 +26,10 @@ Checked on 2026-12-24 from Jon's home connection: every video is refused with "S
 Signing in with browser cookies is the usual answer, but it can get the Google account restricted and it hands a login to the program that opens untrusted data. If it is added: off by default, set by the server's owner in `.env`, never per user, never logged, and explained in the README. **Ask Jon before building it.**
 ## To look into: is the tab right?
 Jon likes the result but has not checked it note by note. Do these with Jon and the recording, not by guessing.
-- **Tuning.** The song came out as F# major, standard tuning, no capo, with F#, A#m, D#m and B. A half step down, the same song is G, Bm, Em and C, which is a far more common way to play it. `starting_setup` in `apps/worker/src/fretsight_worker/music/suggest.py` prefers standard unless another setup is clearly easier (`_CLEARLY_EASIER`). Ask Jon how the song is really played before changing it. Loosening it brings back unneeded capos: it was tuned from 38% down to 23% on GuitarSet.
+- **Tuning: settled.** Jon played "backwoods" both ways: standard tuning without a capo is right, and a half step down sounds wrong. Chordify hears the same chords (F#, A#m, D#m, B). So `starting_setup` in `apps/worker/src/fretsight_worker/music/suggest.py` was right to prefer standard, although a half step down scores higher (73.7 against 67.4). Do not loosen it: that also brings back unneeded capos, which were tuned from 38% down to 23% on GuitarSet.
 - **Impossible jumps.** Bar 22 goes from fret 8 to 16 and 18 and back within a beat, and bars 34 and 35 jump to frets 9 to 13. *Guess:* wrong octaves, or another instrument left in the separated guitar.
-- **Tempo.** 71 BPM with constant sixteenths may be half the real tempo.
-- **What the app itself says.** For this song it scores a half step down (G, Em, C, Bm, G/B, D) at 73.7 and capo 2 at 74.3, both above the standard tuning it chose, at 67.4. A second song, `ghost`, came out as drop D with capo 1, has no fret above 5, and Jon played along with it without trouble.
+- **Tempo.** 71 BPM. Chordify says 143, the same beat counted twice as fast. `ghost` has the same pattern at 77 BPM, so a rule that doubles one would likely double both. Left as it is.
+- **A second song,** `ghost`, came out as drop D with capo 1, has no fret above 5, and Jon played along with it without trouble.
 - **Sections.** The song is nearly all "Part A" with one line of "Part B".
 - Then run the same song with Astra on and compare.
 
