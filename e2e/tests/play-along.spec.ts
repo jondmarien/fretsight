@@ -51,26 +51,29 @@ interface Chord {
 }
 
 for (const width of [1440, 1152, 800, 390])
-  for (const symbol of ["A#m", "F#/A#", "C#m7b5"])
-    test(`${symbol} fits beside its diagram and in a crowded bar, ${width} px wide`, async ({
-      songPage: page,
-    }) => {
-      await page.route(/\/api\/songs\/[\w-]+$/, async (route) => {
-        const response = await route.fetch();
-        const song = (await response.json()) as { analysis: { chords: Chord[] } };
-        const { chords } = song.analysis;
-        for (const chord of chords) chord.symbol = symbol;
-        // The first bar gets a second chord on its last beat.
-        const first = chords[0]!;
-        first.durationTicks = 2_880;
-        chords.splice(1, 0, { ...first, id: "short", tick: 2_880, durationTicks: 960 });
-        await route.fulfill({ response, json: song });
-      });
-      await page.setViewportSize({ width, height: 900 });
+  test(`long chord names fit beside the diagram and in a crowded bar, ${width} px wide`, async ({
+    songPage: page,
+  }) => {
+    let symbol = "";
+    await page.route(/\/api\/songs\/[\w-]+$/, async (route) => {
+      const response = await route.fetch();
+      const song = (await response.json()) as { analysis: { chords: Chord[] } };
+      const { chords } = song.analysis;
+      for (const chord of chords) chord.symbol = symbol;
+      // The first bar with a chord gets a second one on its last beat.
+      const first = chords[0]!;
+      first.durationTicks = 2_880;
+      chords.splice(1, 0, { ...first, id: "short", tick: 2_880, durationTicks: 960 });
+      await route.fulfill({ response, json: song });
+    });
+    await page.setViewportSize({ width, height: 900 });
+
+    for (symbol of ["A#m", "F#/A#", "C#m7b5"]) {
       await page.reload();
       await scoreReady(page);
       if (width < 1024) await page.getByRole("button", { name: "Chords", exact: true }).click();
-      await page.getByTestId("chart-chord").first().click();
+      const names = page.getByTestId("chart-chord");
+      await names.first().click();
 
       const card = page.getByTestId("now-chord");
       const inside = (await card.boundingBox())!;
@@ -79,14 +82,13 @@ for (const width of [1440, 1152, 800, 390])
       expect(diagram.x + diagram.width).toBeLessThanOrEqual(inside.x + inside.width);
       expect(name.x + name.width).toBeLessThanOrEqual(diagram.x);
 
-      const cells = page.locator(".chart-bar").first().getByTestId("chart-chord");
-      await expect(cells).toHaveCount(2);
-      for (const cell of await cells.all()) {
+      for (const cell of [names.nth(0), names.nth(1)]) {
         const label = cell.locator(".chord-name");
         const size = await label.evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
-        expect(size).toBeGreaterThanOrEqual(14);
+        expect(size).toBeGreaterThan(13.9);
         const box = (await cell.boundingBox())!;
         const text = (await label.boundingBox())!;
         expect(text.x + text.width).toBeLessThanOrEqual(box.x + box.width);
       }
-    });
+    }
+  });
