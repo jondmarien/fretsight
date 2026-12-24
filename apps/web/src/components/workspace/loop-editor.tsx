@@ -36,7 +36,8 @@ export function LoopEditor() {
         </select>
       </label>
       <Stepper
-        label="From bar"
+        label="Bars"
+        name="First bar"
         value={loop.startBar + 1}
         min={1}
         max={loop.endBar}
@@ -44,7 +45,8 @@ export function LoopEditor() {
         testId="loop-from"
       />
       <Stepper
-        label="to bar"
+        label="to"
+        name="Last bar"
         value={loop.endBar}
         min={loop.startBar + 1}
         max={song.bars.length}
@@ -53,7 +55,7 @@ export function LoopEditor() {
       />
       <button
         type="button"
-        className="btn btn-quiet btn-square ml-auto"
+        className="btn btn-quiet btn-square loop-stop"
         aria-label="Stop looping"
         onClick={() => player.setLoop(null)}
       >

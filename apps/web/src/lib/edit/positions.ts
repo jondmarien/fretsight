@@ -5,6 +5,7 @@ import {
   type TabBeat,
   type TabNote,
 } from "@fretsight/schema";
+import type { Selection } from "./selection.ts";
 
 export interface NoteOption {
   string: number;
@@ -44,6 +45,21 @@ export function notesInOrder(song: SongAnalysis, id: ArrangementId): PlacedNote[
         .map((note) => ({ bar: bar.index, beat, note })),
     ),
   );
+}
+
+/** The bar that holds what was picked. */
+export function barOf(song: SongAnalysis, id: ArrangementId, picked: Selection): number | null {
+  if (picked.type === "chord") return song.chords.find((c) => c.id === picked.chordId)?.bar ?? null;
+  const bar = song.arrangements
+    .find((a) => a.id === id)
+    ?.bars.find((b) =>
+      b.beats.some((beat) =>
+        picked.type === "beat"
+          ? beat.id === picked.beatId
+          : beat.notes.some((note) => note.id === picked.noteId),
+      ),
+    );
+  return bar?.index ?? null;
 }
 
 export function findBeat(song: SongAnalysis, id: ArrangementId, beatId: string): TabBeat | null {

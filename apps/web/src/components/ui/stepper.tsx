@@ -1,8 +1,9 @@
-import { useId } from "react";
 import { MinusIcon, PlusIcon } from "./icons.tsx";
 
 interface StepperProps {
   label: string;
+  /** For screen readers, when the visible label is too short to stand alone. */
+  name?: string;
   value: number;
   min: number;
   max: number;
@@ -15,17 +16,26 @@ interface StepperProps {
 
 /** Two buttons big enough to hit without looking. */
 export function Stepper(props: StepperProps) {
-  const { label, value, min, max, onChange, format = String, disabled, testId } = props;
-  const id = useId();
+  const {
+    label,
+    name = label,
+    value,
+    min,
+    max,
+    onChange,
+    format = String,
+    disabled,
+    testId,
+  } = props;
   return (
-    <div className="stepper" role="group" aria-labelledby={id} data-testid={testId}>
-      <span id={id} className="stepper-label">
+    <div className="stepper" role="group" aria-label={name} data-testid={testId}>
+      <span className="stepper-label" aria-hidden="true">
         {label}
       </span>
       <span className="stepper-control">
         <button
           type="button"
-          aria-label={`${label}: less`}
+          aria-label={`${name}: less`}
           disabled={disabled || value <= min}
           onClick={() => onChange(value - 1)}
           data-testid={`${testId}-less`}
@@ -37,7 +47,7 @@ export function Stepper(props: StepperProps) {
         </output>
         <button
           type="button"
-          aria-label={`${label}: more`}
+          aria-label={`${name}: more`}
           disabled={disabled || value >= max}
           onClick={() => onChange(value + 1)}
           data-testid={`${testId}-more`}

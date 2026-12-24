@@ -4,8 +4,9 @@ import { z } from "zod";
 import { AuthPage } from "../components/auth/auth-page.tsx";
 import { Field } from "../components/ui/field.tsx";
 import { Problem } from "../components/ui/screens.tsx";
-import { sessionQuery, signIn } from "../lib/auth.ts";
+import { signIn } from "../lib/auth.ts";
 import { formText, localPath } from "../lib/forms.ts";
+import { useTitle } from "../lib/use-title.ts";
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: z.object({ next: z.string().optional().catch(undefined) }),
@@ -14,12 +15,14 @@ export const Route = createFileRoute("/sign-in")({
 
 function SignInPage() {
   const { next } = Route.useSearch();
+  useTitle("Sign in");
   const router = useRouter();
   const queryClient = useQueryClient();
   const login = useMutation({
     mutationFn: signIn,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey });
+    onSuccess: () => {
+      // Everything, because the last person here may have been someone else.
+      queryClient.removeQueries();
       router.history.push(localPath(next));
     },
   });

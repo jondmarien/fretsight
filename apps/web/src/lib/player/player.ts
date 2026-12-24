@@ -1,7 +1,10 @@
 import type { TrackKind } from "@fretsight/schema";
+import type { AudioOutput } from "./audio-output.ts";
+import { Cues } from "./cues.ts";
 import { createStore, type ReadableStore, type Store } from "../store.ts";
 import { type BarRange, crossedEnd, rangeTimes, type TimeRange } from "./loop.ts";
 import { type ClickSink, Metronome, planCountIn } from "./metronome.ts";
+import type { StringSink, TabSound } from "./tab-sound.ts";
 import { EMPTY_TIMELINE, stepBar, type Timeline } from "./timeline.ts";
 import type { TrackDeck } from "./track-deck.ts";
 import type { Transport, TransportEvent } from "./transport.ts";
@@ -23,6 +26,8 @@ export interface PlayerState {
   loop: BarRange | null;
   metronome: boolean;
   countIn: boolean;
+  /** The tab itself is played too, by a simple guitar sound. */
+  tabSound: boolean;
   /** The current source could not be played. */
   failed: boolean;
   /** Goes up whenever the position jumps, for views that otherwise only follow playback. */
@@ -32,7 +37,9 @@ export interface PlayerState {
 export interface PlayerDeps {
   sources: readonly Source[];
   createDeck: (kind: TrackKind) => TrackDeck;
+  output: Pick<AudioOutput, "resume" | "close">;
   clicks: ClickSink;
+  strings: StringSink;
   durationMs: number;
 }
 
@@ -41,6 +48,9 @@ export const MAX_RATE = 1.25;
 export const RATE_STEP = 0.05;
 /** Short enough that a loop does not audibly overrun, long enough to cost nothing. */
 const TICK_MS = 20;
+/** A seek that takes longer than this has got lost, for example because the source was changed. */
+const MAX_SEEK_S = 0.5;
+
 export function clampRate(rate: number, allowed: readonly number[] | null): number {
   const clamped = Math.min(MAX_RATE, Math.max(MIN_RATE, Math.round(rate * 100) / 100));
   if (!allowed || allowed.length === 0) return clamped;
@@ -59,6 +69,8 @@ export class Player {
   readonly #deps: PlayerDeps;
   readonly #store: Store<PlayerState>;
   readonly #metronome: Metronome;
+  readonly #strings: Cues<TabSound>;
+  #tabSounds: readonly TabSound[] = [];
   #deck: TrackDeck | null = null;
   #youtube: Transport | null = null;
   #active: Transport | null = null;
@@ -67,13 +79,21 @@ export class Player {
   #ticker: ReturnType<typeof setInterval> | undefined;
   #countTimers: ReturnType<typeof setTimeout>[] = [];
   #lastTickMs = 0;
+  /** When the jump under way began, on the sink's clock. Until it is done nothing can be in time. */
+  #seekingSinceS: number | null = null;
   /** Where to resume when a source is not there yet. */
   #parkedMs = 0;
   #resumeWhenMounted = false;
+  /** Tells a finished source change whether a newer one has replaced it. */
+  #switchId = 0;
+  #destroyed = false;
 
   constructor(deps: PlayerDeps) {
     this.#deps = deps;
     this.#metronome = new Metronome(deps.clicks);
+    this.#strings = new Cues(deps.strings, ({ midi, lengthMs }, at, rate) =>
+      deps.strings.pluck(at, midi, lengthMs / 1000 / rate),
+    );
     this.#store = createStore<PlayerState>({
       source: null,
       switchingTo: null,
@@ -87,6 +107,7 @@ export class Player {
       loop: null,
       metronome: false,
       countIn: false,
+      tabSound: false,
       failed: false,
       jumps: 0,
     });
@@ -112,7 +133,7 @@ export class Player {
 
   setTimeline(timeline: Timeline): void {
     this.#timeline = timeline;
-    this.#metronome.reset();
+    this.#silence();
     this.#jumped();
   }
 
@@ -124,7 +145,7 @@ export class Player {
       return;
     }
     // Must happen inside the click or key press, or the browser keeps the audio context silent.
-    void this.#deps.clicks.resume();
+    void this.#deps.output.resume();
     const { loop } = this.#store.get();
     const range = loop && rangeTimes(this.#timeline.bars, loop);
     if (range && this.positionMs >= range.endMs - 5) this.#move(range.startMs);
@@ -160,7 +181,7 @@ export class Player {
     const next = clampRate(rate, this.#store.get().rates);
     this.#active?.setRate(next);
     this.#store.patch({ rate: next });
-    this.#metronome.reset();
+    this.#silence();
   }
 
   /** One step slower or faster, through the speeds this source supports. */
@@ -181,7 +202,7 @@ export class Player {
 
   setLoop(loop: BarRange | null): void {
     this.#store.patch({ loop });
-    this.#metronome.reset();
+    this.#silence();
     const range = loop && rangeTimes(this.#timeline.bars, loop);
     if (!range) return;
     const position = this.positionMs;
@@ -189,9 +210,17 @@ export class Player {
   }
 
   setMetronome(on: boolean): void {
-    if (on) void this.#deps.clicks.resume();
+    if (on) void this.#deps.output.resume();
     this.#store.patch({ metronome: on });
     this.#metronome.reset();
+  }
+
+  /** Plays these notes along with the recording, in order of time. Null stops them. */
+  setTabSound(sounds: readonly TabSound[] | null): void {
+    if (sounds) void this.#deps.output.resume();
+    this.#tabSounds = sounds ?? [];
+    this.#strings.reset();
+    this.#store.patch({ tabSound: sounds !== null });
   }
 
   setCountIn(on: boolean): void {
@@ -202,31 +231,36 @@ export class Player {
   async setSource(source: Source): Promise<void> {
     const state = this.#store.get();
     if (source === state.source && state.switchingTo === null) return;
+    const id = ++this.#switchId;
     this.#stopCountIn();
 
-    if (source === "youtube") {
-      this.#park();
-      this.#store.patch({ source, switchingTo: null, ready: false, failed: false, playing: false });
-      if (this.#youtube) this.#activate(this.#youtube);
-      return;
-    }
-
-    if (this.#deck && this.#active === this.#deck) {
+    if (this.#deck && this.#active === this.#deck && source !== "youtube") {
       this.#store.patch({ switchingTo: source, failed: false });
-      try {
-        if (!(await this.#deck.select(source))) return;
-        this.#store.patch({ source, switchingTo: null });
-      } catch {
-        this.#store.patch({ switchingTo: null, failed: true });
-      }
+      const loaded = await this.#select(this.#deck, source, id);
+      if (id === this.#switchId)
+        this.#store.patch({ switchingTo: null, ...(loaded && { source }) });
       return;
     }
 
     this.#park();
-    if (this.#deck) await this.#deck.select(source);
-    else this.#deck = this.#deps.createDeck(source);
-    this.#store.patch({ source, switchingTo: null, failed: false });
+    this.#store.patch({ source, switchingTo: null, ready: false, failed: false });
+    if (source === "youtube") {
+      if (this.#youtube) this.#activate(this.#youtube);
+      return;
+    }
+    if (!this.#deck) this.#deck = this.#deps.createDeck(source);
+    else if (!(await this.#select(this.#deck, source, id))) return;
     this.#activate(this.#deck);
+  }
+
+  /** True when the track is in place and nothing else has been chosen meanwhile. */
+  async #select(deck: TrackDeck, kind: TrackKind, id: number): Promise<boolean> {
+    try {
+      return (await deck.select(kind)) && id === this.#switchId;
+    } catch {
+      if (id === this.#switchId) this.#store.patch({ failed: true });
+      return false;
+    }
   }
 
   /** Called when the YouTube player has been created inside its frame on the page. */
@@ -244,20 +278,31 @@ export class Player {
   retry(): void {
     const { source } = this.#store.get();
     if (!source || source === "youtube") return;
+    this.#switchId++;
     this.#park();
     this.#deck?.destroy();
     this.#deck = this.#deps.createDeck(source);
-    this.#store.patch({ failed: false });
+    this.#store.patch({ failed: false, switchingTo: null });
     this.#activate(this.#deck);
   }
 
+  /** True after `destroy`. Views that clean up later than the player must leave it alone. */
+  get destroyed(): boolean {
+    return this.#destroyed;
+  }
+
   destroy(): void {
+    this.#destroyed = true;
+    this.#silence();
+    this.#switchId++;
     this.#stopCountIn();
     this.#stopTicking();
     for (const stop of this.#unsubscribe) stop();
+    this.#active = null;
     this.#deck?.destroy();
     this.#youtube?.destroy();
-    this.#active = null;
+    this.#youtube = null;
+    this.#deps.output.close();
   }
 
   /** Remembers position and intent, and silences the source we are leaving. */
@@ -303,17 +348,17 @@ export class Player {
       case "play":
         this.#store.patch({ playing: true, failed: false });
         this.#lastTickMs = transport.positionMs;
-        this.#beginClicks("start");
+        this.#beginCues("start");
         this.#startTicking();
         break;
       case "pause":
         this.#store.patch({ playing: false });
-        this.#metronome.reset();
+        this.#silence();
         this.#stopTicking();
         break;
       case "seeked":
         this.#lastTickMs = transport.positionMs;
-        this.#beginClicks("jump");
+        this.#beginCues("jump");
         this.#jumped();
         break;
       case "ended":
@@ -329,7 +374,7 @@ export class Player {
   #onEnded(): void {
     const { loop } = this.#store.get();
     const range = loop && rangeTimes(this.#timeline.bars, loop);
-    this.#metronome.reset();
+    this.#silence();
     if (range) {
       this.#move(range.startMs);
       void this.#startMedia();
@@ -357,7 +402,8 @@ export class Player {
     const target = Math.min(Math.max(0, ms), end > 0 ? end : Number.POSITIVE_INFINITY);
     this.#parkedMs = target;
     this.#lastTickMs = target;
-    this.#metronome.reset();
+    this.#silence();
+    this.#seekingSinceS = this.#store.get().playing ? this.#deps.clicks.now() : null;
     this.#active?.seek(target);
     this.#jumped();
   }
@@ -366,10 +412,18 @@ export class Player {
     this.#store.patch({ jumps: this.#store.get().jumps + 1 });
   }
 
-  #beginClicks(how: "start" | "jump"): void {
-    const { metronome, playing } = this.#store.get();
+  #beginCues(how: "start" | "jump"): void {
+    this.#seekingSinceS = null;
+    const { metronome, tabSound, playing } = this.#store.get();
+    this.#silence();
     if (metronome && playing) this.#metronome.begin(how, this.positionMs);
-    else this.#metronome.reset();
+    if (tabSound && playing) this.#strings.begin(how, this.positionMs);
+  }
+
+  /** Takes back every sound of our own that was planned but not heard yet. */
+  #silence(): void {
+    this.#metronome.reset();
+    this.#strings.reset();
   }
 
   #startTicking(): void {
@@ -386,7 +440,7 @@ export class Player {
   #tick(): void {
     const transport = this.#active;
     if (!transport) return;
-    const { loop, metronome, rate } = this.#store.get();
+    const { loop, metronome, tabSound, rate } = this.#store.get();
     const position = transport.positionMs;
     const range: TimeRange | null = loop && rangeTimes(this.#timeline.bars, loop);
     if (range && crossedEnd(range, this.#lastTickMs, position)) {
@@ -394,10 +448,13 @@ export class Player {
       return;
     }
     this.#lastTickMs = position;
-    if (metronome) {
-      const inside = range && position < range.endMs;
-      this.#metronome.tick(this.#timeline.beats, position, rate, inside ? range.endMs : undefined);
+    if (this.#seekingSinceS !== null) {
+      if (this.#deps.clicks.now() - this.#seekingSinceS < MAX_SEEK_S) return;
+      this.#seekingSinceS = null;
     }
+    const limitMs = range && position < range.endMs ? range.endMs : undefined;
+    if (metronome) this.#metronome.tick(this.#timeline.beats, position, rate, limitMs);
+    if (tabSound) this.#strings.tick(this.#tabSounds, position, rate, limitMs);
   }
 
   #startCountIn(): void {

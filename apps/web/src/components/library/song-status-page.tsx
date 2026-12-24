@@ -2,6 +2,7 @@ import type { SongDetail } from "@fretsight/schema";
 import { Link } from "@tanstack/react-router";
 import { useRetrySong } from "../../lib/api/mutations.ts";
 import { failureMessage, needsOtherFile, songErrorMessage } from "../../lib/messages.ts";
+import { useTitle } from "../../lib/use-title.ts";
 import { BackIcon } from "../ui/icons.tsx";
 import { Problem } from "../ui/screens.tsx";
 import { AttachAudio } from "./attach-audio.tsx";
@@ -9,13 +10,14 @@ import { JobProgress } from "./job-progress.tsx";
 
 /** What a song's page shows until there is something to play. */
 export function SongStatusPage({ song }: { song: SongDetail }) {
+  useTitle(song.title);
   return (
     <main
-      className="grid min-h-dvh grid-rows-[auto_1fr] p-4 sm:p-6"
+      className="grid min-h-dvh grid-rows-[auto_1fr] px-4 pt-2 pb-6 sm:px-6"
       data-testid="song-status"
       data-status={song.status}
     >
-      <Link to="/" className="btn btn-quiet justify-self-start">
+      <Link to="/" className="btn btn-quiet -ml-3 justify-self-start">
         <BackIcon />
         Your songs
       </Link>

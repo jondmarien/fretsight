@@ -7,6 +7,7 @@ export type ShortcutAction =
   | { type: "nudgeRate"; direction: -1 | 1 }
   | { type: "selectSource"; index: number }
   | { type: "toggleEdit" }
+  | { type: "toggleCoach" }
   | { type: "nudgeSync"; ms: number }
   | { type: "undo" }
   | { type: "redo" }
@@ -30,6 +31,7 @@ const PLAIN: Record<string, ShortcutAction> = {
   "[": { type: "nudgeRate", direction: -1 },
   "]": { type: "nudgeRate", direction: 1 },
   e: { type: "toggleEdit" },
+  a: { type: "toggleCoach" },
   ",": { type: "nudgeSync", ms: -10 },
   ".": { type: "nudgeSync", ms: 10 },
   "?": { type: "help" },

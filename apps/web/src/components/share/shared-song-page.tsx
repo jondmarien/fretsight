@@ -1,11 +1,13 @@
 import type { ArrangementId, ChordEvent, SharedSong } from "@fretsight/schema";
 import { NO_CHORD, toAlphaTex } from "@fretsight/score";
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { shapeFor, shownSymbol, songChords } from "../../lib/chords.ts";
 import { firstChangedBar } from "../../lib/score/first-change.ts";
 import { saveScale, savedScale } from "../../lib/score/scale.ts";
 import { ScoreView } from "../../lib/score/score-view.ts";
 import { capoText } from "../../lib/tuning.ts";
+import { useLatest } from "../../lib/use-latest.ts";
+import { useTitle } from "../../lib/use-title.ts";
 import { BrandMark } from "../ui/brand-mark.tsx";
 import { ChordDiagram } from "../ui/chord-diagram.tsx";
 import { ChordName } from "../ui/chord-name.tsx";
@@ -15,6 +17,7 @@ import { ArrangementPicker, ScalePicker, type SimpleStyle } from "../workspace/v
 
 /** Chords and tab for someone without an account. Nothing here can be played or changed. */
 export function SharedSongPage({ song }: { song: SharedSong }) {
+  useTitle(song.title);
   const [arrangement, setArrangement] = useState<ArrangementId>("original");
   const [simple, setSimple] = useState<SimpleStyle>("simple-picking");
   const [scale, setScale] = useState(savedScale);
@@ -42,7 +45,12 @@ export function SharedSongPage({ song }: { song: SharedSong }) {
         </h1>
         <p className="text-soft">
           {song.artist ? `${song.artist}, ` : ""}
-          {facts.join(", ")}
+          {facts.map((fact, i) => (
+            <Fragment key={fact}>
+              {i > 0 ? ", " : ""}
+              <span className="whitespace-nowrap">{fact}</span>
+            </Fragment>
+          ))}
         </p>
       </div>
 
@@ -125,14 +133,14 @@ function SharedScore({ song, arrangement, scale, view }: SharedScoreProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const drawn = useRef<{ song: SharedSong; arrangement: ArrangementId } | null>(null);
   const [failed, setFailed] = useState(false);
+  const latestScale = useLatest(scale);
 
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- the scale has its own effect
   useEffect(() => {
     if (!sheet.current) return;
     const created = new ScoreView(sheet.current, {
       clock: null,
       scrollElement: document.documentElement,
-      scale,
+      scale: latestScale.current,
       onError: () => setFailed(true),
     });
     view.current = created;
@@ -141,7 +149,7 @@ function SharedScore({ song, arrangement, scale, view }: SharedScoreProps) {
       view.current = null;
       created.destroy();
     };
-  }, [view]);
+  }, [view, latestScale]);
 
   useEffect(() => {
     const before = drawn.current;

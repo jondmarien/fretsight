@@ -9,7 +9,12 @@ const apiUrl = process.env.API_URL ?? "http://localhost:3000";
 export default defineConfig({
   // The router plugin has to run before the React plugin.
   plugins: [
-    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    tanstackRouter({
+      target: "react",
+      autoCodeSplitting: true,
+      quoteStyle: "double",
+      semicolons: true,
+    }),
     react(),
     tailwindcss(),
     alphaTab(),

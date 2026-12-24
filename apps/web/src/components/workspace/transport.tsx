@@ -100,7 +100,12 @@ function PlayControls({ player, disabled }: { player: Player; disabled: boolean 
 function SourcePicker({ player }: { player: Player }) {
   const source = useStore(player.state, (state) => state.source);
   const switchingTo = useStore(player.state, (state) => state.switchingTo);
-  if (player.sources.length === 0) return <div className="transport-source" />;
+  if (player.sources.length === 0)
+    return (
+      <div className="transport-source">
+        <p className="source-none">No audio</p>
+      </div>
+    );
   const shown = switchingTo ?? source;
   return (
     <div className="transport-source">

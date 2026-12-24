@@ -19,7 +19,7 @@ const sameRange = (range: BarRange | null, section: Section): boolean =>
 
 /** The whole song as a chord chart, four bars to a line, following the recording. */
 export function ChordChart() {
-  const { player, song, timeline, editing, selection, select } = useWorkspace();
+  const { player, shown: song, timeline, editing, selection, select } = useWorkspace();
   const loop = useStore(player.state, (state) => state.loop);
   const spans = useMemo(() => chordTrack(song), [song]);
   const chordsByBar = useMemo(() => Map.groupBy(song.chords, (chord) => chord.bar), [song.chords]);

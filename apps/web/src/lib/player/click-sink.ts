@@ -1,20 +1,16 @@
+import type { AudioOutput } from "./audio-output.ts";
 import type { ClickSink } from "./metronome.ts";
 
 const CLICK_S = 0.045;
 
-/** Short woodblock-like clicks. The context is created on first use, inside a user gesture. */
-export function createClickSink(): ClickSink & { close(): void } {
-  let context: AudioContext | null = null;
+/** Short woodblock-like clicks. */
+export function createClickSink(output: AudioOutput): ClickSink {
   const pending = new Set<OscillatorNode>();
-  const audio = (): AudioContext => (context ??= new AudioContext({ latencyHint: "interactive" }));
 
   return {
-    now: () => audio().currentTime,
-    async resume() {
-      if (audio().state !== "running") await audio().resume();
-    },
+    now: () => output.context().currentTime,
     click(at, accent) {
-      const ctx = audio();
+      const ctx = output.context();
       const start = Math.max(at, ctx.currentTime);
       const tone = ctx.createOscillator();
       const level = ctx.createGain();
@@ -39,10 +35,6 @@ export function createClickSink(): ClickSink & { close(): void } {
         tone.disconnect();
       }
       pending.clear();
-    },
-    close() {
-      void context?.close();
-      context = null;
     },
   };
 }

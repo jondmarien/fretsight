@@ -7,7 +7,7 @@ import { boxFor } from "../../lib/score/selection-box.ts";
 import { useLatest } from "../../lib/use-latest.ts";
 import { useStore } from "../../lib/use-store.ts";
 import { Problem } from "../ui/screens.tsx";
-import { useWorkspace } from "./context.ts";
+import { useWorkspace, type Workspace } from "./context.ts";
 
 interface ScorePanelProps {
   scale: number;
@@ -18,18 +18,19 @@ interface ScorePanelProps {
 /** The tab on its sheet of paper. alphaTab draws it; this keeps it in step with song and player. */
 export function ScorePanel({ scale, view }: ScorePanelProps) {
   const workspace = useWorkspace();
-  const { player, song, arrangement, editing, selection } = workspace;
+  const { player, shown: song, arrangement, editing, selection, preview } = workspace;
   const sheet = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const drawn = useRef<{ song: typeof song; arrangement: ArrangementId } | null>(null);
+  const marker = useRef<HTMLSpanElement>(null);
   const [box, setBox] = useState<Box | null>(null);
+  const [marks, setMarks] = useState<Box[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const latest = useLatest(workspace);
+  const latest = useLatest({ workspace, scale });
   const playing = useStore(player.state, (state) => state.playing);
   const rate = useStore(player.state, (state) => state.rate);
   const jumps = useStore(player.state, (state) => state.jumps);
 
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- the scale has its own effect; `latest` never changes
   useEffect(() => {
     if (!sheet.current || !scroller.current) return;
     const created = new ScoreView(sheet.current, {
@@ -42,11 +43,12 @@ export function ScorePanel({ scale, view }: ScorePanelProps) {
         },
       },
       scrollElement: scroller.current,
-      scale,
-      onPick: (pick) => onPick(latest.current, pick),
+      scale: latest.current.scale,
+      onPick: (pick) => onPick(latest.current.workspace, pick),
       onRendered: () => {
         setStatus("ready");
-        setBox(boxFor(created, latest.current));
+        setBox(boxFor(created, pickedIn(latest.current.workspace)));
+        setMarks(marksFor(created, latest.current.workspace.preview));
       },
       onError: () => setStatus("failed"),
     });
@@ -56,11 +58,12 @@ export function ScorePanel({ scale, view }: ScorePanelProps) {
       view.current = null;
       created.destroy();
     };
-  }, [player, view]);
+  }, [player, view, latest]);
 
+  const { bars, syncPoints: measured, syncOffsetMs } = song;
   const syncPoints = useMemo(
-    () => toFlatSyncPoints(song),
-    [song.bars, song.syncPoints, song.syncOffsetMs],
+    () => toFlatSyncPoints({ bars, syncPoints: measured, syncOffsetMs }),
+    [bars, measured, syncOffsetMs],
   );
 
   useEffect(() => {
@@ -81,8 +84,27 @@ export function ScorePanel({ scale, view }: ScorePanelProps) {
     if (!playing) view.current?.sync();
   }, [jumps, playing, view]);
   useEffect(() => {
-    setBox(view.current ? boxFor(view.current, latest.current) : null);
+    setBox(view.current ? boxFor(view.current, pickedIn(latest.current.workspace)) : null);
   }, [selection, song, arrangement, latest, view]);
+
+  // Stepping from note to note soon leaves the part that is on screen.
+  const isMarked = box !== null;
+  useEffect(() => {
+    if (isMarked && selection) marker.current?.scrollIntoView({ block: "nearest" });
+  }, [selection, isMarked]);
+
+  const change = preview?.change ?? null;
+  useEffect(() => {
+    setMarks(view.current ? marksFor(view.current, latest.current.workspace.preview) : []);
+  }, [change, latest, view]);
+
+  // Once per proposal: while it plays, the cursor decides what is in sight.
+  const firstMark = useRef<HTMLSpanElement>(null);
+  const isPreviewDrawn = marks.length > 0;
+  useEffect(() => {
+    if (isPreviewDrawn && !player.state.get().playing)
+      firstMark.current?.scrollIntoView({ block: "nearest" });
+  }, [change, isPreviewDrawn, player]);
 
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region has to be reachable by keyboard
@@ -94,11 +116,26 @@ export function ScorePanel({ scale, view }: ScorePanelProps) {
       aria-label="Tab"
       data-testid="score"
     >
-      <div className="paper" data-editing={editing || undefined} data-status={status}>
+      <div
+        className="paper"
+        data-editing={editing || undefined}
+        data-status={status}
+        data-preview={preview?.side}
+      >
         <div className="paper-sheet">
           <div ref={sheet} data-testid="score-sheet" />
+          {marks.map((mark, i) => (
+            <span
+              key={`${mark.x} ${mark.y}`}
+              ref={i === 0 ? firstMark : null}
+              className="paper-change"
+              data-testid="score-change"
+              style={{ left: mark.x, top: mark.y, width: mark.width, height: mark.height }}
+            />
+          ))}
           {box ? (
             <span
+              ref={marker}
               className="paper-selection"
               data-testid="score-selection"
               style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
@@ -116,8 +153,17 @@ export function ScorePanel({ scale, view }: ScorePanelProps) {
   );
 }
 
-function onPick(workspace: ReturnType<typeof useWorkspace>, pick: ScorePick): void {
-  const { song, arrangement, editing, player, select } = workspace;
+const pickedIn = ({ shown, arrangement, selection }: Workspace) => ({
+  song: shown,
+  arrangement,
+  selection,
+});
+
+const marksFor = (view: ScoreView, preview: Workspace["preview"]): Box[] =>
+  preview?.change.bars.flatMap((range) => view.boxesOfBars(range)) ?? [];
+
+function onPick(workspace: Workspace, pick: ScorePick): void {
+  const { shown: song, arrangement, editing, player, select } = workspace;
   const beat = beatAt(song, arrangement, pick);
   if (!editing) {
     const meter = song.bars[pick.bar];

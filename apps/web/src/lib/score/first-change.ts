@@ -35,3 +35,14 @@ export function firstChangedBar(before: Drawn, after: Drawn, id: ArrangementId):
   }
   return changed.length > 0 ? Math.min(...changed) : null;
 }
+
+/**
+ * What to tell alphaTab. Given any bar, even the first, it keeps the lines above the music, and those
+ * name the tuning and the capo.
+ */
+export const renderHints = (
+  firstChangedBar: number,
+): { reuseViewport: true; firstChangedMasterBar?: number } => ({
+  reuseViewport: true,
+  ...(firstChangedBar > 0 && { firstChangedMasterBar: firstChangedBar }),
+});

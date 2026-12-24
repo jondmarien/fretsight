@@ -1,7 +1,8 @@
 import type { SongDetail } from "@fretsight/schema";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useRetrySong } from "../../lib/api/mutations.ts";
-import { configQuery } from "../../lib/api/queries.ts";
+import { configQuery, songKey } from "../../lib/api/queries.ts";
 import type { Player } from "../../lib/player/player.ts";
 import { failureMessage, songErrorMessage } from "../../lib/messages.ts";
 import { useStore } from "../../lib/use-store.ts";
@@ -13,7 +14,13 @@ import { Problem } from "../ui/screens.tsx";
 export function AudioNotice({ detail, player }: { detail: SongDetail; player: Player }) {
   const { data: config } = useQuery(configQuery);
   const fetchAgain = useRetrySong(detail.id);
+  const client = useQueryClient();
   const failed = useStore(player.state, (state) => state.failed);
+
+  // The files may have expired since this page was opened. The newest song tells.
+  useEffect(() => {
+    if (failed) void client.invalidateQueries({ queryKey: songKey(detail.id) });
+  }, [client, failed, detail.id]);
 
   if (detail.job?.kind === "separate")
     return (

@@ -1,4 +1,10 @@
 import {
+  type AstraSettings,
+  type AstraStatus,
+  AstraStatusSchema,
+  type CoachReply,
+  CoachReplySchema,
+  type CoachRequest,
   type Edit,
   type RearrangeRequest,
   type ServerConfig,
@@ -11,6 +17,8 @@ import {
   type SongSummary,
   SongSummarySchema,
   type SourceKind,
+  type UserView,
+  UserViewSchema,
 } from "@fretsight/schema";
 import { z } from "zod";
 import { RequestError, toRequestError } from "./errors.ts";
@@ -37,6 +45,13 @@ export interface Api {
   share(id: string): Promise<{ token: string; path: string }>;
   unshare(id: string): Promise<void>;
   createInvite(): Promise<{ code: string; expiresAt: number }>;
+  astra(): Promise<AstraStatus>;
+  saveAstraKey(key: string): Promise<AstraStatus>;
+  deleteAstraKey(): Promise<AstraStatus>;
+  changeAstra(settings: AstraSettings): Promise<AstraStatus>;
+  askCoach(songId: string, request: CoachRequest, signal: AbortSignal): Promise<CoachReply>;
+  users(): Promise<UserView[]>;
+  shareAstra(userId: string, sharedAstra: boolean): Promise<UserView>;
 }
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -45,7 +60,12 @@ export function createApi(
   request: Fetch = (url, init) => fetch(url, init),
   sendFile: SendFile = sendFileWithProgress,
 ): Api {
-  async function call(method: string, path: string, body?: unknown): Promise<string> {
+  async function call(
+    method: string,
+    path: string,
+    body?: unknown,
+    signal?: AbortSignal,
+  ): Promise<string> {
     let response: Response;
     try {
       response = await request(path, {
@@ -56,8 +76,10 @@ export function createApi(
           ...(body === undefined ? {} : { "content-type": "application/json" }),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(signal && { signal }),
       });
     } catch {
+      signal?.throwIfAborted();
       throw new RequestError("offline", 0, "No answer from the server");
     }
     const text = await response.text();
@@ -97,6 +119,15 @@ export function createApi(
       await call("DELETE", songPath(id, "/share"));
     },
     createInvite: () => read(InviteSchema, "POST", "/api/invites"),
+    astra: () => read(AstraStatusSchema, "GET", "/api/astra"),
+    saveAstraKey: (key) => read(AstraStatusSchema, "PUT", "/api/astra/key", { key }),
+    deleteAstraKey: () => read(AstraStatusSchema, "DELETE", "/api/astra/key"),
+    changeAstra: (settings) => read(AstraStatusSchema, "PATCH", "/api/astra", settings),
+    askCoach: async (songId, request, signal) =>
+      parse(CoachReplySchema, await call("POST", songPath(songId, "/coach"), request, signal)),
+    users: () => read(z.array(UserViewSchema), "GET", "/api/users"),
+    shareAstra: (userId, sharedAstra) =>
+      read(UserViewSchema, "PATCH", `/api/users/${encodeURIComponent(userId)}`, { sharedAstra }),
   };
 }
 

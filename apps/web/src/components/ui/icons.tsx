@@ -37,6 +37,11 @@ export const CountInIcon = icon(
 export const PencilIcon = icon(
   <path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.500.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20ZM14.5 6l3.5 3.5" />,
 );
+export const CoachIcon = icon(<path d="M4 4.5h16v11.500h-9L6.500 20v-4H4zM8 8.500h8M8 12h5" />);
+/** Three sliders, lying down, so that nobody takes it for the tuning. */
+export const SettingsIcon = icon(
+  <path d="M3 6.5h9M18 6.5h3M3 12h3M12 12h9M3 17.5h11M20 17.5h1M15 4.500v4M9 10v4M17 15.500v4" />,
+);
 export const ShareIcon = icon(<path d="M12 15V3.5M8 7l4-4 4 4M5 12v7.5h14V12" />);
 export const ExportIcon = icon(<path d="M12 3.5V15M8 11.5l4 4 4-4M5 16v3.5h14V16" />);
 export const TuningIcon = icon(<path d="M6 3v18M12 3v18M18 3v18M4 8h4M10 15h4M16 6h4" />);

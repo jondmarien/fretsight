@@ -15,7 +15,6 @@ class FakeSink {
   now = (): number => this.time;
   click = (at: number, accent: boolean): void => void this.clicks.push({ at, accent });
   cancel = (): void => void this.cancelled++;
-  resume = (): Promise<void> => Promise.resolve();
 }
 
 /** Plays from `fromMs` for `forMs`, ticking like the player does. */

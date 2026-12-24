@@ -27,9 +27,24 @@ export class AuthError extends Error {
   override readonly name = "AuthError";
 }
 
+interface AuthAnswer<T> {
+  data: T;
+  error: { status: number; code?: string | undefined } | null;
+}
+
+/** The client passes on whatever `fetch` throws, such as "Failed to fetch". Say it our way. */
+export async function askAuth<T>(request: () => Promise<AuthAnswer<T>>): Promise<T> {
+  const answer = await request().catch(() => null);
+  if (!answer) throw new AuthError(authMessage(0, undefined));
+  if (answer.error) throw new AuthError(authMessage(answer.error.status, answer.error.code));
+  return answer.data;
+}
+
 /** Null = signed out. A server that does not answer is an error, not a sign-out. */
 async function fetchUser(): Promise<SessionUser | null> {
-  const { data, error } = await authClient.getSession();
+  const { data, error } = await authClient.getSession().catch(() => {
+    throw new RequestError("offline", 0, "No answer from the server");
+  });
   if (error) {
     if (error.status === 401) return null;
     throw new RequestError(error.status ? "internal" : "offline", error.status, "No session");
@@ -51,23 +66,20 @@ export interface Credentials {
 }
 
 export async function signIn(credentials: Credentials): Promise<void> {
-  const { error } = await authClient.signIn.email(credentials);
-  if (error) throw new AuthError(authMessage(error.status, error.code));
+  await askAuth(() => authClient.signIn.email(credentials));
 }
 
 export async function signUp(
   details: Credentials & { name: string; inviteCode: string },
 ): Promise<void> {
   const { inviteCode, ...account } = details;
-  const { error } = await authClient.signUp.email(account, {
-    headers: { "x-invite-code": inviteCode },
-  });
-  if (error) throw new AuthError(authMessage(error.status, error.code));
+  await askAuth(() =>
+    authClient.signUp.email(account, { headers: { "x-invite-code": inviteCode } }),
+  );
 }
 
 export async function signOut(): Promise<void> {
-  const { error } = await authClient.signOut();
-  if (error) throw new AuthError(authMessage(error.status, error.code));
+  await askAuth(() => authClient.signOut());
 }
 
 export function authMessage(status: number, code: string | undefined): string {

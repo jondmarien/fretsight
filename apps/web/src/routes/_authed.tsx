@@ -5,6 +5,6 @@ import { sessionQuery } from "../lib/auth.ts";
 export const Route = createFileRoute("/_authed")({
   beforeLoad: async ({ context, location }) => {
     const user = await context.queryClient.query(sessionQuery);
-    if (!user) throw redirect({ to: "/sign-in", search: { next: location.href } });
+    if (!user) redirect({ throw: true, to: "/sign-in", search: { next: location.href } });
   },
 });

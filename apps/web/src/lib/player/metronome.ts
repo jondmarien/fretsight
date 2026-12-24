@@ -1,88 +1,15 @@
+import { Cues, type SoundSink } from "./cues.ts";
 import { lastAtOrBefore, type TimelineBeat } from "./timeline.ts";
 
-/** Where clicks go. The real one is Web Audio; `now` and `at` are seconds on its clock. */
-export interface ClickSink {
-  now(): number;
+/** Where clicks go. The real one is Web Audio; `at` is in seconds on its clock. */
+export interface ClickSink extends SoundSink {
   click(at: number, accent: boolean): void;
-  /** Silences everything already scheduled. */
-  cancel(): void;
-  resume(): Promise<void>;
 }
 
-/** Far enough ahead to survive a busy main thread, close enough to follow a speed change. */
-const LOOKAHEAD_S = 0.15;
-
-/** Until this long after a start or jump, the reported position runs ahead of the sound. */
-const SETTLE_S = 0.08;
-/** What the first start and the first jump are assumed to take. Later ones use what we measured. */
-const TYPICAL_LAG_S = 0.045;
-const MAX_LAG_S = 0.25;
-
-interface Beginning {
-  how: "start" | "jump";
-  at: number;
-  positionMs: number;
-}
-
-/** Schedules a click on every real beat of the song shortly before it is due. */
-export class Metronome {
-  readonly #sink: ClickSink;
-  #scheduledUntilMs = Number.NEGATIVE_INFINITY;
-  /** Set while the media clock cannot be trusted yet. */
-  #begun: Beginning | null = null;
-  readonly #lagS: Record<Beginning["how"], number> = { start: TYPICAL_LAG_S, jump: TYPICAL_LAG_S };
-
+/** Clicks on every real beat of the song. */
+export class Metronome extends Cues<TimelineBeat> {
   constructor(sink: ClickSink) {
-    this.#sink = sink;
-  }
-
-  /**
-   * Playback just started, or jumped, at this position. The sound follows a moment later, about as
-   * late as last time. Without this the first beat of every loop would be out of step.
-   */
-  begin(how: Beginning["how"], positionMs: number): void {
-    this.reset();
-    this.#begun = { how, at: this.#sink.now(), positionMs };
-  }
-
-  /** Call often while playing. `limitMs` keeps clicks past the end of a loop from sounding. */
-  tick(
-    beats: readonly TimelineBeat[],
-    reportedMs: number,
-    rate: number,
-    limitMs = Number.POSITIVE_INFINITY,
-  ): void {
-    const now = this.#sink.now();
-    const earliestMs = this.#begun?.positionMs ?? reportedMs;
-    const positionMs = this.#begun ? this.#settle(this.#begun, now, reportedMs, rate) : reportedMs;
-    const from = Math.max(this.#scheduledUntilMs, earliestMs - 1);
-    const to = Math.min(positionMs + LOOKAHEAD_S * 1000 * rate, limitMs);
-    if (to <= from) return;
-    for (let i = lastAtOrBefore(beats, from, (beat) => beat.ms) + 1; i < beats.length; i++) {
-      const beat = beats[i] as TimelineBeat;
-      if (beat.ms >= to) break;
-      this.#sink.click(now + Math.max(0, beat.ms - positionMs) / 1000 / rate, beat.downbeat);
-    }
-    // Beats exactly at `to` were left out above, so they must still be ahead of the marker.
-    this.#scheduledUntilMs = to - 0.001;
-  }
-
-  /** Forgets and silences what was planned. */
-  reset(): void {
-    this.#scheduledUntilMs = Number.NEGATIVE_INFINITY;
-    this.#begun = null;
-    this.#sink.cancel();
-  }
-
-  /** The expected position while the clock settles, then the real one, learning from the gap. */
-  #settle(begun: Beginning, now: number, reportedMs: number, rate: number): number {
-    const elapsed = now - begun.at;
-    if (elapsed < SETTLE_S)
-      return begun.positionMs + (elapsed - this.#lagS[begun.how]) * 1000 * rate;
-    const lag = elapsed - (reportedMs - begun.positionMs) / 1000 / rate;
-    if (lag >= 0 && lag <= MAX_LAG_S) this.#lagS[begun.how] = lag;
-    this.#begun = null;
-    return reportedMs;
+    super(sink, (beat, at) => sink.click(at, beat.downbeat));
   }
 }
 

@@ -25,6 +25,7 @@ export function NoteEditor({ noteId, onApply, onSelect }: NoteEditorProps & { no
   const placed = notes[index];
   if (!placed) return <p>That note is gone. Pick another one.</p>;
   const { beat, note, bar } = placed;
+  const places = samePitchPositions(song, beat, note);
 
   const move = (to: Pick<TabNote, "string" | "fret">): void =>
     void onApply({ type: "setNote", arrangement, noteId, ...to });
@@ -66,25 +67,27 @@ export function NoteEditor({ noteId, onApply, onSelect }: NoteEditorProps & { no
         onChange={(fret) => move({ string: note.string, fret })}
         testId="note-fret"
       />
-      <div
-        className="flex flex-wrap items-center gap-2"
-        role="group"
-        aria-label="Same note on another string"
-      >
-        <span className="text-sm text-soft">Same note at</span>
-        {samePitchPositions(song, beat, note).map((option) => (
-          <button
-            key={option.string}
-            type="button"
-            className="btn px-3"
-            aria-pressed={option.string === note.string}
-            onClick={() => move(option)}
-            data-testid={`note-string-${option.string}`}
-          >
-            {stringName(option.string)}, {option.fret === 0 ? "open" : `fret ${option.fret}`}
-          </button>
-        ))}
-      </div>
+      {places.length > 1 ? (
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Same note on another string"
+        >
+          <span className="text-sm text-soft">Same note at</span>
+          {places.map((option) => (
+            <button
+              key={option.string}
+              type="button"
+              className="btn px-3"
+              aria-pressed={option.string === note.string}
+              onClick={() => move(option)}
+              data-testid={`note-string-${option.string}`}
+            >
+              {stringName(option.string)}, {option.fret === 0 ? "open" : `fret ${option.fret}`}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="flex gap-2">
         <button
           type="button"
@@ -132,7 +135,7 @@ export function AddNoteEditor({ beatId, onApply, onSelect }: NoteEditorProps & {
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-3" data-testid="add-note-editor">
-      <p className="font-semibold">Add a note</p>
+      <p className="font-semibold max-sm:basis-full">Add a note</p>
       <label className="flex items-center gap-2">
         String
         <select

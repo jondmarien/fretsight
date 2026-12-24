@@ -1,7 +1,8 @@
 import type { ServerConfig } from "@fretsight/schema";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../lib/api/client.ts";
+import { songsQuery } from "../../lib/api/queries.ts";
 import { looksLikeYouTube } from "../../lib/forms.ts";
 import { failureMessage } from "../../lib/messages.ts";
 import { Field } from "../ui/field.tsx";
@@ -14,9 +15,10 @@ export interface NewSongProps {
 export function FromYouTube({ config, onCreated }: NewSongProps) {
   const [url, setUrl] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const client = useQueryClient();
   const create = useMutation({
     mutationFn: (link: string) => api.createFromYouTube(link),
-    onSuccess: (song) => onCreated(song.id),
+    onSuccess: () => client.invalidateQueries({ queryKey: songsQuery.queryKey, exact: true }),
   });
 
   return (
@@ -25,7 +27,8 @@ export function FromYouTube({ config, onCreated }: NewSongProps) {
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (looksLikeYouTube(url)) create.mutate(url.trim());
+        if (looksLikeYouTube(url))
+          create.mutate(url.trim(), { onSuccess: (song) => onCreated(song.id) });
         else setProblem("That is not a link to a YouTube video.");
       }}
     >

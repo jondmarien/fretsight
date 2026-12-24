@@ -1,5 +1,6 @@
 import { NO_CHORD, parseSymbol } from "@fretsight/score";
-import { spokenChord } from "../../lib/chords.ts";
+import type { CSSProperties } from "react";
+import { spokenChord, symbolWidth } from "../../lib/chords.ts";
 
 /** Drawn, because the typeface has no sharp or flat sign and a stand-in would look foreign. */
 function Accidental({ sign }: { sign: string }) {
@@ -26,7 +27,10 @@ function Note({ name }: { name: string }) {
 export function ChordName({ symbol }: { symbol: string }) {
   const chord = parseSymbol(symbol);
   return (
-    <span className="chord-name">
+    <span
+      className="chord-name"
+      style={{ "--width": symbolWidth(symbol).toFixed(2) } as CSSProperties}
+    >
       <span className="sr-only">{spokenChord(symbol)}</span>
       <span aria-hidden="true">
         {chord ? (

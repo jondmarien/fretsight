@@ -1,11 +1,18 @@
 import type { ArrangementId, SongAnalysis, SongDetail } from "@fretsight/schema";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { barOf } from "../../lib/edit/positions.ts";
+import type { CoachSession } from "../../lib/coach/session.ts";
 import type { Selection } from "../../lib/edit/selection.ts";
 import { timelineOf } from "../../lib/player/song-timeline.ts";
 import { usePlayer } from "../../lib/player/use-player.ts";
+import type { BarRange } from "../../lib/player/loop.ts";
 import { saveScale, savedScale } from "../../lib/score/scale.ts";
 import type { ScoreView } from "../../lib/score/score-view.ts";
 import { useStore } from "../../lib/use-store.ts";
+import { useTitle } from "../../lib/use-title.ts";
+import { CoachPanel } from "../coach/coach-panel.tsx";
+import { PreviewBar } from "../coach/preview-bar.tsx";
+import { useCoach } from "../coach/use-coach.ts";
 import { AudioNotice } from "./audio-notice.tsx";
 import { ChordChart } from "./chord-chart.tsx";
 import { useWorkspace, type Workspace, WorkspaceProvider } from "./context.ts";
@@ -33,6 +40,7 @@ interface SongWorkspaceProps {
 export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
   const queue = useEditQueue(detail, analysis);
   const song = useStore(queue.state, (state) => state.song);
+  useTitle(song.title);
   const { bars, syncOffsetMs } = song;
   const timeline = useMemo(() => timelineOf({ bars, syncOffsetMs }), [bars, syncOffsetMs]);
   const player = usePlayer(detail, song.durationMs, timeline);
@@ -43,15 +51,38 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [scale, setScale] = useState(savedScale);
   /** On narrow screens only one of the two fits. */
-  const [pane, setPane] = useState<"tab" | "chords">("tab");
+  const [pane, setPane] = useState<Pane>("tab");
   const view = useRef<ScoreView | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
+  /** `picked` is the bar that was being edited, which is probably what the question is about. */
+  const [coachPanel, setCoachPanel] = useState<{ picked: BarRange | null } | null>(null);
+
+  const showArrangement = (id: ArrangementId): void => {
+    setArrangement(id);
+    if (id !== "original") setSimple(id);
+  };
+  const coach = useCoach(detail.id, queue, (change) => {
+    showArrangement(change.arrangement);
+    setPane("tab");
+    setEditing(false);
+    select(null);
+  });
+  const showPane = (next: Pane): void => {
+    setPane(next);
+    // The chart and the coach share one place.
+    if (next === "chords") setCoachPanel(null);
+  };
+  const { preview } = coach;
+  const shown = preview?.side === "after" ? preview.change.song : song;
+  const coachHasNews = useCoachNews(coach.session, coachPanel !== null);
 
   const workspace = useMemo<Workspace | null>(
     () =>
       player && {
         detail,
         song,
+        shown,
+        preview,
         timeline,
         player,
         queue,
@@ -61,13 +92,33 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
         selection,
         select,
       },
-    [detail, song, timeline, player, queue, arrangement, editing, selection],
+    [detail, song, shown, preview, timeline, player, queue, arrangement, editing, selection],
   );
+  // The coach takes the place of the chord chart, and editing needs the chart. So it is one or the other.
   const toggleEdit = (): void => {
+    if (preview) return;
+    if (!editing) setCoachPanel(null);
     setEditing(!editing);
     select(null);
   };
-  useShortcuts({ workspace, toggleEdit, showHelp: () => setDialog("help") });
+  const toggleCoach = (): void => {
+    if (coachPanel) {
+      setCoachPanel(null);
+      return;
+    }
+    const bar = selection && barOf(song, arrangement, selection);
+    setCoachPanel({ picked: bar === null ? null : { startBar: bar, endBar: bar + 1 } });
+    setPane("tab");
+    setEditing(false);
+    select(null);
+  };
+  useShortcuts({
+    workspace,
+    toggleEdit,
+    toggleCoach,
+    coachOpen: coachPanel !== null,
+    showHelp: () => setDialog("help"),
+  });
 
   if (!workspace || !player) return null;
   return (
@@ -76,45 +127,49 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
         className="workspace"
         data-pane={pane}
         data-editing={editing || undefined}
+        data-coach={coachPanel ? "" : undefined}
+        data-previewing={preview ? "" : undefined}
         data-testid="workspace"
       >
-        <WorkspaceHeader onOpen={setDialog} onToggleEdit={toggleEdit} />
+        <WorkspaceHeader
+          onOpen={setDialog}
+          onToggleEdit={toggleEdit}
+          coachOpen={coachPanel !== null}
+          coachHasNews={coachHasNews}
+          onToggleCoach={toggleCoach}
+        />
         <main className="workspace-main">
           <div className="workspace-side">
             <NowPanel />
             <VideoSlot />
-            <ChordChart />
+            {coachPanel ? (
+              <CoachPanel
+                coach={coach}
+                picked={coachPanel.picked}
+                onClose={() => setCoachPanel(null)}
+              />
+            ) : (
+              <ChordChart />
+            )}
           </div>
           <div className="workspace-score">
             <div className="view-bar">
-              <div className="segments pane-picker" role="group" aria-label="Show">
-                <button
-                  type="button"
-                  aria-pressed={pane === "tab"}
-                  onClick={() => setPane("tab")}
-                  data-testid="pane-tab"
-                >
-                  Tab
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={pane === "chords"}
-                  onClick={() => setPane("chords")}
-                  data-testid="pane-chords"
-                >
-                  Chords
-                </button>
-              </div>
+              {preview ? (
+                <PreviewBar key={preview.turnId} preview={preview} />
+              ) : (
+                <PanePicker pane={pane} onChange={showPane} />
+              )}
               <div className="view-bar-tab">
-                <ArrangementPicker
-                  value={arrangement}
-                  simple={simple}
-                  onChange={(id) => {
-                    setArrangement(id);
-                    if (id !== "original") setSimple(id);
-                    if (selection?.type !== "chord") select(null);
-                  }}
-                />
+                {preview ? null : (
+                  <ArrangementPicker
+                    value={arrangement}
+                    simple={simple}
+                    onChange={(id) => {
+                      showArrangement(id);
+                      if (selection?.type !== "chord") select(null);
+                    }}
+                  />
+                )}
                 <ScalePicker
                   scale={scale}
                   onChange={(next) => {
@@ -141,6 +196,44 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
       {dialog === "details" ? <DetailsDialog onClose={closeDialog} /> : null}
     </WorkspaceProvider>
   );
+}
+
+type Pane = "tab" | "chords";
+
+function PanePicker({ pane, onChange }: { pane: Pane; onChange: (pane: Pane) => void }) {
+  return (
+    <div className="segments pane-picker" role="group" aria-label="Show">
+      <button
+        type="button"
+        aria-pressed={pane === "tab"}
+        onClick={() => onChange("tab")}
+        data-testid="pane-tab"
+      >
+        Tab
+      </button>
+      <button
+        type="button"
+        aria-pressed={pane === "chords"}
+        onClick={() => onChange("chords")}
+        data-testid="pane-chords"
+      >
+        Chords
+      </button>
+    </div>
+  );
+}
+
+/** True while the newest answer has not been on screen yet. */
+function useCoachNews(session: CoachSession, isOpen: boolean): boolean {
+  const newest = useStore(
+    session.state,
+    (state) => state.turns.findLast((turn) => turn.status === "answered")?.id ?? 0,
+  );
+  const [seen, setSeen] = useState(0);
+  useEffect(() => {
+    if (isOpen) setSeen(newest);
+  }, [isOpen, newest]);
+  return !isOpen && newest > seen;
 }
 
 /** Only there while YouTube is the source: its rules want the video visible when it plays. */

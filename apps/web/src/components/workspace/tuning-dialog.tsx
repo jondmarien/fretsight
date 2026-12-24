@@ -37,7 +37,7 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
     setProblem(null);
   };
 
-  const apply = async (): Promise<void> => {
+  const apply = (): void => {
     let request: RearrangeRequest;
     try {
       const tuning = TUNING_PRESETS.find((p) => p.id === preset) ?? customTuning(notes);
@@ -181,7 +181,7 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
             type="button"
             className="btn btn-main min-h-12"
             disabled={unchanged || rearranging || rearrange.isPending}
-            onClick={() => void apply()}
+            onClick={apply}
             data-testid="rearrange-apply"
           >
             {rearranging || rearrange.isPending ? "Working on it…" : "Rewrite the tab"}

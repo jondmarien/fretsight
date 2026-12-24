@@ -20,13 +20,15 @@ const detail = {
   tracks: [{ kind: "original", url: "/api/songs/s1/tracks/original", mime: "audio/mp4" }],
   mediaExpiresAt: null,
   shared: false,
+  astra: null,
 };
 
 function answering(status: number, body: unknown) {
   const calls: { url: string; init: RequestInit }[] = [];
-  const request: Fetch = async (url, init) => {
+  const request: Fetch = (url, init) => {
     calls.push({ url, init });
-    return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
+    const text = typeof body === "string" ? body : JSON.stringify(body);
+    return Promise.resolve(new Response(text, { status }));
   };
   return { api: createApi(request), calls };
 }
@@ -51,7 +53,7 @@ test("sends edits with the revision they were made on", async () => {
   const { api, calls } = answering(200, detail);
   await api.patchSong("s1", 3, [{ type: "setSyncOffset", ms: 20 }]);
   expect(calls[0]?.init.method).toBe("PATCH");
-  expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+  expect(await new Response(calls[0]?.init.body).json()).toEqual({
     revision: 3,
     edits: [{ type: "setSyncOffset", ms: 20 }],
   });
@@ -82,9 +84,9 @@ test("uploads send the file itself, with title and source in the address", async
   const sent: { method: string; url: string; size: number }[] = [];
   const api = createApi(
     () => Promise.reject(new Error("not used")),
-    async (method, url, file) => {
+    (method, url, file) => {
       sent.push({ method, url, size: file.size });
-      return JSON.stringify(method === "PUT" ? detail : { id: "new" });
+      return Promise.resolve(JSON.stringify(method === "PUT" ? detail : { id: "new" }));
     },
   );
   const file = new Blob(["12345"], { type: "audio/mpeg" });
@@ -96,4 +98,69 @@ test("uploads send the file itself, with title and source in the address", async
     { method: "POST", url: "/api/songs/upload?title=A+%26+B%3F&source=recording", size: 5 },
     { method: "PUT", url: "/api/songs/s1/audio", size: 5 },
   ]);
+});
+
+describe("Astra", () => {
+  const status = { source: "own", keyHint: "ab12", spentUsd: 0.4, capUsd: 5, problem: null };
+
+  test("sends the key once, in the body, and never in the address", async () => {
+    const { api, calls } = answering(200, status);
+    const key = `sk-${"a".repeat(40)}`;
+    expect(await api.saveAstraKey(key)).toMatchObject({ keyHint: "ab12" });
+    expect(calls[0]).toMatchObject({ url: "/api/astra/key", init: { method: "PUT" } });
+    expect(await new Response(calls[0]?.init.body).json()).toEqual({ key });
+  });
+
+  test("changes limits and access where the server expects it", async () => {
+    const { api, calls } = answering(200, status);
+    await api.changeAstra({ capUsd: null });
+    await api.deleteAstraKey();
+    expect(calls.map(({ url, init }) => `${init.method} ${url}`)).toEqual([
+      "PATCH /api/astra",
+      "DELETE /api/astra/key",
+    ]);
+    const user = {
+      id: "u 1",
+      name: "Robin",
+      email: "r@example.com",
+      admin: false,
+      sharedAstra: true,
+    };
+    const users = answering(200, user);
+    expect((await users.api.shareAstra("u 1", true)).sharedAstra).toBe(true);
+    expect(users.calls[0]?.url).toBe("/api/users/u%201");
+  });
+
+  test("a proposal with an impossible edit is refused before it reaches the tab", async () => {
+    const { api } = answering(200, {
+      text: "Here you go",
+      proposal: { summary: "x", revision: 1, edits: [{ type: "setNote", fret: 99 }] },
+      costUsd: 0.01,
+    });
+    const request = {
+      revision: 1,
+      arrangement: "original",
+      message: "Hi",
+      range: null,
+      history: [],
+    } as const;
+    const asking = api.askCoach("s1", { ...request, history: [] }, new AbortController().signal);
+    expect((await failure(asking)).code).toBe("unexpected");
+  });
+
+  test("stopping a question is not reported as a lost connection", async () => {
+    const stop = new AbortController();
+    const api = createApi((_, { signal }) => {
+      const { promise, reject } = Promise.withResolvers<Response>();
+      signal?.addEventListener("abort", () => reject(signal.reason));
+      return promise;
+    });
+    const asking = api.askCoach(
+      "s1",
+      { revision: 1, arrangement: "original", message: "Hi", range: null, history: [] },
+      stop.signal,
+    );
+    stop.abort();
+    expect(await asking.catch((error: Error) => error.name)).toBe("AbortError");
+  });
 });

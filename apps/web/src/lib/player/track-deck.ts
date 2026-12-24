@@ -112,7 +112,8 @@ export class TrackDeck implements Transport {
     hush(to);
     try {
       if (from.paused) await seekTo(to, from.currentTime);
-      else await this.#alignWhilePlaying(from, to, id);
+      // Also when playing began, perhaps somewhere else, while the new track was loading.
+      if (id === this.#switchId && !from.paused) await this.#alignWhilePlaying(from, to, id);
     } catch (error) {
       if (id === this.#switchId) this.#dropIncoming();
       throw error;

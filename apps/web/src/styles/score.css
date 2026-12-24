@@ -32,6 +32,7 @@
     z-index: 1001;
     margin: -5px;
     padding: 5px;
+    scroll-margin: 5rem 1rem;
     box-sizing: content-box;
     border: 2.5px solid oklch(0.53 0.155 45);
     border-radius: 6px;

@@ -1,7 +1,7 @@
-import type { RearrangeRequest, SongDetail } from "@fretsight/schema";
+import type { AstraStatus, RearrangeRequest, SongDetail, UserView } from "@fretsight/schema";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client.ts";
-import { songKey, songsQuery } from "./queries.ts";
+import { astraQuery, songKey, songsQuery, usersQuery } from "./queries.ts";
 import type { UploadOptions } from "./upload.ts";
 
 function remember(client: QueryClient, song: SongDetail): void {
@@ -44,5 +44,27 @@ export function useDeleteSong(id: string) {
       client.removeQueries({ queryKey: songKey(id) });
       await client.invalidateQueries({ queryKey: songsQuery.queryKey, exact: true });
     },
+  });
+}
+
+/** For every change to the Astra settings. The server answers each one with the new status. */
+export function useAstraChange<T = void>(change: (input: T) => Promise<AstraStatus>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess: (status) => client.setQueryData(astraQuery.queryKey, status),
+    // A key that was refused may still have changed what the server thinks of the old one.
+    onError: () => client.invalidateQueries({ queryKey: astraQuery.queryKey }),
+  });
+}
+
+export function useShareAstra(userId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (sharedAstra: boolean) => api.shareAstra(userId, sharedAstra),
+    onSuccess: (user: UserView) =>
+      client.setQueryData(usersQuery.queryKey, (users) =>
+        users?.map((u) => (u.id === user.id ? user : u)),
+      ),
   });
 }

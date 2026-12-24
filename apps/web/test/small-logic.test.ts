@@ -20,6 +20,7 @@ describe("shortcuts", () => {
     expect(shortcutFor(press("ArrowLeft"))).toEqual({ type: "stepBar", direction: -1 });
     expect(shortcutFor(press("L", { shiftKey: true }))).toEqual({ type: "toggleLoop" });
     expect(shortcutFor(press("]"))).toEqual({ type: "nudgeRate", direction: 1 });
+    expect(shortcutFor(press("a"))).toEqual({ type: "toggleCoach" });
     expect(shortcutFor(press("3"))).toEqual({ type: "selectSource", index: 2 });
   });
   test("leave browser shortcuts alone", () => {

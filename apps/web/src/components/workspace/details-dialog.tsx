@@ -1,12 +1,13 @@
 import type { Edit } from "@fretsight/schema";
 import { formText } from "../../lib/forms.ts";
+import { AstraReport } from "./astra-report.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { Field } from "../ui/field.tsx";
 import { useWorkspace } from "./context.ts";
 
-/** Names: the song, who plays it, and what its sections are called. */
+/** What there is to know about the song, and the names that can be changed. */
 export function DetailsDialog({ onClose }: { onClose: () => void }) {
-  const { song, queue } = useWorkspace();
+  const { song, queue, detail } = useWorkspace();
 
   const save = (form: FormData): void => {
     const edits: Edit[] = [];
@@ -23,7 +24,8 @@ export function DetailsDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog title="Names" onClose={onClose} testId="details-dialog">
+    <Dialog title="About this song" onClose={onClose} testId="details-dialog">
+      {detail.astra ? <AstraReport run={detail.astra} /> : null}
       <form
         className="grid gap-4"
         onSubmit={(event) => {

@@ -1,6 +1,7 @@
 /*
  * A practice room: quiet green-grey walls, a lit sheet of paper, and one colour that means "now".
  * `now` marks what is sounding or switched on, and nothing else, so it can be found from a metre away.
+ * `pencil` marks what the coach suggests and nobody has accepted yet.
  */
 :root {
   --room: oklch(0.915 0.014 155);
@@ -14,6 +15,7 @@
   --now-strong: oklch(0.53 0.155 45);
   --on-now: oklch(0.23 0.035 55);
   --danger: oklch(0.47 0.16 18);
+  --pencil: oklch(0.45 0.14 255);
   --paper: oklch(0.975 0.014 88);
   --paper-line: oklch(0.86 0.025 85);
   --paper-ink: oklch(0.25 0.018 60);
@@ -33,6 +35,7 @@
     --ink-soft: oklch(0.765 0.018 125);
     --now-strong: oklch(0.79 0.145 60);
     --danger: oklch(0.77 0.125 20);
+    --pencil: oklch(0.79 0.1 250);
     --paper: oklch(0.885 0.029 84);
     --paper-line: oklch(0.77 0.035 82);
     --shade: oklch(0.1 0.01 165 / 0.6);
@@ -51,6 +54,7 @@
   --ink-soft: oklch(0.765 0.018 125);
   --now-strong: oklch(0.79 0.145 60);
   --danger: oklch(0.77 0.125 20);
+  --pencil: oklch(0.79 0.1 250);
   --paper: oklch(0.885 0.029 84);
   --paper-line: oklch(0.77 0.035 82);
   --shade: oklch(0.1 0.01 165 / 0.6);

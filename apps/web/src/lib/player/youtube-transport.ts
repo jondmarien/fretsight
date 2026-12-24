@@ -3,6 +3,8 @@ import { type Transport, type TransportEvent, TransportListeners } from "./trans
 import { YT_STATE, type YouTubePlayer } from "./youtube-api.ts";
 
 const SAMPLE_MS = 200;
+/** YouTube reports the old position until its frame has caught up with a seek. */
+const SEEK_SETTLE_MS = 1500;
 
 /** Wraps a ready YouTube player. Its clock only updates a few times a second, so we fill the gaps. */
 export class YouTubeTransport implements Transport {
@@ -10,11 +12,19 @@ export class YouTubeTransport implements Transport {
   readonly #player: YouTubePlayer;
   readonly #clock: MediaClock;
   readonly #listeners = new TransportListeners();
+  readonly #now: () => number;
   #playing = false;
+  /**
+   * Where to begin once someone presses play. Asking YouTube to seek before the first play or after
+   * the end would start the video.
+   */
+  #startAtMs: number | null = 0;
+  #seek: { fromMs: number; toMs: number; at: number } | null = null;
   #sampler: ReturnType<typeof setInterval> | undefined;
 
   constructor(player: YouTubePlayer, now: () => number = () => performance.now()) {
     this.#player = player;
+    this.#now = now;
     this.#clock = new MediaClock(now);
     this.rates = player.getAvailablePlaybackRates();
   }
@@ -32,6 +42,7 @@ export class YouTubeTransport implements Transport {
   }
 
   play(): Promise<void> {
+    this.#begin();
     this.#player.playVideo();
     return Promise.resolve();
   }
@@ -41,9 +52,24 @@ export class YouTubeTransport implements Transport {
   }
 
   seek(ms: number): void {
-    this.#player.seekTo(ms / 1000, true);
+    if (this.#startAtMs === null) {
+      this.#seek = { fromMs: this.#player.getCurrentTime() * 1000, toMs: ms, at: this.#now() };
+      this.#player.seekTo(ms / 1000, true);
+    } else this.#startAtMs = ms;
     this.#clock.jump(ms);
     this.#listeners.emit("seeked");
+  }
+
+  /** Compares our clock with YouTube's. Runs by itself while playing. */
+  sample(): void {
+    const reportedMs = this.#player.getCurrentTime() * 1000;
+    if (this.#seek) {
+      const { fromMs, toMs, at } = this.#seek;
+      const stale = Math.abs(reportedMs - fromMs) < Math.abs(reportedMs - toMs);
+      if (stale && this.#now() - at < SEEK_SETTLE_MS) return;
+      this.#seek = null;
+    }
+    this.#clock.sample(reportedMs);
   }
 
   setRate(rate: number): void {
@@ -62,9 +88,12 @@ export class YouTubeTransport implements Transport {
   /** Wire this to the player's `onStateChange`. */
   onStateChange(state: number): void {
     const playing = state === YT_STATE.playing;
-    this.#clock.sample(this.#player.getCurrentTime() * 1000);
+    // Also reached when someone presses play inside the video.
+    if (playing) this.#begin();
+    if (this.#startAtMs === null) this.sample();
     this.#clock.setRunning(playing);
     if (state === YT_STATE.ended) {
+      this.#startAtMs = 0;
       this.#setPlaying(false);
       this.#listeners.emit("ended");
       return;
@@ -90,12 +119,16 @@ export class YouTubeTransport implements Transport {
     this.#player.destroy();
   }
 
+  #begin(): void {
+    const ms = this.#startAtMs;
+    this.#startAtMs = null;
+    if (ms) this.seek(ms);
+  }
+
   #setPlaying(playing: boolean): void {
     this.#playing = playing;
     clearInterval(this.#sampler);
-    this.#sampler = playing
-      ? setInterval(() => this.#clock.sample(this.#player.getCurrentTime() * 1000), SAMPLE_MS)
-      : undefined;
+    this.#sampler = playing ? setInterval(() => this.sample(), SAMPLE_MS) : undefined;
     if (!playing) this.#clock.setRunning(false);
   }
 }

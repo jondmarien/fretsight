@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatBytes, titleFromFileName } from "../../lib/format.ts";
 import { FileButton } from "../library/file-button.tsx";
 import { FileIcon } from "../ui/icons.tsx";
@@ -11,6 +11,17 @@ export function FromFile({ config, onCreated }: NewSongProps) {
   const upload = useUpload(config, onCreated);
   const [over, setOver] = useState(false);
   const [name, setName] = useState("");
+
+  // A file dropped beside the box would otherwise replace this page.
+  useEffect(() => {
+    const ignore = (event: DragEvent): void => event.preventDefault();
+    window.addEventListener("dragover", ignore);
+    window.addEventListener("drop", ignore);
+    return () => {
+      window.removeEventListener("dragover", ignore);
+      window.removeEventListener("drop", ignore);
+    };
+  }, []);
 
   const take = (file: File): void => {
     setName(file.name);

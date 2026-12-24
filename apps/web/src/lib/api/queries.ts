@@ -1,5 +1,5 @@
 import type { SongDetail, SongSummary } from "@fretsight/schema";
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, replaceEqualDeep } from "@tanstack/react-query";
 import { api } from "./client.ts";
 import { RequestError } from "./errors.ts";
 
@@ -18,11 +18,18 @@ export const songsQuery = queryOptions({
   refetchInterval: ({ state }) => (state.data?.some(isBusy) ? BUSY_POLL_MS * 2 : false),
 });
 
+/** A poll that left before an edit was saved may answer after it. Then the song we have is newer. */
+function keepNewest(before: unknown, after: unknown): unknown {
+  const [had, got] = [before as SongDetail | undefined, after as SongDetail];
+  return had && had.revision > got.revision ? had : replaceEqualDeep(before, after);
+}
+
 export const songQuery = (id: string) =>
   queryOptions<SongDetail>({
     queryKey: songKey(id),
     queryFn: () => api.song(id),
     refetchInterval: ({ state }) => (state.data && isBusy(state.data) ? BUSY_POLL_MS : false),
+    structuralSharing: keepNewest,
   });
 
 export const configQuery = queryOptions({
@@ -30,6 +37,16 @@ export const configQuery = queryOptions({
   queryFn: () => api.config(),
   staleTime: Number.POSITIVE_INFINITY,
 });
+
+/** Whose key pays for Astra, and what this month has cost. */
+export const astraQuery = queryOptions({
+  queryKey: ["astra"],
+  queryFn: () => api.astra(),
+  staleTime: 60_000,
+});
+
+/** Only the admin may ask for this. */
+export const usersQuery = queryOptions({ queryKey: ["users"], queryFn: () => api.users() });
 
 export const sharedQuery = (token: string) =>
   queryOptions({

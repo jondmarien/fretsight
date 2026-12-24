@@ -2,6 +2,7 @@ import type { TrackKind } from "@fretsight/schema";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { ClickSink } from "../src/lib/player/metronome.ts";
 import { clampRate, Player, type Source } from "../src/lib/player/player.ts";
+import type { StringSink } from "../src/lib/player/tab-sound.ts";
 import { TrackDeck } from "../src/lib/player/track-deck.ts";
 import {
   type Transport,
@@ -19,7 +20,8 @@ const timeline = {
 let time: VirtualTime;
 let media: Map<TrackKind, FakeMedia>;
 let clicks: number[];
-let cancelled: number;
+let plucks: { at: number; midi: number; seconds: number }[];
+let closed: number;
 let player: Player;
 
 function build(sources: Source[]): Player {
@@ -27,15 +29,22 @@ function build(sources: Source[]): Player {
     now: () => time.nowMs / 1000,
     click: (at) => void clicks.push(at),
     cancel: () => {
-      cancelled++;
       clicks = clicks.filter((at) => at <= time.nowMs / 1000);
     },
-    resume: () => Promise.resolve(),
+  };
+  const strings: StringSink = {
+    now: () => time.nowMs / 1000,
+    pluck: (at, midi, seconds) => void plucks.push({ at, midi, seconds }),
+    cancel: () => {
+      plucks = plucks.filter(({ at }) => at <= time.nowMs / 1000);
+    },
   };
   const created = new Player({
     sources,
     durationMs: DURATION_S * 1000,
+    output: { resume: () => Promise.resolve(), close: () => void closed++ },
     clicks: sink,
+    strings,
     createDeck: (kind) =>
       new TrackDeck(kind, (k) => {
         const element = new FakeMedia(time, DURATION_S);
@@ -53,7 +62,7 @@ class FakeYouTube implements Transport {
   positionMs = 0;
   playing = false;
   rate = 1;
-  destroyed = false;
+  destroyed = 0;
   readonly #listeners = new TransportListeners();
   play(): Promise<void> {
     this.playing = true;
@@ -75,7 +84,7 @@ class FakeYouTube implements Transport {
     return this.#listeners.subscribe(listener);
   }
   destroy(): void {
-    this.destroyed = true;
+    this.destroyed++;
   }
 }
 
@@ -83,7 +92,8 @@ beforeEach(async () => {
   time = new VirtualTime();
   media = new Map();
   clicks = [];
-  cancelled = 0;
+  plucks = [];
+  closed = 0;
   player = build(["original", "instrumental", "youtube"]);
   await time.advance(20);
 });
@@ -170,6 +180,16 @@ describe("metronome", () => {
     await time.advance(1000);
     expect(clicks).toHaveLength(heard);
   });
+
+  test("clicks once on the first beat when a loop starts over", async () => {
+    player.setMetronome(true);
+    player.setLoop({ startBar: 0, endBar: 1 });
+    void player.play();
+    // One time around has four beats, and the second one is under way.
+    await time.advance(2700);
+    expect(clicks).toHaveLength(6);
+  });
+
   test("a click never drifts from its beat", async () => {
     player.setRate(0.5);
     player.setMetronome(true);
@@ -182,6 +202,61 @@ describe("metronome", () => {
     const errorsMs = heardAt.map((at, i) => (clicks[i] ?? 0) * 1000 - at);
     expect(Math.abs(errorsMs[0] ?? 99)).toBeLessThan(35);
     for (const error of errorsMs.slice(1)) expect(Math.abs(error)).toBeLessThan(1);
+  });
+});
+
+describe("the sound of the tab", () => {
+  // Bars are two seconds long, so these fall on beats 1 and 3 of the first two bars.
+  const sounds = [0, 1000, 2000, 3000].map((ms, i) => ({ ms, midi: 60 + i, lengthMs: 400 }));
+  const heard = () => plucks.map(({ midi }) => midi);
+
+  test("plays along with the recording and stops with it", async () => {
+    player.setTabSound(sounds);
+    void player.play();
+    await time.advance(1500);
+    expect(heard()).toEqual([60, 61]);
+    player.pause();
+    await time.advance(1500);
+    expect(heard()).toEqual([60, 61]);
+    player.setTabSound(null);
+    void player.play();
+    await time.advance(1500);
+    expect(heard()).toEqual([60, 61]);
+  });
+
+  test("rings longer at half speed, as the music does", async () => {
+    player.setRate(0.5);
+    player.setTabSound(sounds);
+    void player.play();
+    await time.advance(300);
+    expect(plucks[0]).toMatchObject({ midi: 60, seconds: 0.8 });
+  });
+
+  test("starts over with the loop and never plays what lies behind it", async () => {
+    player.setTabSound(sounds);
+    player.setLoop({ startBar: 0, endBar: 1 });
+    void player.play();
+    await time.advance(3700);
+    expect(heard()).toEqual([60, 61, 60, 61]);
+  });
+
+  test("changes to other notes without a pause", async () => {
+    player.setTabSound(sounds);
+    void player.play();
+    await time.advance(500);
+    player.setTabSound(sounds.map((sound) => ({ ...sound, midi: sound.midi + 12 })));
+    await time.advance(1000);
+    expect(heard()).toEqual([60, 73]);
+    expect(state().playing).toBe(true);
+  });
+
+  test("goes on when the metronome is switched on", async () => {
+    player.setTabSound(sounds);
+    void player.play();
+    await time.advance(950);
+    player.setMetronome(true);
+    await time.advance(200);
+    expect(heard()).toEqual([60, 61]);
   });
 });
 
@@ -218,6 +293,49 @@ describe("sources", () => {
     expect(state()).toMatchObject({ source: "original", playing: true, rates: null });
     expect(player.positionMs).toBeGreaterThan(7000);
     expect(player.positionMs).toBeLessThan(7250);
+  });
+
+  test("choosing YouTube while a track is still being swapped in leaves YouTube in charge", async () => {
+    const youtube = new FakeYouTube();
+    player.mountYouTube(youtube);
+    void player.play();
+    await time.advance(1000);
+    void player.setSource("instrumental");
+    await time.advance(30);
+    void player.setSource("youtube");
+    await time.advance(1500);
+    expect(state()).toMatchObject({ source: "youtube", switchingTo: null, playing: true });
+    expect(youtube.playing).toBe(true);
+    for (const element of media.values()) expect(element.paused).toBe(true);
+  });
+
+  test("going back to YouTube while a track is loading does not start both", async () => {
+    const youtube = new FakeYouTube();
+    player.mountYouTube(youtube);
+    void player.setSource("youtube");
+    void player.play();
+    void player.setSource("instrumental");
+    await time.advance(5);
+    void player.setSource("youtube");
+    await time.advance(1500);
+    expect(state()).toMatchObject({ source: "youtube", playing: true });
+    expect(youtube.playing).toBe(true);
+    for (const element of media.values()) expect(element.paused).toBe(true);
+  });
+
+  test("a track that fails to load after YouTube can be retried", async () => {
+    const youtube = new FakeYouTube();
+    player.mountYouTube(youtube);
+    void player.setSource("youtube");
+    void player.setSource("instrumental");
+    media.get("instrumental")?.fail();
+    await time.advance(50);
+    expect(state()).toMatchObject({ source: "instrumental", switchingTo: null, failed: true });
+    player.retry();
+    await time.advance(50);
+    void player.play();
+    await time.advance(100);
+    expect(state()).toMatchObject({ source: "instrumental", failed: false, playing: true });
   });
 
   test("a track that cannot be loaded is reported, and retry recovers", async () => {
@@ -262,4 +380,13 @@ test("playing again at the very end starts over", async () => {
   await time.advance(300);
   expect(player.positionMs).toBeLessThan(1000);
   expect(state().playing).toBe(true);
+});
+
+test("leaving the song closes the click sound and destroys YouTube once", () => {
+  const youtube = new FakeYouTube();
+  const unmount = player.mountYouTube(youtube);
+  player.destroy();
+  unmount();
+  expect(closed).toBe(1);
+  expect(youtube.destroyed).toBe(1);
 });

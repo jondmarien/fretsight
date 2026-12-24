@@ -1,4 +1,17 @@
-import type { ArrangementId, Edit, SongAnalysis, TabNote } from "@fretsight/schema";
+import type { ArrangementId, Edit, SongAnalysis, TabBar, TabNote } from "@fretsight/schema";
+import { applyEdits } from "@fretsight/score";
+
+/** Undoes a list of edits, last one first. Throws `EditError` when they do not fit the song. */
+export function inverseOf(song: SongAnalysis, edits: readonly Edit[]): Edit[] {
+  const undo: Edit[] = [];
+  let current = song;
+  for (const edit of edits) {
+    const inverse = inverseEdit(current, edit);
+    if (inverse) undo.unshift(inverse);
+    current = applyEdits(current, [edit]);
+  }
+  return undo;
+}
 
 /** The edit that puts back what `edit` is about to change. Null when there is nothing to restore. */
 export function inverseEdit(song: SongAnalysis, edit: Edit): Edit | null {
@@ -23,32 +36,38 @@ export function inverseEdit(song: SongAnalysis, edit: Edit): Edit | null {
       const { string, fret } = found.note;
       return { ...edit, string, fret };
     }
+    // Adding the note again would lose its technique, finger and strum.
     case "deleteNote": {
-      const found = findNote(song, edit.arrangement, edit.noteId);
-      if (!found) return null;
-      const { id, string, fret } = found.note;
-      return {
-        type: "addNote",
-        arrangement: edit.arrangement,
-        beatId: found.beatId,
-        noteId: id,
-        string,
-        fret,
-      };
+      const bar = findNote(song, edit.arrangement, edit.noteId)?.bar;
+      return bar
+        ? {
+            type: "replaceBars",
+            arrangement: edit.arrangement,
+            startBar: bar.index,
+            bars: [bar],
+          }
+        : null;
+    }
+    case "replaceBars": {
+      const { startBar } = edit;
+      const bars = song.arrangements
+        .find((a) => a.id === edit.arrangement)
+        ?.bars.slice(startBar, startBar + edit.bars.length);
+      return bars?.length ? { ...edit, bars } : null;
     }
   }
 }
 
-export function findNote(
+function findNote(
   song: SongAnalysis,
   arrangementId: ArrangementId,
   noteId: string,
-): { note: TabNote; beatId: string } | null {
+): { note: TabNote; bar: TabBar } | null {
   const arrangement = song.arrangements.find((a) => a.id === arrangementId);
   for (const bar of arrangement?.bars ?? []) {
     for (const beat of bar.beats) {
       const note = beat.notes.find((n) => n.id === noteId);
-      if (note) return { note, beatId: beat.id };
+      if (note) return { note, bar };
     }
   }
   return null;

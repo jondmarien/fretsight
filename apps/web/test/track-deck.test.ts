@@ -96,6 +96,18 @@ describe("switching tracks", () => {
     expect(deck.positionMs).toBeCloseTo(at, 0);
   });
 
+  test("playing from somewhere else while the new track loads starts it there", async () => {
+    const switched = deck.select("guitarless");
+    deck.seek(20_000);
+    void deck.play();
+    await time.advance(1500);
+    expect(await switched).toBe(true);
+    expect(deck.playing).toBe(true);
+    // The old track lost 65 ms to the seek and up to 100 ms to its start.
+    expect(deck.positionMs).toBeGreaterThan(21_300);
+    expect(deck.positionMs).toBeLessThan(21_500);
+  });
+
   test("only the last of several quick switches counts", async () => {
     void deck.play();
     await time.advance(1000);

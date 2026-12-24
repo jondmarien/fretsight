@@ -1,5 +1,7 @@
 import * as alphaTab from "@coderline/alphatab";
 import type { FlatSyncPoint } from "@fretsight/score";
+import type { BarRange } from "../player/loop.ts";
+import { renderHints } from "./first-change.ts";
 
 /** What the score follows. Our `Player` fits. */
 export interface Clock {
@@ -51,6 +53,7 @@ export class ScoreView {
   #rate = 1;
   #playing = false;
   #tex = "";
+  #drawnWidth = 0;
 
   constructor(element: HTMLElement, options: ScoreViewOptions) {
     this.#element = element;
@@ -69,7 +72,7 @@ export class ScoreView {
         get playbackRate() {
           return rate();
         },
-        set playbackRate(_) {},
+        set playbackRate(_: number) {},
         masterVolume: 1,
         seekTo() {},
         play() {},
@@ -78,6 +81,7 @@ export class ScoreView {
     }
     this.#api.playerReady.on(() => this.#follow());
     this.#api.postRenderFinished.on(() => {
+      this.#drawnWidth = element.clientWidth;
       this.#follow();
       options.onRendered?.();
     });
@@ -98,16 +102,14 @@ export class ScoreView {
       return;
     }
     const isFirst = this.#tex === "";
+    // Lines that are kept keep their width too, and alphaTab would believe that all is well.
+    const from = this.#element.clientWidth === this.#drawnWidth ? firstChangedBar : 0;
     this.#tex = tex;
     this.#syncPoints = syncPoints;
     try {
       const score = alphaTab.importer.ScoreLoader.loadAlphaTex(tex, this.#api.settings);
       if (syncPoints.length > 0) score.applyFlatSyncPoints(syncPoints);
-      this.#api.renderScore(
-        score,
-        [0],
-        isFirst ? undefined : { reuseViewport: true, firstChangedMasterBar: firstChangedBar },
-      );
+      this.#api.renderScore(score, [0], isFirst ? undefined : renderHints(from));
     } catch {
       this.#options.onError?.();
     }
@@ -163,6 +165,22 @@ export class ScoreView {
     return { x, y, width: w, height: h };
   }
 
+  /** The area of some whole bars, one box for every line of music they run over. */
+  boxesOfBars({ startBar, endBar }: BarRange): Box[] {
+    const boxes: Box[] = [];
+    let line: unknown = null;
+    for (let bar = startBar; bar < endBar; bar++) {
+      const bounds = this.#api.boundsLookup?.findMasterBarByIndex(bar);
+      if (!bounds) continue;
+      const { x, y, w, h } = bounds.visualBounds;
+      const last = boxes.at(-1);
+      if (last && line === bounds.staffSystemBounds) last.width = x + w - last.x;
+      else boxes.push({ x, y, width: w, height: h });
+      line = bounds.staffSystemBounds;
+    }
+    return boxes;
+  }
+
   /** Throws when the browser blocks the print window. */
   print(): void {
     this.#api.print();
@@ -186,7 +204,10 @@ export class ScoreView {
   }
 
   readonly #follow = (): void => {
-    if (this.#clock) this.#output?.updatePosition(this.#clock.positionMs);
+    if (!this.#clock) return;
+    // Before the first point alphaTab counts backwards, finds no beat there and loses its cursor.
+    const firstMs = this.#syncPoints[0]?.millisecondOffset ?? 0;
+    this.#output?.updatePosition(Math.max(firstMs, this.#clock.positionMs));
   };
 
   readonly #onClick = (event: MouseEvent): void => {
@@ -223,6 +244,8 @@ function settingsFor({
     core: { fontDirectory: `${import.meta.env.BASE_URL}font/`, includeNoteBounds: true },
     display: {
       scale,
+      // The sheet has margins of its own, and a phone has no width to give away.
+      padding: [16, 8, 8, 8],
       staveProfile: alphaTab.StaveProfile.Tab,
       resources: {
         mainGlyphColor: INK,

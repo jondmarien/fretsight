@@ -2,7 +2,7 @@ import type { Edit, SongAnalysis } from "@fretsight/schema";
 import { applyEdits, EditError } from "@fretsight/score";
 import { RequestError } from "../api/errors.ts";
 import { createStore, type ReadableStore, type Store } from "../store.ts";
-import { inverseEdit } from "./inverse.ts";
+import { inverseOf } from "./inverse.ts";
 
 /** What the server holds: the song at one revision. */
 export interface SavedSong {
@@ -22,6 +22,9 @@ export interface EditState extends SavedSong {
   saving: boolean;
   canUndo: boolean;
   canRedo: boolean;
+  /** What `undo` and `redo` would act on, as it was given to `submit`. */
+  nextUndo: readonly Edit[] | null;
+  nextRedo: readonly Edit[] | null;
   problem: EditProblem | null;
 }
 
@@ -37,6 +40,8 @@ interface HistoryEntry {
 }
 
 const MAX_BATCH = 100;
+/** The server refuses requests over 256 KB. */
+const MAX_BATCH_LENGTH = 200 * 1024;
 const MAX_HISTORY = 200;
 
 /**
@@ -51,7 +56,6 @@ export class EditQueue {
   #waiting: Edit[] = [];
   #undo: HistoryEntry[] = [];
   #redo: HistoryEntry[] = [];
-  #stopped = false;
 
   constructor(saved: SavedSong, deps: EditQueueDeps) {
     this.#deps = deps;
@@ -61,6 +65,8 @@ export class EditQueue {
       saving: false,
       canUndo: false,
       canRedo: false,
+      nextUndo: null,
+      nextRedo: null,
       problem: null,
     });
   }
@@ -71,6 +77,24 @@ export class EditQueue {
 
   get hasUnsaved(): boolean {
     return this.#inFlight.length + this.#waiting.length > 0;
+  }
+
+  /** Resolves once everything is saved. False when a save failed and someone has to decide. */
+  settled(): Promise<boolean> {
+    const outcome = (): boolean | null => {
+      if (!this.hasUnsaved) return true;
+      return this.#store.get().problem?.kind === "unsaved" ? false : null;
+    };
+    const now = outcome();
+    if (now !== null) return Promise.resolve(now);
+    return new Promise((resolve) => {
+      const stop = this.#store.subscribe(() => {
+        const result = outcome();
+        if (result === null) return;
+        stop();
+        resolve(result);
+      });
+    });
   }
 
   /** Returns false when the edit is not possible on this song. */
@@ -124,11 +148,6 @@ export class EditQueue {
     this.#publish();
   }
 
-  /** Stops reporting. Requests already on their way still finish. */
-  stop(): void {
-    this.#stopped = true;
-  }
-
   #step(from: HistoryEntry[], to: HistoryEntry[], direction: "undo" | "redo"): void {
     const entry = from.pop();
     if (!entry) return;
@@ -137,15 +156,8 @@ export class EditQueue {
   }
 
   #inverse(edits: Edit[]): Edit[] | null {
-    const undo: Edit[] = [];
-    let song = this.#store.get().song;
     try {
-      for (const edit of edits) {
-        const inverse = inverseEdit(song, edit);
-        if (inverse) undo.unshift(inverse);
-        song = applyEdits(song, [edit]);
-      }
-      return undo;
+      return inverseOf(this.#store.get().song, edits);
     } catch (error) {
       this.#reject(error);
       return null;
@@ -176,7 +188,7 @@ export class EditQueue {
   async #flush(): Promise<void> {
     if (this.#inFlight.length > 0 || this.#waiting.length === 0) return;
     if (this.#store.get().problem?.kind === "unsaved") return;
-    this.#inFlight = this.#waiting.splice(0, MAX_BATCH);
+    this.#inFlight = this.#waiting.splice(0, batchSize(this.#waiting));
     this.#store.patch({ saving: true });
     try {
       const saved = await this.#deps.save(this.#saved.revision, this.#inFlight);
@@ -186,7 +198,7 @@ export class EditQueue {
       await this.#onSaveFailed(error);
     }
     this.#store.patch({ saving: false });
-    if (!this.#stopped) void this.#flush();
+    void this.#flush();
   }
 
   async #onSaveFailed(error: unknown): Promise<void> {
@@ -214,7 +226,7 @@ export class EditQueue {
   /** Rebuilds what is on screen: the saved song plus everything not saved yet. */
   #replaceSaved(saved: SavedSong): void {
     this.#saved = saved;
-    let song = saved.song;
+    let song: SongAnalysis;
     try {
       song = applyEdits(saved.song, this.#waiting);
     } catch {
@@ -229,13 +241,25 @@ export class EditQueue {
     this.#redo = [];
   }
 
-  #historyFlags(): Pick<EditState, "canUndo" | "canRedo"> {
-    return { canUndo: this.#undo.length > 0, canRedo: this.#redo.length > 0 };
+  #historyFlags(): Pick<EditState, "canUndo" | "canRedo" | "nextUndo" | "nextRedo"> {
+    const nextUndo = this.#undo.at(-1)?.redo ?? null;
+    const nextRedo = this.#redo.at(-1)?.redo ?? null;
+    return { canUndo: nextUndo !== null, canRedo: nextRedo !== null, nextUndo, nextRedo };
   }
 
   #publish(): void {
     this.#store.patch(this.#historyFlags());
   }
+}
+
+/** How many of these edits fit into one request. At least one, however large. */
+function batchSize(edits: Edit[]): number {
+  let length = 0;
+  const tooMany = edits.findIndex((edit, i) => {
+    length += JSON.stringify(edit).length;
+    return i >= MAX_BATCH || (i > 0 && length > MAX_BATCH_LENGTH);
+  });
+  return tooMany === -1 ? edits.length : tooMany;
 }
 
 const isSyncOnly = (edits: Edit[]): boolean =>

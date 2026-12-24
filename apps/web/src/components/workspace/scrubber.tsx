@@ -1,5 +1,5 @@
 import type { Section } from "@fretsight/schema";
-import { type CSSProperties, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { formatTime } from "../../lib/format.ts";
 import { rangeTimes } from "../../lib/player/loop.ts";
 import { barIndexAt, type TimelineBar } from "../../lib/player/timeline.ts";
@@ -47,12 +47,10 @@ export function Scrubber({ disabled }: { disabled: boolean }) {
             return (
               <span
                 key={section.id}
-                style={
-                  {
-                    left: share(times.startMs),
-                    width: `calc(${share(times.endMs)} - ${share(times.startMs)})`,
-                  } as CSSProperties
-                }
+                style={{
+                  left: share(times.startMs),
+                  width: `calc(${share(times.endMs)} - ${share(times.startMs)})`,
+                }}
               >
                 <span>{section.name}</span>
               </span>

@@ -5,11 +5,12 @@ import { Problem } from "../../../components/ui/screens.tsx";
 import { api } from "../../../lib/api/client.ts";
 import { sessionQuery } from "../../../lib/auth.ts";
 import { failureMessage } from "../../../lib/messages.ts";
+import { useTitle } from "../../../lib/use-title.ts";
 
 export const Route = createFileRoute("/_authed/_shell/invites")({
   beforeLoad: async ({ context }) => {
     const user = await context.queryClient.query(sessionQuery);
-    if (!user?.isAdmin) throw redirect({ to: "/" });
+    if (!user?.isAdmin) redirect({ throw: true, to: "/" });
   },
   component: InvitesPage,
 });
@@ -17,10 +18,11 @@ export const Route = createFileRoute("/_authed/_shell/invites")({
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 
 function InvitesPage() {
+  useTitle("Invite someone");
   const create = useMutation({ mutationFn: () => api.createInvite() });
   const invite = create.data;
   return (
-    <main className="mx-auto grid w-full max-w-2xl content-start gap-6 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
+    <main className="mx-auto grid w-full max-w-5xl content-start gap-6 px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
       <div className="grid gap-2">
         <h1 className="text-3xl">Invite someone</h1>
         <p className="max-w-[60ch] text-soft">
@@ -29,7 +31,7 @@ function InvitesPage() {
         </p>
       </div>
       {invite ? (
-        <div className="grid gap-3">
+        <div className="grid max-w-2xl gap-3">
           <CopyField
             label="Invite link"
             value={`${window.location.origin}/sign-up#${invite.code}`}

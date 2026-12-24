@@ -3,20 +3,23 @@ import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react
 import { AuthPage } from "../components/auth/auth-page.tsx";
 import { Field } from "../components/ui/field.tsx";
 import { Problem } from "../components/ui/screens.tsx";
-import { sessionQuery, signUp } from "../lib/auth.ts";
+import { signUp } from "../lib/auth.ts";
 import { formText } from "../lib/forms.ts";
+import { useTitle } from "../lib/use-title.ts";
 
 export const Route = createFileRoute("/sign-up")({ component: SignUpPage });
 
 function SignUpPage() {
   // Invite links carry the code after the #, which browsers never send to a server or its logs.
   const code = useLocation({ select: (location) => location.hash });
+  useTitle("Create your account");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const register = useMutation({
     mutationFn: signUp,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey });
+      // Everything, because the last person here may have been someone else.
+      queryClient.removeQueries();
       await navigate({ to: "/" });
     },
   });

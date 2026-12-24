@@ -1,5 +1,6 @@
 import type { ArrangementId, SongAnalysis, SongDetail } from "@fretsight/schema";
 import { createContext, useContext } from "react";
+import type { Preview } from "../coach/use-coach.ts";
 import type { EditQueue } from "../../lib/edit/edit-queue.ts";
 import type { Selection } from "../../lib/edit/selection.ts";
 import type { Player } from "../../lib/player/player.ts";
@@ -9,6 +10,9 @@ export interface Workspace {
   detail: SongDetail;
   /** The song with unsaved edits applied. */
   song: SongAnalysis;
+  /** What is on screen: `song`, or what a proposal of the coach would make of it. */
+  shown: SongAnalysis;
+  preview: Preview | null;
   timeline: Timeline;
   player: Player;
   queue: EditQueue;

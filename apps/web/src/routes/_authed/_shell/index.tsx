@@ -4,17 +4,19 @@ import { SongRow } from "../../../components/library/song-row.tsx";
 import { PlusIcon } from "../../../components/ui/icons.tsx";
 import { ErrorScreen } from "../../../components/ui/screens.tsx";
 import { songsQuery } from "../../../lib/api/queries.ts";
+import { useTitle } from "../../../lib/use-title.ts";
 
 export const Route = createFileRoute("/_authed/_shell/")({ component: LibraryPage });
 
 function LibraryPage() {
+  useTitle("Your songs");
   const { data: songs, error, refetch } = useQuery(songsQuery);
 
   if (!songs && error) return <ErrorScreen error={error} reset={() => void refetch()} />;
   if (songs?.length === 0) return <EmptyLibrary />;
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl">Your songs</h1>
         <Link to="/new" className="btn btn-main" data-testid="new-song">
           <PlusIcon />

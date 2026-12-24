@@ -9,6 +9,7 @@ const KEYS: { keys: string[]; does: string }[] = [
   { keys: ["C"], does: "Count-in" },
   { keys: ["1", "\u2026", "5"], does: "What to hear, from left to right" },
   { keys: ["E"], does: "Edit" },
+  { keys: ["A"], does: "Ask the coach" },
   { keys: [",", "."], does: "While editing: tab earlier or later by 10 ms" },
   { keys: ["Ctrl", "Z"], does: "Undo. With Shift: redo" },
 ];

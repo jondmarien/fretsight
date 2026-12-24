@@ -27,6 +27,17 @@ export function spokenChord(symbol: string): string {
   return `${spokenNote(chord.root)}${quality}${bass}`.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Roughly how wide `ChordName` sets a symbol, in em, so that a long one can be made to fit. The root
+ * is set large and everything after it at two thirds of that.
+ */
+export function symbolWidth(symbol: string): number {
+  const chord = parseSymbol(symbol);
+  if (!chord) return symbol.length * 0.5;
+  const small = chord.quality.length + (chord.bass ? chord.bass.length + 1 : 0);
+  return 0.8 + (chord.root.length - 1) * 0.45 + small * 0.45;
+}
+
 /** With a capo, people read and think in the shapes they hold. The song stores what sounds. */
 export const shownSymbol = (song: Pick<SongAnalysis, "capo">, symbol: string): string =>
   playedSymbol(symbol, song.capo);

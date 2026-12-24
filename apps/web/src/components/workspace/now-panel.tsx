@@ -10,8 +10,8 @@ import { useWorkspace } from "./context.ts";
 
 /** The chord to hold and the one to get ready for, large enough to read past a guitar. */
 export function NowPanel() {
-  const { player, song, timeline } = useWorkspace();
-  const spans = useMemo(() => chordTrack(song), [song]);
+  const { player, shown, timeline } = useWorkspace();
+  const spans = useMemo(() => chordTrack(shown), [shown]);
   const counting = useStore(player.state, (state) => state.counting);
   const nowIndex = useNow(player, (ms) => spanIndexAt(spans, ms));
   const nextIndex = useNow(player, (ms) => nextChangeAfter(spans, ms));
@@ -31,7 +31,9 @@ export function NowPanel() {
         ) : now ? (
           <Chord chord={now} />
         ) : (
-          <span className="now-empty">{nextIndex === 0 ? "Get ready" : "No chord"}</span>
+          <span className="now-empty">
+            {spans.length === 0 ? "No chords found" : nextIndex === 0 ? "Get ready" : "No chord"}
+          </span>
         )}
       </div>
       <div className="now-next" data-testid="next-chord">
@@ -42,20 +44,20 @@ export function NowPanel() {
             </p>
             <Chord chord={next.chord} />
           </>
-        ) : (
+        ) : spans.length > 0 ? (
           <p className="now-next-when">{now ? "Last chord" : "The end"}</p>
-        )}
+        ) : null}
       </div>
     </section>
   );
 }
 
 function Chord({ chord }: { chord: ChordEvent }) {
-  const { song } = useWorkspace();
-  const shape = shapeFor(song, chord);
+  const { shown } = useWorkspace();
+  const shape = shapeFor(shown, chord);
   return (
     <>
-      <ChordName symbol={shownSymbol(song, chord.symbol)} />
+      <ChordName symbol={shownSymbol(shown, chord.symbol)} />
       {shape ? <ChordDiagram shape={shape} className="now-diagram" /> : null}
     </>
   );

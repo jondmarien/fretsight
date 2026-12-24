@@ -17,6 +17,7 @@ import { Route as STokenRouteImport } from "./routes/s.$token";
 import { Route as AuthedShellIndexRouteImport } from "./routes/_authed/_shell/index";
 import { Route as AuthedShellInvitesRouteImport } from "./routes/_authed/_shell/invites";
 import { Route as AuthedShellNewRouteImport } from "./routes/_authed/_shell/new";
+import { Route as AuthedShellSettingsRouteImport } from "./routes/_authed/_shell/settings";
 import { Route as AuthedSongsSongIdRouteImport } from "./routes/_authed/songs.$songId";
 
 const AuthedRoute = AuthedRouteImport.update({
@@ -57,6 +58,11 @@ const AuthedShellNewRoute = AuthedShellNewRouteImport.update({
   path: "/new",
   getParentRoute: () => AuthedShellRoute,
 } as any);
+const AuthedShellSettingsRoute = AuthedShellSettingsRouteImport.update({
+  id: "/settings",
+  path: "/settings",
+  getParentRoute: () => AuthedShellRoute,
+} as any);
 const AuthedSongsSongIdRoute = AuthedSongsSongIdRouteImport.update({
   id: "/songs/$songId",
   path: "/songs/$songId",
@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
   "/s/$token": typeof STokenRoute;
   "/invites": typeof AuthedShellInvitesRoute;
   "/new": typeof AuthedShellNewRoute;
+  "/settings": typeof AuthedShellSettingsRoute;
   "/songs/$songId": typeof AuthedSongsSongIdRoute;
 }
 export interface FileRoutesByTo {
@@ -79,6 +86,7 @@ export interface FileRoutesByTo {
   "/s/$token": typeof STokenRoute;
   "/invites": typeof AuthedShellInvitesRoute;
   "/new": typeof AuthedShellNewRoute;
+  "/settings": typeof AuthedShellSettingsRoute;
   "/songs/$songId": typeof AuthedSongsSongIdRoute;
 }
 export interface FileRoutesById {
@@ -90,14 +98,31 @@ export interface FileRoutesById {
   "/s/$token": typeof STokenRoute;
   "/_authed/_shell/invites": typeof AuthedShellInvitesRoute;
   "/_authed/_shell/new": typeof AuthedShellNewRoute;
+  "/_authed/_shell/settings": typeof AuthedShellSettingsRoute;
   "/_authed/songs/$songId": typeof AuthedSongsSongIdRoute;
   "/_authed/_shell/": typeof AuthedShellIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/sign-in" | "/sign-up" | "/s/$token" | "/invites" | "/new" | "/songs/$songId";
+  fullPaths:
+    | "/"
+    | "/sign-in"
+    | "/sign-up"
+    | "/s/$token"
+    | "/invites"
+    | "/new"
+    | "/settings"
+    | "/songs/$songId";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/sign-in" | "/sign-up" | "/s/$token" | "/invites" | "/new" | "/songs/$songId";
+  to:
+    | "/"
+    | "/sign-in"
+    | "/sign-up"
+    | "/s/$token"
+    | "/invites"
+    | "/new"
+    | "/settings"
+    | "/songs/$songId";
   id:
     | "__root__"
     | "/_authed"
@@ -107,6 +132,7 @@ export interface FileRouteTypes {
     | "/s/$token"
     | "/_authed/_shell/invites"
     | "/_authed/_shell/new"
+    | "/_authed/_shell/settings"
     | "/_authed/songs/$songId"
     | "/_authed/_shell/";
   fileRoutesById: FileRoutesById;
@@ -176,6 +202,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AuthedShellNewRouteImport;
       parentRoute: typeof AuthedShellRoute;
     };
+    "/_authed/_shell/settings": {
+      id: "/_authed/_shell/settings";
+      path: "/settings";
+      fullPath: "/settings";
+      preLoaderRoute: typeof AuthedShellSettingsRouteImport;
+      parentRoute: typeof AuthedShellRoute;
+    };
     "/_authed/songs/$songId": {
       id: "/_authed/songs/$songId";
       path: "/songs/$songId";
@@ -189,12 +222,14 @@ declare module "@tanstack/react-router" {
 interface AuthedShellRouteChildren {
   AuthedShellInvitesRoute: typeof AuthedShellInvitesRoute;
   AuthedShellNewRoute: typeof AuthedShellNewRoute;
+  AuthedShellSettingsRoute: typeof AuthedShellSettingsRoute;
   AuthedShellIndexRoute: typeof AuthedShellIndexRoute;
 }
 
 const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellInvitesRoute: AuthedShellInvitesRoute,
   AuthedShellNewRoute: AuthedShellNewRoute,
+  AuthedShellSettingsRoute: AuthedShellSettingsRoute,
   AuthedShellIndexRoute: AuthedShellIndexRoute,
 };
 

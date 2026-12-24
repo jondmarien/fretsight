@@ -54,6 +54,10 @@
     background: var(--now);
     color: var(--on-now);
   }
+  /* Has to outrank the hover above: after a click the pointer is still there, on a touch screen too. */
+  .btn:is([aria-pressed="true"], [aria-expanded="true"]):hover:not(:disabled) {
+    background: color-mix(in oklch, var(--now), var(--on-now) 8%);
+  }
 
   .field {
     display: grid;
@@ -165,6 +169,7 @@
   }
   dialog.sheet[data-side="right"] {
     width: min(29rem, 100vw);
+    max-width: none;
     height: 100dvh;
     max-height: none;
     margin: 0 0 0 auto;

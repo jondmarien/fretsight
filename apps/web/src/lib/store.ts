@@ -1,6 +1,6 @@
 export interface ReadableStore<T> {
   get(): T;
-  subscribe(listener: () => void): () => void;
+  subscribe: (listener: () => void) => () => void;
 }
 
 export interface Store<T> extends ReadableStore<T> {

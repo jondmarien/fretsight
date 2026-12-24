@@ -8,6 +8,9 @@ import { toggleLoop } from "./transport.tsx";
 interface ShortcutTargets {
   workspace: Workspace | null;
   toggleEdit: () => void;
+  toggleCoach: () => void;
+  /** An accepted proposal can be taken back without going into edit mode first. */
+  coachOpen: boolean;
   showHelp: () => void;
 }
 
@@ -20,15 +23,16 @@ export function useShortcuts(targets: ShortcutTargets): void {
       focusedByKeyboard = false;
     };
     const onKeyDown = (event: KeyboardEvent): void => {
-      const { workspace, toggleEdit, showHelp } = latest.current;
+      const { workspace, toggleEdit, toggleCoach, coachOpen, showHelp } = latest.current;
       const target = event.target instanceof Element ? event.target : null;
       if (event.key === "Tab") focusedByKeyboard = true;
       if (!workspace || event.defaultPrevented || ownsKey(target, event.key, focusedByKeyboard))
         return;
       const action = shortcutFor(event);
       if (!action) return;
-      const { player, queue, editing, rearranging } = workspace;
+      const { player, queue, editing, rearranging, preview } = workspace;
       const canEdit = editing && !rearranging;
+      const canUndo = (editing || coachOpen) && !rearranging && !preview;
 
       switch (action.type) {
         case "togglePlay":
@@ -59,16 +63,19 @@ export function useShortcuts(targets: ShortcutTargets): void {
         case "toggleEdit":
           toggleEdit();
           break;
+        case "toggleCoach":
+          toggleCoach();
+          break;
         case "nudgeSync":
           if (!canEdit) return;
           nudgeSync(workspace, action.ms);
           break;
         case "undo":
-          if (!canEdit) return;
+          if (!canUndo) return;
           queue.undo();
           break;
         case "redo":
-          if (!canEdit) return;
+          if (!canUndo) return;
           queue.redo();
           break;
         case "help":

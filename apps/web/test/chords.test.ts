@@ -9,9 +9,10 @@ import {
   soundingSymbol,
   spokenChord,
   spokenShape,
+  symbolWidth,
 } from "../src/lib/chords.ts";
 import { timelineOf } from "../src/lib/player/song-timeline.ts";
-import { firstChangedBar } from "../src/lib/score/first-change.ts";
+import { firstChangedBar, renderHints } from "../src/lib/score/first-change.ts";
 import { demoSong } from "./demo-song.ts";
 
 describe("now and next", () => {
@@ -89,6 +90,13 @@ describe("chord shapes", () => {
   });
 });
 
+test("long symbols are known to be wider, so that they can be set smaller", () => {
+  const widths = ["G", "Em", "Bm7b5", "Abmaj7#11/E"].map(symbolWidth);
+  expect(widths).toEqual(widths.toSorted((a, b) => a - b));
+  expect(symbolWidth("G")).toBeLessThan(1);
+  expect(symbolWidth("Abmaj7#11/E")).toBeGreaterThan(5);
+});
+
 describe("firstChangedBar", () => {
   const song = demoSong();
   test("a sync nudge draws nothing", () => {
@@ -122,5 +130,10 @@ describe("firstChangedBar", () => {
   test("another tuning redraws everything", () => {
     const after = { ...song, tuning: { ...song.tuning, id: "custom" } };
     expect(firstChangedBar(song, after, "original")).toBe(0);
+  });
+  test("alphaTab is told to keep the lines above the music only when they are the same", () => {
+    // It keeps them as soon as it is given a bar, even bar 0, and then still names the old tuning.
+    expect(renderHints(0)).toEqual({ reuseViewport: true });
+    expect(renderHints(5)).toEqual({ reuseViewport: true, firstChangedMasterBar: 5 });
   });
 });

@@ -21,7 +21,7 @@ class FakeServer {
     this.saved = { song: applyEdits(this.saved.song, edits), revision: revision + 1 };
     return this.saved;
   };
-  reload = async (): Promise<SavedSong> => this.saved;
+  reload = (): Promise<SavedSong> => Promise.resolve(this.saved);
 
   async answer(): Promise<void> {
     this.#answer.shift()?.();
@@ -71,6 +71,19 @@ describe("saving", () => {
     expect(view()).toMatchObject({ saving: false, revision: 6 });
   });
 
+  test("a pile of large edits is split into requests the server accepts", async () => {
+    const bars =
+      view()
+        .song.arrangements.find((a) => a.id === "original")
+        ?.bars.slice(0, 16) ?? [];
+    const edit: Edit = { type: "replaceBars", arrangement: "original", startBar: 0, bars };
+    for (let i = 0; i < 30; i++) queue.submit([edit]);
+    while (queue.hasUnsaved) await server.answer();
+    expect(server.requests.flatMap((request) => request.edits)).toHaveLength(30);
+    for (const request of server.requests)
+      expect(JSON.stringify(request).length).toBeLessThan(256 * 1024);
+  });
+
   test("a burst of sync nudges is sent as its final value", async () => {
     for (const ms of [10, 20, 30, 40]) queue.submit([nudge(ms)]);
     await server.answer();
@@ -118,6 +131,42 @@ describe("undo and redo", () => {
     queue.undo();
     queue.undo();
     expect(places()).toEqual(start);
+  });
+
+  test("undoing a delete brings back everything about the note and its strum", async () => {
+    const original = () => view().song.arrangements.find((a) => a.id === "original");
+    const start = demoSong();
+    const beat = start.arrangements
+      .find((a) => a.id === "original")
+      ?.bars.flatMap((b) => b.beats)
+      .find((b) => b.notes.length === 1);
+    const [note] = beat?.notes ?? [];
+    if (!beat || !note) throw new Error("the fixture has no single note");
+    beat.strum = "down";
+    Object.assign(note, { technique: "hammer", finger: "m", letRing: true, confidence: 0.6 });
+    server.saved = { song: start, revision: 4 };
+    queue = new EditQueue(server.saved, server);
+    const before = structuredClone(original());
+
+    queue.submit([{ type: "deleteNote", arrangement: "original", noteId: note.id }]);
+    await server.answer();
+    expect(original()).not.toEqual(before);
+    queue.undo();
+    expect(original()).toEqual(before);
+    await server.answer();
+    expect(server.saved.song).toEqual(start);
+  });
+
+  test("replaced bars, as the coach proposes them, can be undone", () => {
+    const bars = () => view().song.arrangements.find((a) => a.id === "simple-picking")?.bars ?? [];
+    const before = bars();
+    const empty = [2, 3].map((index) => ({ index, beats: [] }));
+    queue.submit([
+      { type: "replaceBars", arrangement: "simple-picking", startBar: 2, bars: empty },
+    ]);
+    expect(bars().slice(2, 4)).toEqual(empty);
+    queue.undo();
+    expect(bars()).toEqual(before);
   });
 
   test("a run of nudges is undone in one go", () => {
@@ -211,4 +260,42 @@ test("older data from a slow poll is ignored", async () => {
   await server.answer();
   queue.receive({ song: demoSong(), revision: 4 });
   expect(chord(view().song)?.symbol).toBe("Am");
+});
+
+describe("for the coach", () => {
+  test("waits for running saves before a question is asked", async () => {
+    expect(await queue.settled()).toBe(true);
+    queue.submit([setChord("Am")]);
+    queue.submit([setChord("Em", "c-2")]);
+    const outcomes: boolean[] = [];
+    void queue.settled().then((result) => outcomes.push(result));
+    await server.answer();
+    expect(outcomes).toEqual([]);
+    await server.answer();
+    expect(outcomes).toEqual([true]);
+    expect(view().revision).toBe(6);
+  });
+
+  test("says so when a save failed", async () => {
+    server.failWith = new RequestError("offline", 0, "down");
+    queue.submit([setChord("Am")]);
+    const settled = queue.settled();
+    await server.answer();
+    expect(await settled).toBe(false);
+    expect(await queue.settled()).toBe(false);
+  });
+
+  test("knows whether an accepted proposal is what undo would take back", () => {
+    const proposal = [setChord("Am"), setChord("Em", "c-2")];
+    queue.submit(proposal);
+    expect(view().nextUndo).toBe(proposal);
+    queue.submit([setChord("G", "c-3")]);
+    expect(view().nextUndo).not.toBe(proposal);
+    queue.undo();
+    expect(view().nextUndo).toBe(proposal);
+    queue.undo();
+    expect(view()).toMatchObject({ nextUndo: null, canUndo: false });
+    expect(view().nextRedo).toBe(proposal);
+    expect(chord(view().song)?.symbol).toBe(chord(demoSong())?.symbol);
+  });
 });

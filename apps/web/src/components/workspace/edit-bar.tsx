@@ -23,6 +23,7 @@ export function EditBar({ onRename }: { onRename: () => void }) {
   const canUndo = useStore(queue.state, (state) => state.canUndo);
   const canRedo = useStore(queue.state, (state) => state.canRedo);
   const saving = useStore(queue.state, (state) => state.saving);
+  const unsaved = useStore(queue.state, (state) => state.problem?.kind === "unsaved");
   const apply = (edit: Edit): boolean => queue.submit([edit]);
 
   return (
@@ -51,8 +52,8 @@ export function EditBar({ onRename }: { onRename: () => void }) {
         )}
       </div>
       <div className="edit-bar-history">
-        <span className="text-sm text-soft" role="status" data-testid="save-state">
-          {saving ? "Saving…" : canUndo ? "Saved" : ""}
+        <span className="text-sm text-soft max-sm:sr-only" role="status" data-testid="save-state">
+          {saving ? "Saving…" : unsaved ? "Not saved" : canUndo ? "Saved" : ""}
         </span>
         <button
           type="button"
@@ -101,7 +102,7 @@ function Overview({ offsetMs, onRename }: OverviewProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
       <p className="max-w-[52ch]">
-        Click a chord or a note to change it, or a gap between notes to add one.{" "}
+        Pick a chord or a note to change it, or a gap between notes to add one.{" "}
         <button type="button" className="link" onClick={pickNote} data-testid="pick-note">
           Start at the current bar
         </button>
