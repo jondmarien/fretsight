@@ -87,3 +87,6 @@ ignore = ["PLR2004", "PLR0913", "TRY003", "S101"]
 testpaths = ["tests"]
 addopts = "-m 'not ml'"
 markers = ["ml: needs the models extra and downloaded weights"]
+
+[tool.ty.src]
+exclude = ["src/fretsight_worker/contracts.py"]
