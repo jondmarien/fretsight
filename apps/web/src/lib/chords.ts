@@ -28,14 +28,15 @@ export function spokenChord(symbol: string): string {
 }
 
 /**
- * Roughly how wide `ChordName` sets a symbol, in em, so that a long one can be made to fit. The root
- * is set large and everything after it at two thirds of that.
+ * How wide `ChordName` sets a symbol, in em, so that a long one can be made to fit. Rounded up from the
+ * widths in the typeface, because a name that is wider than this runs into what stands beside it.
  */
 export function symbolWidth(symbol: string): number {
   const chord = parseSymbol(symbol);
   if (!chord) return symbol.length * 0.5;
-  const small = chord.quality.length + (chord.bass ? chord.bass.length + 1 : 0);
-  return 0.8 + (chord.root.length - 1) * 0.45 + small * 0.45;
+  const small = chord.quality + (chord.bass ? `/${chord.bass}` : "");
+  const widthOf = (letter: string): number => (/m/i.test(letter) ? 0.75 : 0.46);
+  return [...small].reduce((sum, letter) => sum + widthOf(letter), 0.47 + chord.root.length * 0.45);
 }
 
 /** With a capo, people read and think in the shapes they hold. The song stores what sounds. */

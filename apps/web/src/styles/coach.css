@@ -218,18 +218,11 @@
     .workspace[data-coach] .now-current .now-diagram {
       height: 5.25rem;
     }
-    .workspace[data-coach] .now-current:has(.now-diagram) {
-      --beside: 5.75rem;
-    }
     .workspace[data-coach] .now-next {
-      --beside: 0rem;
       position: relative;
       min-height: 0;
       padding: 1.5rem 0.25rem 0;
       font-size: 2.5rem;
-    }
-    .workspace[data-coach] .now-next:has(.now-diagram) {
-      --beside: 4.5rem;
     }
     .workspace[data-coach] .now-next .now-diagram {
       height: 4.25rem;

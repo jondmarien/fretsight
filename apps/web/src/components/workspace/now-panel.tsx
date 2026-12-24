@@ -57,7 +57,9 @@ function Chord({ chord }: { chord: ChordEvent }) {
   const shape = shapeFor(shown, chord);
   return (
     <>
-      <ChordName symbol={shownSymbol(shown, chord.symbol)} />
+      <span className="now-name">
+        <ChordName symbol={shownSymbol(shown, chord.symbol)} />
+      </span>
       {shape ? <ChordDiagram shape={shape} className="now-diagram" /> : null}
     </>
   );

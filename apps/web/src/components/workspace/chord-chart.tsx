@@ -2,7 +2,7 @@ import { type Bar, barTicks, type ChordEvent, type Section } from "@fretsight/sc
 import { timeOf } from "@fretsight/score";
 import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { chordTrack, spanIndexAt } from "../../lib/chord-track.ts";
-import { shownSymbol } from "../../lib/chords.ts";
+import { shownSymbol, symbolWidth } from "../../lib/chords.ts";
 import type { BarRange } from "../../lib/player/loop.ts";
 import { barIndexAt } from "../../lib/player/timeline.ts";
 import { useNow } from "../../lib/player/use-player.ts";
@@ -150,7 +150,12 @@ const BarCell = memo(function BarCell(props: BarCellProps) {
             data-active={chord.id === activeChord || undefined}
             data-selected={chord.id === selectedChord || undefined}
             data-edited={chord.edited || undefined}
-            style={{ "--beats": chord.durationTicks / barTicks(bar) } as CSSProperties}
+            style={
+              {
+                "--beats": chord.durationTicks / barTicks(bar),
+                "--width": symbolWidth(shownSymbol({ capo }, chord.symbol)).toFixed(2),
+              } as CSSProperties
+            }
             onClick={() => onChord(chord)}
           >
             <ChordName symbol={shownSymbol({ capo }, chord.symbol)} />
