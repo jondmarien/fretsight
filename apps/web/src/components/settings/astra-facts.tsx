@@ -16,8 +16,8 @@ export function AstraFacts() {
         <div>
           <dt>What it costs</dt>
           <dd>
-            OpenAI bills whoever owns the key. We estimate up to about 40 cents for a four-minute
-            song, less for a shorter one. Every song and every answer shows what it really cost.
+            OpenAI bills whoever owns the key. We estimate about 20 cents for a four-minute song,
+            less for a shorter one. Every song and every answer shows what it really cost.
           </dd>
         </div>
         <div>
