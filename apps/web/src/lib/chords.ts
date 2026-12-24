@@ -36,7 +36,7 @@ export function symbolWidth(symbol: string): number {
   if (!chord) return symbol.length * 0.5;
   const small = chord.quality + (chord.bass ? `/${chord.bass}` : "");
   const widthOf = (letter: string): number => (/m/i.test(letter) ? 0.75 : 0.46);
-  return [...small].reduce((sum, letter) => sum + widthOf(letter), 0.47 + chord.root.length * 0.45);
+  return [...small].reduce((sum, letter) => sum + widthOf(letter), 0.48 + chord.root.length * 0.45);
 }
 
 /** With a capo, people read and think in the shapes they hold. The song stores what sounds. */
