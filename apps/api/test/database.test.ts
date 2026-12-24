@@ -16,6 +16,17 @@ async function withFolder(use: (folder: string) => Promise<void>): Promise<void>
   }
 }
 
+/** Waits for all of them first: on Windows a running one would keep the folder from being deleted. */
+async function expectSuccess(runs: Bun.Subprocess<"ignore", "pipe" | "ignore", "pipe">[]) {
+  const results = await Promise.all(
+    runs.map(async (run) => {
+      const errors = await new Response(run.stderr).text();
+      return (await run.exited) === 0 ? "" : errors;
+    }),
+  );
+  expect(results).toEqual(runs.map(() => ""));
+}
+
 test("programs started at the same time on a new data folder all get a working database", async () => {
   // `bun scripts/start.ts` and the first `invite` are easily started within the same second.
   await withFolder(async (folder) => {
@@ -29,11 +40,22 @@ test("programs started at the same time on a new data folder all get a working d
           stderr: "pipe",
         }),
       );
-      for (const run of runs) {
-        const [code, errors] = [await run.exited, await new Response(run.stderr).text()];
-        expect([code, code === 0 ? "" : errors]).toEqual([0, ""]);
-      }
+      await expectSuccess(runs);
     }
+  });
+}, 60_000);
+
+test("a new database can be opened by several programs at the same moment", async () => {
+  await withFolder(async (folder) => {
+    const script = join(import.meta.dir, "open-together.ts");
+    const startAt = String(Date.now() + 1500);
+    const runs = Array.from({ length: 4 }, () =>
+      Bun.spawn([process.execPath, "--no-env-file", script, folder, startAt, "30"], {
+        stdout: "ignore",
+        stderr: "pipe",
+      }),
+    );
+    await expectSuccess(runs);
   });
 }, 60_000);
 
