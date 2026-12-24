@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   ArrangementIdSchema,
   CapoSchema,
+  ChordShapeSchema,
   ChordSymbolSchema,
   MAX_FRET,
   TuningSchema,
@@ -17,7 +18,13 @@ export const EditSchema = z.discriminatedUnion("type", [
     title: z.string().trim().min(1).max(200),
     artist: z.string().trim().max(200).nullable(),
   }),
-  z.strictObject({ type: z.literal("setChord"), chordId: id, symbol: ChordSymbolSchema }),
+  z.strictObject({
+    type: z.literal("setChord"),
+    chordId: id,
+    symbol: ChordSymbolSchema,
+    /** Undo brings the old diagram back with this. It is dropped when it does not fit the symbol. */
+    shape: ChordShapeSchema.nullable().optional(),
+  }),
   /** Change fret and/or string. Pitch follows from the position. */
   z.strictObject({
     type: z.literal("setNote"),

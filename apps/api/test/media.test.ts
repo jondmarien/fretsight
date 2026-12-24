@@ -200,7 +200,11 @@ test("a failed upload whose file has expired asks for the file on retry", async 
   await harness.worker.fail(await harness.worker.lease(), "analysis_failed");
   harness.advance(harness.config.mediaTtlHours * HOUR + 1000);
   await harness.sweep();
-  expect((await owner.send("POST", `/api/songs/${id}/retry`)).status).toBe(409);
+  const refused = await owner.send("POST", `/api/songs/${id}/retry`);
+  expect([refused.status, await refused.json()]).toMatchObject([
+    409,
+    { error: { code: "audio_expired" } },
+  ]);
   const attached = await owner.send("PUT", `/api/songs/${id}/audio`, { body: "again" });
   expect(await attached.json()).toMatchObject({ status: "queued" });
 });
@@ -323,6 +327,10 @@ test("audio for an existing song is refused before it is sent when too much is i
   const { owner, id } = await readySong(harness);
   for (let i = 0; i < 3; i++) await owner.upload(`Song ${i}`);
   const { body, sent } = endlessBody();
-  expect((await owner.send("PUT", `/api/songs/${id}/audio`, { body })).status).toBe(429);
+  const refused = await owner.send("PUT", `/api/songs/${id}/audio`, { body });
+  expect([refused.status, await refused.json()]).toMatchObject([
+    429,
+    { error: { code: "too_many_jobs" } },
+  ]);
   expect(sent()).toBeLessThanOrEqual(65_536);
 });

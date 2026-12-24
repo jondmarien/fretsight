@@ -27,8 +27,11 @@ const HINTS: Record<LevelHint, string> = {
   loud: "Too loud. Move back a little.",
 };
 
+const STOP_EARLY_MS = 1000;
+
 export function FromMicrophone({ config, onCreated }: NewSongProps) {
-  const maxMs = config?.maxDurationMs ?? DEFAULT_MAX_MS;
+  // The recorder stops a moment after its limit, and the server refuses anything over its own.
+  const maxMs = (config?.maxDurationMs ?? DEFAULT_MAX_MS) - STOP_EARLY_MS;
   const [recorder, setRecorder] = useState<MicRecorder | null>(null);
 
   useEffect(() => {

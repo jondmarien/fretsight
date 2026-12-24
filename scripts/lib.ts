@@ -11,6 +11,13 @@ export function has(command: string): boolean {
   return Bun.which(command) !== null;
 }
 
+/** Sets one variable in the text of a `.env` file and leaves every other line alone. */
+export function withSetting(env: string, name: string, value: string): string {
+  const line = new RegExp(`^${name}=.*$`, "m");
+  if (line.test(env)) return env.replace(line, `${name}=${value}`);
+  return `${env}${env === "" || env.endsWith("\n") ? "" : "\n"}${name}=${value}\n`;
+}
+
 /** Runs a command with inherited output and exits on failure. */
 export async function run(
   command: string[],

@@ -1,4 +1,4 @@
-import { type Edit, MAX_FRET, type TabNote } from "@fretsight/schema";
+import { type Edit, type TabNote } from "@fretsight/schema";
 import { noteName } from "@fretsight/score";
 import { useMemo, useState } from "react";
 import {
@@ -6,6 +6,7 @@ import {
   freeStrings,
   notesInOrder,
   samePitchPositions,
+  highestFret,
 } from "../../lib/edit/positions.ts";
 import type { Selection } from "../../lib/edit/selection.ts";
 import { newNoteId } from "../../lib/id.ts";
@@ -63,7 +64,7 @@ export function NoteEditor({ noteId, onApply, onSelect }: NoteEditorProps & { no
         label="Fret"
         value={note.fret}
         min={0}
-        max={MAX_FRET}
+        max={highestFret(song.capo)}
         onChange={(fret) => move({ string: note.string, fret })}
         testId="note-fret"
       />
@@ -155,7 +156,7 @@ export function AddNoteEditor({ beatId, onApply, onSelect }: NoteEditorProps & {
         label="Fret"
         value={fret}
         min={0}
-        max={MAX_FRET}
+        max={highestFret(song.capo)}
         onChange={setFret}
         testId="add-note-fret"
       />

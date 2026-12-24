@@ -166,7 +166,7 @@ export class SongService {
       if (row.status === "ready" && !row.sourceFile && this.#tracks(tx, id).length > 0)
         throw conflict("There is nothing to retry.");
       if (!row.sourceFile && !row.youtubeId)
-        throw conflict("The audio is no longer stored. Add the file again.");
+        throw new HttpError(409, "audio_expired", "The audio is no longer stored. Add it again.");
       if (!row.sourceFile && !config.ytdlpEnabled)
         throw new HttpError(409, YTDLP_DISABLED.errorCode, YTDLP_DISABLED.errorMessage);
       this.#startJob(tx, row, row.status === "ready" ? "separate" : "analyze");

@@ -118,3 +118,24 @@ def test_it_is_quick_enough_to_wait_for() -> None:
     start = time.perf_counter()
     rearrange(demo_song(), request(DROP_D, 0, 1))
     assert time.perf_counter() - start < 3
+
+
+def test_the_same_setup_brings_the_simplified_versions_up_to_date_with_the_chords() -> None:
+    song = demo_song()
+    changed = next(c for c in song.chords if c.symbol == "G" or c.symbol.startswith("A"))
+    chords = [
+        c.model_copy(update={"symbol": "Bm7", "shape": None, "edited": True})
+        if c.id == changed.id
+        else c
+        for c in song.chords
+    ]
+    same = Request(tuning=song.tuning, capo=song.capo, transpose=song.transpose)
+    result = rearrange(song.model_copy(update={"chords": chords}), same)
+
+    before, after = ({a.id: a for a in s.arrangements} for s in (song, result))
+    assert after["original"].bars == before["original"].bars
+    assert next(c for c in result.chords if c.id == changed.id).shape is not None
+    strummed = [
+        n.midi % 12 for b in after["simple-strumming"].bars[changed.bar].beats for n in b.notes
+    ]
+    assert set(strummed) <= {11, 2, 6, 9}

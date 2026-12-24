@@ -171,8 +171,9 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
         <footer className="sticky -bottom-6 -mx-6 -mb-6 grid gap-3 border-t border-line bg-room px-6 pt-4 pb-6">
           {rearranging ? <JobProgress job={detail.job} /> : null}
           <p className="text-sm" data-testid="rearrange-warning">
-            This writes the tab again. Your changes to the original stay, but the simplified
-            versions start over and lose theirs.
+            {unchanged
+              ? "After changing chords or notes, this writes the simplified versions and the chord diagrams again to match. Changes you made to the simplified versions are lost."
+              : "This writes the tab again. Your changes to the original stay, but the simplified versions start over and lose theirs."}
           </p>
           {problem || rearrange.error ? (
             <Problem>{problem ?? failureMessage(rearrange.error)}</Problem>
@@ -180,11 +181,15 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             className="btn btn-main min-h-12"
-            disabled={unchanged || rearranging || rearrange.isPending}
+            disabled={rearranging || rearrange.isPending}
             onClick={apply}
             data-testid="rearrange-apply"
           >
-            {rearranging || rearrange.isPending ? "Working on it…" : "Rewrite the tab"}
+            {rearranging || rearrange.isPending
+              ? "Working on it…"
+              : unchanged
+                ? "Rebuild the simplified versions"
+                : "Rewrite the tab"}
           </button>
         </footer>
       </div>

@@ -87,14 +87,15 @@ function setChord(song: SongAnalysis, edit: EditOf<"setChord">): SongAnalysis {
       song.chords,
       (chord) => chord.id === edit.chordId,
       (chord) => {
+        const shape = edit.shape ?? chord.shape;
         const keepShape =
-          chord.shape !== null &&
-          (edit.symbol === chord.symbol ||
-            shapeMatches(chord.shape, edit.symbol, song.tuning, song.capo));
+          shape !== null &&
+          ((!edit.shape && edit.symbol === chord.symbol) ||
+            shapeMatches(shape, edit.symbol, song.tuning, song.capo));
         return {
           ...chord,
           symbol: edit.symbol,
-          shape: keepShape ? chord.shape : null,
+          shape: keepShape ? shape : null,
           confidence: 1,
           edited: true,
         };

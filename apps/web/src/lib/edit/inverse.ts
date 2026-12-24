@@ -22,7 +22,9 @@ export function inverseEdit(song: SongAnalysis, edit: Edit): Edit | null {
       return { type: "setSyncOffset", ms: song.syncOffsetMs };
     case "setChord": {
       const chord = song.chords.find((c) => c.id === edit.chordId);
-      return chord ? { type: "setChord", chordId: chord.id, symbol: chord.symbol } : null;
+      if (!chord) return null;
+      const { id, symbol, shape } = chord;
+      return { type: "setChord", chordId: id, symbol, shape };
     }
     case "renameSection": {
       const section = song.sections.find((s) => s.id === edit.sectionId);

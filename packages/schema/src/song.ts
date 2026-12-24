@@ -67,6 +67,9 @@ export const ChordSymbolSchema = z
   .max(24)
   .regex(/^(N\.C\.|[A-G](#|b)?[A-Za-z0-9#+()\-,°ø]*(\/[A-G](#|b)?)?)$/, "Not a chord symbol");
 
+/** One fret per string, string 1 to 6; null = not played. */
+export const ChordShapeSchema = z.array(z.int().min(0).max(MAX_FRET).nullable()).length(6);
+
 export const ChordEventSchema = z
   .strictObject({
     id,
@@ -77,7 +80,7 @@ export const ChordEventSchema = z
     symbol: ChordSymbolSchema,
     confidence,
     /** Frets relative to the capo, string 1 to 6; null = not played. */
-    shape: z.array(z.int().min(0).max(MAX_FRET).nullable()).length(6).nullable(),
+    shape: ChordShapeSchema.nullable(),
     edited: z.boolean(),
   })
   .meta({ id: "ChordEvent" });

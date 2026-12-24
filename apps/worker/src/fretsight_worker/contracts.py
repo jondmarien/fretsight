@@ -173,6 +173,8 @@ class Fail(BaseModel):
         "too_large",
         "unsupported_media",
         "rate_limited",
+        "too_many_jobs",
+        "audio_expired",
         "youtube_unavailable",
         "youtube_blocked",
         "ytdlp_disabled",

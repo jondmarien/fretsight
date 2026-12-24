@@ -100,6 +100,10 @@ export function ChordEditor({ chordId, onApply, onDone }: ChordEditorProps) {
           Cancel
         </button>
       </div>
+      <p className="basis-full text-sm text-soft">
+        The simplified versions keep the old chord until you rebuild them under Tuning, capo and
+        key.
+      </p>
     </form>
   );
 }

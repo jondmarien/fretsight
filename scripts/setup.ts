@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { ENV_FILE, has, ROOT, run, say, WORKER_DIR } from "./lib.ts";
+import { ENV_FILE, has, ROOT, run, say, withSetting, WORKER_DIR } from "./lib.ts";
 
 const FFMPEG_HINT: Partial<Record<NodeJS.Platform, string>> = {
   win32: "winget install --id Gyan.FFmpeg -e",
@@ -44,8 +44,13 @@ if (missing.length > 0) {
 const fixture = flags.has("--fixture");
 const device = flags.has("--cuda") || (!flags.has("--cpu") && has("nvidia-smi")) ? "cuda" : "cpu";
 
+const pipeline = fixture ? "fixture" : "real";
+
 if (existsSync(ENV_FILE)) {
-  say("Keeping the existing .env.");
+  const before = await Bun.file(ENV_FILE).text();
+  const after = withSetting(before, "PIPELINE", pipeline);
+  if (after !== before) await writeFile(ENV_FILE, after);
+  say(`Keeping the existing .env${after === before ? "" : `, now with PIPELINE=${pipeline}`}.`);
 } else {
   const secret = (): string => randomBytes(32).toString("base64url");
   const template = await Bun.file(`${ROOT}/.env.example`).text();
@@ -55,7 +60,7 @@ if (existsSync(ENV_FILE)) {
       .replace("AUTH_SECRET=", `AUTH_SECRET=${secret()}`)
       .replace("WORKER_TOKEN=", `WORKER_TOKEN=${secret()}`)
       .replace("SECRETS_KEY=", `SECRETS_KEY=${secret()}`)
-      .replace("PIPELINE=real", `PIPELINE=${fixture ? "fixture" : "real"}`),
+      .replace("PIPELINE=real", `PIPELINE=${pipeline}`),
     // Only you may read it. Windows ignores this and uses the rights of your user folder.
     { mode: 0o600 },
   );

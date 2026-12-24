@@ -12,6 +12,9 @@ export interface NoteOption {
   fret: number;
 }
 
+/** Frets count from the capo, so a capo leaves fewer of them. */
+export const highestFret = (capo: number): number => MAX_FRET - capo;
+
 /** Every other place on the neck that gives the same pitch and is free on this beat. */
 export function samePitchPositions(
   song: Pick<SongAnalysis, "tuning" | "capo">,
@@ -22,7 +25,9 @@ export function samePitchPositions(
   return song.tuning.strings.flatMap((open, i) => {
     const string = i + 1;
     const fret = note.midi - open - song.capo;
-    return fret >= 0 && fret <= MAX_FRET && !taken.has(string) ? [{ string, fret }] : [];
+    return fret >= 0 && fret <= highestFret(song.capo) && !taken.has(string)
+      ? [{ string, fret }]
+      : [];
   });
 }
 

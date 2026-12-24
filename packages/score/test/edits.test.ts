@@ -79,6 +79,15 @@ describe("applyEdits", () => {
     expect(other).toMatchObject({ symbol: "Am", shape: null, edited: true, confidence: 1 });
   });
 
+  test("setChord takes the diagram it is given, unless that is another chord", () => {
+    const am = applyEdits(loadDemo(), [{ type: "setChord", chordId: "c-1", symbol: "Am" }]);
+    const change = (symbol: string) =>
+      applyEdits(am, [{ type: "setChord", chordId: "c-1", symbol, shape: [3, 0, 0, 0, 2, 3] }])
+        .chords[0]!.shape;
+    expect(change("A")).toEqual([3, 0, 0, 0, 2, 3]);
+    expect(change("Am")).toBeNull();
+  });
+
   test("never changes its input, and shares what it did not touch", () => {
     const before = loadDemo();
     const after = applyEdits(before, [

@@ -63,6 +63,8 @@ const FINAL = new Set([
   "not_found",
   "invalid_request",
   "rate_limited",
+  "too_many_jobs",
+  "audio_expired",
 ]);
 
 export const shouldRetry = (failures: number, error: Error): boolean =>

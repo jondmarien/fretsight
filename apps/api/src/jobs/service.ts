@@ -113,7 +113,7 @@ export class JobService {
     if ((active?.total ?? 0) + pending >= this.deps.config.maxActiveJobsPerUser)
       throw new HttpError(
         429,
-        "rate_limited",
+        "too_many_jobs",
         "You already have several songs in progress. Wait for one to finish.",
       );
   }
