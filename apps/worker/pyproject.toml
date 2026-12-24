@@ -21,7 +21,6 @@ models = [
   "lv-chordia==1.1.0",
   "onnxruntime",
   "safetensors",
-  "setuptools<81", # resampy, used by basic-pitch, still imports pkg_resources
 ]
 youtube = ["yt-dlp[default,deno]"]
 modal = ["modal"]
@@ -44,6 +43,8 @@ conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
 override-dependencies = [
   "tensorflow ; sys_platform == 'never'",
   "tensorflow-macos ; sys_platform == 'never'",
+  # basic-pitch pins a resampy that needs an outdated, vulnerable setuptools. 0.4.3 does not.
+  "resampy==0.4.3",
 ]
 environments = [
   "sys_platform == 'linux'",

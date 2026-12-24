@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@coderline/alphatab": "catalog:",
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
+    "@fontsource-variable/besley": "5.3.1",
     "@fretsight/schema": "workspace:*",
     "@fretsight/score": "workspace:*",
     "@tanstack/react-query": "5.108.9",
