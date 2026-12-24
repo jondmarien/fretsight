@@ -51,10 +51,11 @@ export const errorFields = (error: unknown): Fields => ({
 });
 
 /** One JSON object per line. Every string value passes through `redact`. */
-export function createLogger(write: (line: string) => void): Logger {
+export function createLogger(write: (line: string) => void, showDebug = true): Logger {
   const at =
     (level: Level) =>
     (message: string, fields: Fields = {}): void => {
+      if (level === "debug" && !showDebug) return;
       const safe = Object.fromEntries(
         Object.entries(fields).map(([key, value]) => [
           key,

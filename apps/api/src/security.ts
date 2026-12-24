@@ -70,7 +70,8 @@ export const requestLog =
     const start = performance.now();
     await next();
     const status = c.res.status;
-    log[status >= 500 ? "error" : "info"]("request", {
+    // Open pages and idle workers ask all the time, so requests that went well are not news.
+    log[status >= 500 ? "error" : status >= 400 ? "info" : "debug"]("request", {
       method: c.req.method,
       route: mostSpecificRoute(c),
       status,

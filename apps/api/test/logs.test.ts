@@ -60,6 +60,20 @@ test("tokens, hashes and emails are removed from any text that is logged anyway"
   expect(redact(`job ${id} failed`)).toBe(`job ${id} failed`);
 });
 
+test("requests that went well are only logged for debugging", async () => {
+  await using harness = await createHarness();
+  await harness.request("/healthz");
+  await harness.request("/api/songs");
+  const levels = harness.logs.map((line) => (JSON.parse(line) as { level: string }).level);
+  expect(levels).toEqual(["debug", "info"]);
+
+  const lines: string[] = [];
+  const log = createLogger((line) => void lines.push(line), false);
+  log.debug("request");
+  log.info("listening");
+  expect(lines).toHaveLength(1);
+});
+
 test("a failed query is described without its values", () => {
   const db = drizzle(":memory:");
   let failure: unknown;
