@@ -1,0 +1,116 @@
+import {
+  type Edit,
+  type RearrangeRequest,
+  type ServerConfig,
+  ServerConfigSchema,
+  ShareCreatedSchema,
+  type SharedSong,
+  SharedSongSchema,
+  type SongDetail,
+  SongDetailSchema,
+  type SongSummary,
+  SongSummarySchema,
+  type SourceKind,
+} from "@fretsight/schema";
+import { z } from "zod";
+import { RequestError, toRequestError } from "./errors.ts";
+import { type SendFile, sendFileWithProgress, type UploadOptions } from "./upload.ts";
+
+const CreatedSongSchema = z.object({ id: z.string() });
+const InviteSchema = z.object({ code: z.string(), expiresAt: z.number() });
+
+export interface Api {
+  config(): Promise<ServerConfig>;
+  songs(): Promise<SongSummary[]>;
+  song(id: string): Promise<SongDetail>;
+  shared(token: string): Promise<SharedSong>;
+  createFromYouTube(url: string): Promise<{ id: string }>;
+  createFromFile(
+    file: Blob,
+    options: UploadOptions & { title: string; source: Exclude<SourceKind, "youtube"> },
+  ): Promise<{ id: string }>;
+  attachAudio(id: string, file: Blob, options: UploadOptions): Promise<SongDetail>;
+  patchSong(id: string, revision: number, edits: Edit[]): Promise<SongDetail>;
+  rearrange(id: string, request: RearrangeRequest & { revision: number }): Promise<SongDetail>;
+  retry(id: string): Promise<SongDetail>;
+  remove(id: string): Promise<void>;
+  share(id: string): Promise<{ token: string; path: string }>;
+  unshare(id: string): Promise<void>;
+  createInvite(): Promise<{ code: string; expiresAt: number }>;
+}
+
+export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+
+export function createApi(
+  request: Fetch = (url, init) => fetch(url, init),
+  sendFile: SendFile = sendFileWithProgress,
+): Api {
+  async function call(method: string, path: string, body?: unknown): Promise<string> {
+    let response: Response;
+    try {
+      response = await request(path, {
+        method,
+        credentials: "same-origin",
+        headers: {
+          accept: "application/json",
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    } catch {
+      throw new RequestError("offline", 0, "No answer from the server");
+    }
+    const text = await response.text();
+    if (!response.ok) throw toRequestError(response.status, text);
+    return text;
+  }
+
+  async function read<T>(schema: z.ZodType<T>, method: string, path: string, body?: unknown) {
+    return parse(schema, await call(method, path, body));
+  }
+
+  const songPath = (id: string, rest = ""): string => `/api/songs/${encodeURIComponent(id)}${rest}`;
+
+  return {
+    config: () => read(ServerConfigSchema, "GET", "/api/config"),
+    songs: () => read(z.array(SongSummarySchema), "GET", "/api/songs"),
+    song: (id) => read(SongDetailSchema, "GET", songPath(id)),
+    shared: (token) => read(SharedSongSchema, "GET", `/api/shared/${encodeURIComponent(token)}`),
+    createFromYouTube: (url) => read(CreatedSongSchema, "POST", "/api/songs/youtube", { url }),
+    async createFromFile(file, { title, source, ...options }) {
+      const query = new URLSearchParams({ title, source });
+      const body = await sendFile("POST", `/api/songs/upload?${query}`, file, options);
+      return parse(CreatedSongSchema, body);
+    },
+    async attachAudio(id, file, options) {
+      return parse(SongDetailSchema, await sendFile("PUT", songPath(id, "/audio"), file, options));
+    },
+    patchSong: (id, revision, edits) =>
+      read(SongDetailSchema, "PATCH", songPath(id), { revision, edits }),
+    rearrange: (id, body) => read(SongDetailSchema, "POST", songPath(id, "/rearrange"), body),
+    retry: (id) => read(SongDetailSchema, "POST", songPath(id, "/retry")),
+    async remove(id) {
+      await call("DELETE", songPath(id));
+    },
+    share: (id) => read(ShareCreatedSchema, "POST", songPath(id, "/share")),
+    async unshare(id) {
+      await call("DELETE", songPath(id, "/share"));
+    },
+    createInvite: () => read(InviteSchema, "POST", "/api/invites"),
+  };
+}
+
+function parse<T>(schema: z.ZodType<T>, body: string): T {
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    throw new RequestError("unexpected", 200, "The server sent something that is not JSON");
+  }
+  const result = schema.safeParse(json);
+  if (!result.success)
+    throw new RequestError("unexpected", 200, "The server sent data in an unknown shape");
+  return result.data;
+}
+
+export const api = createApi();

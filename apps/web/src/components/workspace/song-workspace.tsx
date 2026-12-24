@@ -1,0 +1,152 @@
+import type { ArrangementId, SongAnalysis, SongDetail } from "@fretsight/schema";
+import { useCallback, useMemo, useRef, useState } from "react";
+import type { Selection } from "../../lib/edit/selection.ts";
+import { timelineOf } from "../../lib/player/song-timeline.ts";
+import { usePlayer } from "../../lib/player/use-player.ts";
+import { saveScale, savedScale } from "../../lib/score/scale.ts";
+import type { ScoreView } from "../../lib/score/score-view.ts";
+import { useStore } from "../../lib/use-store.ts";
+import { AudioNotice } from "./audio-notice.tsx";
+import { ChordChart } from "./chord-chart.tsx";
+import { useWorkspace, type Workspace, WorkspaceProvider } from "./context.ts";
+import { DetailsDialog } from "./details-dialog.tsx";
+import { EditBar } from "./edit-bar.tsx";
+import { ExportDialog } from "./export-dialog.tsx";
+import { HelpDialog } from "./help-dialog.tsx";
+import { NowPanel } from "./now-panel.tsx";
+import { ProblemBanner } from "./problem-banner.tsx";
+import { ScorePanel } from "./score-panel.tsx";
+import { ShareDialog } from "./share-dialog.tsx";
+import { Transport } from "./transport.tsx";
+import { TuningDialog } from "./tuning-dialog.tsx";
+import { useEditQueue } from "./use-edit-queue.ts";
+import { useShortcuts } from "./use-shortcuts.ts";
+import { ArrangementPicker, ScalePicker, type SimpleStyle } from "./view-bar.tsx";
+import { type OpenDialog, WorkspaceHeader } from "./workspace-header.tsx";
+import { YouTubeFrame } from "./youtube-frame.tsx";
+
+interface SongWorkspaceProps {
+  detail: SongDetail;
+  analysis: SongAnalysis;
+}
+
+export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
+  const queue = useEditQueue(detail, analysis);
+  const song = useStore(queue.state, (state) => state.song);
+  const { bars, syncOffsetMs } = song;
+  const timeline = useMemo(() => timelineOf({ bars, syncOffsetMs }), [bars, syncOffsetMs]);
+  const player = usePlayer(detail, song.durationMs, timeline);
+  const [arrangement, setArrangement] = useState<ArrangementId>("original");
+  const [simple, setSimple] = useState<SimpleStyle>("simple-picking");
+  const [editing, setEditing] = useState(false);
+  const [selection, select] = useState<Selection | null>(null);
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const [scale, setScale] = useState(savedScale);
+  /** On narrow screens only one of the two fits. */
+  const [pane, setPane] = useState<"tab" | "chords">("tab");
+  const view = useRef<ScoreView | null>(null);
+  const closeDialog = useCallback(() => setDialog(null), []);
+
+  const workspace = useMemo<Workspace | null>(
+    () =>
+      player && {
+        detail,
+        song,
+        timeline,
+        player,
+        queue,
+        arrangement,
+        editing,
+        rearranging: detail.job?.kind === "rearrange",
+        selection,
+        select,
+      },
+    [detail, song, timeline, player, queue, arrangement, editing, selection],
+  );
+  const toggleEdit = (): void => {
+    setEditing(!editing);
+    select(null);
+  };
+  useShortcuts({ workspace, toggleEdit, showHelp: () => setDialog("help") });
+
+  if (!workspace || !player) return null;
+  return (
+    <WorkspaceProvider value={workspace}>
+      <div
+        className="workspace"
+        data-pane={pane}
+        data-editing={editing || undefined}
+        data-testid="workspace"
+      >
+        <WorkspaceHeader onOpen={setDialog} onToggleEdit={toggleEdit} />
+        <main className="workspace-main">
+          <div className="workspace-side">
+            <NowPanel />
+            <VideoSlot />
+            <ChordChart />
+          </div>
+          <div className="workspace-score">
+            <div className="view-bar">
+              <div className="segments pane-picker" role="group" aria-label="Show">
+                <button
+                  type="button"
+                  aria-pressed={pane === "tab"}
+                  onClick={() => setPane("tab")}
+                  data-testid="pane-tab"
+                >
+                  Tab
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={pane === "chords"}
+                  onClick={() => setPane("chords")}
+                  data-testid="pane-chords"
+                >
+                  Chords
+                </button>
+              </div>
+              <div className="view-bar-tab">
+                <ArrangementPicker
+                  value={arrangement}
+                  simple={simple}
+                  onChange={(id) => {
+                    setArrangement(id);
+                    if (id !== "original") setSimple(id);
+                    if (selection?.type !== "chord") select(null);
+                  }}
+                />
+                <ScalePicker
+                  scale={scale}
+                  onChange={(next) => {
+                    setScale(next);
+                    saveScale(next);
+                  }}
+                />
+              </div>
+            </div>
+            <ScorePanel scale={scale} view={view} />
+          </div>
+        </main>
+        <div className="workspace-dock">
+          <ProblemBanner />
+          <AudioNotice detail={detail} player={player} />
+          {editing ? <EditBar onRename={() => setDialog("details")} /> : null}
+          <Transport />
+        </div>
+      </div>
+      {dialog === "tuning" ? <TuningDialog onClose={closeDialog} /> : null}
+      {dialog === "share" ? <ShareDialog onClose={closeDialog} /> : null}
+      {dialog === "export" ? <ExportDialog view={view} onClose={closeDialog} /> : null}
+      {dialog === "help" ? <HelpDialog onClose={closeDialog} /> : null}
+      {dialog === "details" ? <DetailsDialog onClose={closeDialog} /> : null}
+    </WorkspaceProvider>
+  );
+}
+
+/** Only there while YouTube is the source: its rules want the video visible when it plays. */
+function VideoSlot() {
+  const { player, detail } = useWorkspace();
+  const source = useStore(player.state, (state) => state.source);
+  if (source !== "youtube" || !detail.youtube) return null;
+  return <YouTubeFrame videoId={detail.youtube.videoId} title={detail.youtube.title} />;
+}

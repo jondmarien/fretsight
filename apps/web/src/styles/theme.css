@@ -1,0 +1,145 @@
+/*
+ * A practice room: quiet green-grey walls, a lit sheet of paper, and one colour that means "now".
+ * `now` marks what is sounding or switched on, and nothing else, so it can be found from a metre away.
+ */
+:root {
+  --room: oklch(0.915 0.014 155);
+  --raised: oklch(0.96 0.009 150);
+  --inset: oklch(0.875 0.016 155);
+  --line: oklch(0.79 0.018 155);
+  --line-strong: oklch(0.56 0.022 158);
+  --ink: oklch(0.25 0.022 165);
+  --ink-soft: oklch(0.42 0.022 162);
+  --now: oklch(0.755 0.165 58);
+  --now-strong: oklch(0.53 0.155 45);
+  --on-now: oklch(0.23 0.035 55);
+  --danger: oklch(0.47 0.16 18);
+  --paper: oklch(0.975 0.014 88);
+  --paper-line: oklch(0.86 0.025 85);
+  --paper-ink: oklch(0.25 0.018 60);
+  --paper-soft: oklch(0.45 0.025 65);
+  --shade: oklch(0.25 0.02 165 / 0.45);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --room: oklch(0.215 0.014 165);
+    --raised: oklch(0.268 0.016 165);
+    --inset: oklch(0.172 0.012 165);
+    --line: oklch(0.365 0.017 165);
+    --line-strong: oklch(0.6 0.018 160);
+    --ink: oklch(0.935 0.014 100);
+    --ink-soft: oklch(0.765 0.018 125);
+    --now-strong: oklch(0.79 0.145 60);
+    --danger: oklch(0.77 0.125 20);
+    --paper: oklch(0.885 0.029 84);
+    --paper-line: oklch(0.77 0.035 82);
+    --shade: oklch(0.1 0.01 165 / 0.6);
+    color-scheme: dark;
+  }
+}
+
+/* The same values again: a media query and an attribute cannot share one block. */
+:root[data-theme="dark"] {
+  --room: oklch(0.215 0.014 165);
+  --raised: oklch(0.268 0.016 165);
+  --inset: oklch(0.172 0.012 165);
+  --line: oklch(0.365 0.017 165);
+  --line-strong: oklch(0.6 0.018 160);
+  --ink: oklch(0.935 0.014 100);
+  --ink-soft: oklch(0.765 0.018 125);
+  --now-strong: oklch(0.79 0.145 60);
+  --danger: oklch(0.77 0.125 20);
+  --paper: oklch(0.885 0.029 84);
+  --paper-line: oklch(0.77 0.035 82);
+  --shade: oklch(0.1 0.01 165 / 0.6);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-room: var(--room);
+  --color-raised: var(--raised);
+  --color-inset: var(--inset);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-soft: var(--ink-soft);
+  --color-now: var(--now);
+  --color-now-strong: var(--now-strong);
+  --color-on-now: var(--on-now);
+  --color-danger: var(--danger);
+  --color-paper: var(--paper);
+  --color-paper-line: var(--paper-line);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-soft: var(--paper-soft);
+
+  /* Besley is a Clarendon, the letter of old songbooks. Only for chords and titles. */
+  --font-song: "Besley Variable", "Rockwell", Georgia, serif;
+  /* Atkinson was drawn to stay readable at a distance and for weak eyes. */
+  --font-sans: "Atkinson Hyperlegible Next Variable", "Segoe UI", system-ui, sans-serif;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.4375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+
+  --radius-sm: 4px;
+  --radius-md: 7px;
+  --radius-lg: 11px;
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    background: var(--room);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  h1 {
+    font-family: var(--font-song);
+    font-weight: 600;
+  }
+  button,
+  summary,
+  label[for],
+  select {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid var(--now-strong);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--now);
+    color: var(--on-now);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

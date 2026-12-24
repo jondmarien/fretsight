@@ -1,0 +1,46 @@
+import type { SongDetail, SongSummary } from "@fretsight/schema";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { api } from "./client.ts";
+import { RequestError } from "./errors.ts";
+
+const BUSY_POLL_MS = 1500;
+
+type Pollable = Pick<SongSummary, "status" | "job">;
+
+export const isBusy = (song: Pollable): boolean =>
+  song.job !== null || song.status === "queued" || song.status === "processing";
+
+export const songKey = (id: string) => ["songs", id] as const;
+
+export const songsQuery = queryOptions({
+  queryKey: ["songs"],
+  queryFn: () => api.songs(),
+  refetchInterval: ({ state }) => (state.data?.some(isBusy) ? BUSY_POLL_MS * 2 : false),
+});
+
+export const songQuery = (id: string) =>
+  queryOptions<SongDetail>({
+    queryKey: songKey(id),
+    queryFn: () => api.song(id),
+    refetchInterval: ({ state }) => (state.data && isBusy(state.data) ? BUSY_POLL_MS : false),
+  });
+
+export const configQuery = queryOptions({
+  queryKey: ["config"],
+  queryFn: () => api.config(),
+  staleTime: Number.POSITIVE_INFINITY,
+});
+
+export const sharedQuery = (token: string) =>
+  queryOptions({
+    queryKey: ["shared", token],
+    queryFn: () => api.shared(token),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+
+/** Asking again does not change these answers. */
+const FINAL = new Set(["unauthorized", "forbidden", "not_found", "invalid_request", "rate_limited"]);
+
+export const shouldRetry = (failures: number, error: Error): boolean =>
+  failures < 2 && !(error instanceof RequestError && FINAL.has(error.code));

@@ -1,0 +1,18 @@
+import { alphaTab } from "@coderline/alphatab-vite";
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+const apiUrl = process.env.API_URL ?? "http://localhost:3000";
+
+export default defineConfig({
+  // The router plugin has to run before the React plugin.
+  plugins: [
+    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    react(),
+    tailwindcss(),
+    alphaTab(),
+  ],
+  server: { proxy: { "/api": { target: apiUrl, changeOrigin: false } } },
+});

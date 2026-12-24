@@ -1,0 +1,49 @@
+import type { ErrorCode, JobStage } from "@fretsight/schema";
+import { type FailureCode, RequestError } from "./api/errors.ts";
+
+const FAILURES: Record<FailureCode, string> = {
+  unauthorized: "Your session has ended. Sign in again.",
+  forbidden: "Your account is not allowed to do that.",
+  not_found: "That is not here any more.",
+  invalid_request: "The server did not accept that. Check it and try again.",
+  conflict: "This song changed somewhere else in the meantime.",
+  too_large: "That file is too large.",
+  unsupported_media: "There is no audio we can read in that file. Try an MP3, WAV, M4A or MP4.",
+  rate_limited: "That was a lot of requests. Wait a minute and try again.",
+  youtube_unavailable: "YouTube does not have this video, or it is private.",
+  youtube_blocked: "YouTube refused to hand over the audio.",
+  ytdlp_disabled: "This server does not download from YouTube.",
+  too_long: "That recording is too long.",
+  no_audio: "There is no sound in that file.",
+  analysis_failed: "The analysis did not work on this recording.",
+  worker_lost: "The analysis stopped halfway.",
+  internal: "Something broke on the server.",
+  offline: "The server cannot be reached. Check your connection.",
+  unexpected: "The server sent an answer we do not understand. Reload the page.",
+};
+
+/** The API's own message is for logs; people get ours. */
+export function failureMessage(error: unknown): string {
+  if (error instanceof RequestError) return FAILURES[error.code];
+  return "Something went wrong. Try again.";
+}
+
+export const songErrorMessage = (code: ErrorCode): string => FAILURES[code];
+
+export const STAGE_LABELS: Record<JobStage, string> = {
+  queued: "Waiting for its turn",
+  ingest: "Reading the audio",
+  separate: "Separating the guitar",
+  beats: "Finding the beat",
+  chords: "Listening for chords",
+  notes: "Picking out the notes",
+  arrange: "Writing the tab",
+  review: "Double-checking",
+  finish: "Finishing up",
+};
+
+const FILE_AT_FAULT = new Set<ErrorCode>(["no_audio", "unsupported_media", "too_long", "too_large"]);
+
+/** Trying the same file again can only fail again. */
+export const needsOtherFile = (code: ErrorCode | undefined): boolean =>
+  code !== undefined && FILE_AT_FAULT.has(code);

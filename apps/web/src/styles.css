@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+@import "@fontsource-variable/besley/wght.css";
+@import "./styles/theme.css";
+@import "./styles/controls.css";
+@import "./styles/workspace.css";
+@import "./styles/score.css";
