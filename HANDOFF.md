@@ -13,50 +13,30 @@ Work on the branch `fix/first-run`. It already has a draft pull request.
 - When YouTube refused the download, adding the file to the same song worked.
 - **Astra was off** (no key), so all of this is the local models alone.
 
-## To fix
-The cause is marked as *known* (seen in the code or log) or *guess* (check it first).
+## Fixed since that run
+1. **Let-ring labels** are hidden on the song and share pages. The notes still ring, also in the Guitar Pro file.
+2. **The chord diagram is whole.** The name takes the room the diagram leaves (`.now-name`), so no size has to be guessed per screen width.
+3. **Short chords in the chart** keep at least 14 px type. A bar that is too full gets a second line.
+4. **Chord names** have more room above the tab (`effectBandPaddingBottom`).
+5. **The log** shows good requests only with `LOG_LEVEL=DEBUG`, names the graphics card, and has no false alarms. The invite command is right, and `yt-dlp` messages are readable: `-I` made Python ignore `PYTHONUTF8`.
 
-### 1. "LetRing" labels print over each other (marked in red by Jon)
-- *Known:* `packages/score/src/alphatex.ts` writes `lr` on every note with `letRing`, and alphaTab draws one label for each separate run of such beats. In a picked song that is several per bar. They also collide with chord names.
-- Suggested: hide `NotationElement.EffectLetRing` in `settingsFor` in `apps/web/src/lib/score/score-view.ts`, beside `EffectDynamics`. Keep `lr` in the alphaTex, so the exported Guitar Pro file and the sound do not change. Check the share page too.
+## Open: YouTube refuses downloads
+Checked on 2026-12-24 from Jon's home connection: every video is refused with "Sign in to confirm you're not a bot", not only this song. The newest `yt-dlp` (2026.12.12), IPv4 only, and the clients `ios_producer`, `tv_simply`, `android_vr` and `mweb` make no difference. The `yt-dlp` maintainers say that a PO token provider does not get past this check. The page asks for a file, and adding one works.
 
-### 2. The current chord's diagram is cut off
-- *Known:* with `A#m` the diagram runs past the right edge of the orange card and loses its last string.
-- *Guess:* the name is sized from `symbolWidth()` (`apps/web/src/lib/chords.ts`), which underestimates names with a sharp, and `--beside` in `apps/web/src/styles/workspace.css` leaves no room for the 1rem gap.
-- Test long names as well: `F#/A#`, `C#m7b5`, at several window widths and browser zoom levels.
-
-### 3. Two chords in one bar are unreadable in the chart
-- *Known:* a short second chord (`C#`, `A#m`) shrinks to a few pixels, because `.chart-chord` divides the bar by beats and the name scales down to fit.
-- Give a chord a minimum width and a minimum font size.
-
-### 4. Chord names touch what is above and below them in the score
-- `B` overlaps the label under it. Fix 1 may solve this. If not, look at alphaTab's effect band padding.
-
-### 5. YouTube: "Sign in to confirm you're not a bot"
-- *Known:* YouTube refused `yt-dlp`. The job failed cleanly as `youtube_blocked`. `apps/worker/src/fretsight_worker/youtube.py` switches cookies off on purpose.
-- First check whether a newer `yt-dlp` or another current workaround helps; look it up, because this changes every few weeks.
-- Signing in with browser cookies is the usual answer, but it can get the Google account restricted and it hands a login to the program that opens untrusted data. If it is added: off by default, set by the server's owner in `.env`, never per user, never logged, and explained in the README. **Ask Jon before building it.**
-- Whatever happens, the message must make "add the audio file" the obvious next step.
-
-### 6. Small things in the log
-- `apps/api/src/main.ts` says to run `bun src/cli.ts invite`. From the project folder that is `bun scripts/invite.ts`.
-- Idle workers write two `lease` lines every 20 s, and every poll and static file is logged. Move successful ones to debug (`requestLog` in `apps/api/src/security.ts`).
-- The worker should log the device it uses once, for example `cuda (GPU name)`.
-- `yt-dlp` errors show a broken character on Windows (`you�re`). `process.py` decodes UTF-8, so `yt-dlp` probably writes the Windows code page; try `--encoding utf-8`.
-- Hide the `pydub` SyntaxWarnings and `basic-pitch`'s notes about missing CoreML, TFLite and TensorFlow. They look like errors and are not.
-
+Signing in with browser cookies is the usual answer, but it can get the Google account restricted and it hands a login to the program that opens untrusted data. If it is added: off by default, set by the server's owner in `.env`, never per user, never logged, and explained in the README. **Ask Jon before building it.**
 ## To look into: is the tab right?
 Jon likes the result but has not checked it note by note. Do these with Jon and the recording, not by guessing.
 - **Tuning.** The song came out as F# major, standard tuning, no capo, with F#, A#m, D#m and B. A half step down, the same song is G, Bm, Em and C, which is a far more common way to play it. `starting_setup` in `apps/worker/src/fretsight_worker/music/suggest.py` prefers standard unless another setup is clearly easier (`_CLEARLY_EASIER`). Ask Jon how the song is really played before changing it. Loosening it brings back unneeded capos: it was tuned from 38% down to 23% on GuitarSet.
 - **Impossible jumps.** Bar 22 goes from fret 8 to 16 and 18 and back within a beat, and bars 34 and 35 jump to frets 9 to 13. *Guess:* wrong octaves, or another instrument left in the separated guitar.
 - **Tempo.** 71 BPM with constant sixteenths may be half the real tempo.
+- **What the app itself says.** For this song it scores a half step down (G, Em, C, Bm, G/B, D) at 73.7 and capo 2 at 74.3, both above the standard tuning it chose, at 67.4. A second song, `ghost`, came out as drop D with capo 1, has no fret above 5, and Jon played along with it without trouble.
 - **Sections.** The song is nearly all "Part A" with one line of "Part B".
 - Then run the same song with Astra on and compare.
 
 Any change to `music/` must be scored on GuitarSet before and after. Last result, 60 takes without Astra: notes F1 0.804, chord root 0.833, same string 0.537, standard without capo 0.767.
 
 ## Never tried yet
-Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Modal. When the fixes are in, update "Status & roadmap" in the README: an NVIDIA GPU on Windows has now been used.
+Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Modal.
 
 ## After this
 1. Desktop app with `bun build --compile`: [plan, task 8](docs/superpowers/plans/2026-12-24-web-mvp.md). Its own pull request, and only when Jon says so.
