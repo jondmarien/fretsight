@@ -1,0 +1,37 @@
+{
+  "name": "fretsight",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "bun@1.5.0",
+  "engines": {
+    "bun": "1.5.0"
+  },
+  "workspaces": {
+    "packages": [
+      "apps/api",
+      "apps/web",
+      "packages/*",
+      "e2e"
+    ],
+    "catalog": {
+      "@coderline/alphatab": "1.9.0",
+      "zod": "4.6.7",
+      "hono": "5.0.5"
+    }
+  },
+  "scripts": {
+    "dev": "bun run --filter './apps/*' --parallel dev",
+    "build": "bun run --filter @fretsight/web build",
+    "typecheck": "bun check -b",
+    "lint:all": "bun lint --type-aware --max-warnings 0 .",
+    "fmt:check": "bun fmt --check .",
+    "test:unit": "bun test packages apps/api apps/web",
+    "test:worker": "cd apps/worker && uv run pytest -q",
+    "test:e2e": "bun run --filter @fretsight/e2e test",
+    "gen:contracts": "bun packages/schema/scripts/export.ts && cd apps/worker && uv run python scripts/gen_models.py"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0"
+  }
+}

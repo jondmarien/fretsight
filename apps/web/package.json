@@ -1,0 +1,32 @@
+{
+  "name": "@fretsight/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "bun --bun vite",
+    "build": "bun --bun vite build",
+    "preview": "bun --bun vite preview"
+  },
+  "dependencies": {
+    "@coderline/alphatab": "catalog:",
+    "@fretsight/schema": "workspace:*",
+    "@fretsight/score": "workspace:*",
+    "@tanstack/react-query": "5.108.9",
+    "@tanstack/react-router": "1.172.1",
+    "better-auth": "1.7.32",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@coderline/alphatab-vite": "1.9.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/router-plugin": "1.170.3",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.6"
+  }
+}

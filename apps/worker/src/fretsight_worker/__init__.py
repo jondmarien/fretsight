@@ -1,0 +1,1 @@
+"""Fretsight audio analysis worker."""

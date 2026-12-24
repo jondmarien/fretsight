@@ -1,0 +1,12 @@
+[install]
+exact = true
+
+[lint]
+typeAware = true
+
+[lint.rules]
+"eqeqeq" = ["error", "smart"]
+"no-console" = "warn"
+
+[fmt]
+printWidth = 100

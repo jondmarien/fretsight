@@ -1,0 +1,24 @@
+{
+  "name": "@fretsight/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "bun --hot src/main.ts",
+    "start": "bun src/main.ts"
+  },
+  "dependencies": {
+    "@fretsight/schema": "workspace:*",
+    "@fretsight/score": "workspace:*",
+    "@hono/bun": "1.0.3",
+    "@hono/zod-openapi": "1.6.5",
+    "better-auth": "1.7.32",
+    "drizzle-orm": "0.45.4",
+    "hono": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.11"
+  }
+}

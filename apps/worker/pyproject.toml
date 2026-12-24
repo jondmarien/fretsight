@@ -1,0 +1,89 @@
+[project]
+name = "fretsight-worker"
+version = "0.1.0"
+description = "Audio analysis worker for Fretsight"
+license = "MIT"
+requires-python = "==3.12.*"
+dependencies = ["httpx", "numpy", "psutil", "pydantic", "pydantic-settings"]
+
+[project.scripts]
+fretsight-worker = "fretsight_worker.main:main"
+
+[project.optional-dependencies]
+# Pick exactly one of cpu / cuda. Apple Silicon uses cpu: that wheel includes Metal (MPS).
+cpu = ["fretsight-worker[models]", "torch==2.16.0", "torchaudio==2.11.1"]
+cuda = ["fretsight-worker[models]", "torch==2.16.0", "torchaudio==2.11.1"]
+models = [
+  "basic-pitch==0.4.0",
+  "beat-this==1.1.0",
+  "demucs==4.1.0",
+  "librosa",
+  "lv-chordia==1.1.0",
+  "onnxruntime",
+  "safetensors",
+  "setuptools<81", # resampy, used by basic-pitch, still imports pkg_resources
+]
+youtube = ["yt-dlp[default,deno]"]
+modal = ["modal"]
+astra = ["openai"]
+eval = ["mir-eval", "jams"]
+
+[dependency-groups]
+dev = ["datamodel-code-generator", "pytest", "ruff", "ty"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fretsight_worker"]
+
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+# basic-pitch pins an old TensorFlow. We run its ONNX model, so TensorFlow is never installed.
+override-dependencies = [
+  "tensorflow ; sys_platform == 'never'",
+  "tensorflow-macos ; sys_platform == 'never'",
+]
+environments = [
+  "sys_platform == 'linux'",
+  "sys_platform == 'win32' and platform_machine == 'AMD64'",
+  "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+# Fail at lock time, not on someone's PC, if a dependency has no wheel for these.
+required-environments = [
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "sys_platform == 'win32' and platform_machine == 'AMD64'",
+  "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+
+[tool.uv.sources]
+# PyPI's Linux wheel is the CUDA build and its Windows wheel is CPU-only, so each needs one override.
+torch = [
+  { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
+  { index = "pytorch-cu132", extra = "cuda", marker = "sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["src/fretsight_worker/contracts.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "SIM", "PTH", "RUF", "PL", "TRY"]
+ignore = ["PLR2004", "PLR0913", "TRY003", "S101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not ml'"
+markers = ["ml: needs the models extra and downloaded weights"]
