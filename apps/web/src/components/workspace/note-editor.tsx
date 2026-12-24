@@ -1,7 +1,12 @@
 import { type Edit, MAX_FRET, type TabNote } from "@fretsight/schema";
 import { noteName } from "@fretsight/score";
 import { useMemo, useState } from "react";
-import { findBeat, freeStrings, notesInOrder, samePitchPositions } from "../../lib/edit/positions.ts";
+import {
+  findBeat,
+  freeStrings,
+  notesInOrder,
+  samePitchPositions,
+} from "../../lib/edit/positions.ts";
 import type { Selection } from "../../lib/edit/selection.ts";
 import { newNoteId } from "../../lib/id.ts";
 import { BackIcon, TrashIcon } from "../ui/icons.tsx";
@@ -61,7 +66,11 @@ export function NoteEditor({ noteId, onApply, onSelect }: NoteEditorProps & { no
         onChange={(fret) => move({ string: note.string, fret })}
         testId="note-fret"
       />
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Same note on another string">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Same note on another string"
+      >
         <span className="text-sm text-soft">Same note at</span>
         {samePitchPositions(song, beat, note).map((option) => (
           <button

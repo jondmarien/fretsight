@@ -10,7 +10,11 @@ import { JobProgress } from "./job-progress.tsx";
 /** What a song's page shows until there is something to play. */
 export function SongStatusPage({ song }: { song: SongDetail }) {
   return (
-    <main className="grid min-h-dvh grid-rows-[auto_1fr] p-4 sm:p-6" data-testid="song-status" data-status={song.status}>
+    <main
+      className="grid min-h-dvh grid-rows-[auto_1fr] p-4 sm:p-6"
+      data-testid="song-status"
+      data-status={song.status}
+    >
       <Link to="/" className="btn btn-quiet justify-self-start">
         <BackIcon />
         Your songs

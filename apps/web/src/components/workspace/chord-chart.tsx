@@ -43,7 +43,12 @@ export function ChordChart() {
   const onBar = useCallback((bar: number) => player.seek(timeOf(song, bar, 0)), [player, song]);
 
   return (
-    <div ref={container} className="chart" data-testid="chord-chart" data-editing={editing || undefined}>
+    <div
+      ref={container}
+      className="chart"
+      data-testid="chord-chart"
+      data-editing={editing || undefined}
+    >
       {sectionsOf(song.sections, song.bars.length).map((section) => {
         const looping = sameRange(loop, section);
         return (
@@ -95,7 +100,12 @@ function sectionsOf(sections: readonly Section[], barCount: number): Section[] {
   let next = 0;
   const fill = (until: number): void => {
     if (until > next)
-      result.push({ id: `gap-${next}`, name: `From bar ${next + 1}`, startBar: next, endBar: until });
+      result.push({
+        id: `gap-${next}`,
+        name: `From bar ${next + 1}`,
+        startBar: next,
+        endBar: until,
+      });
   };
   for (const section of [...sections].sort((a, b) => a.startBar - b.startBar)) {
     if (section.startBar < next) continue;

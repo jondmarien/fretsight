@@ -16,7 +16,12 @@ test("recognises YouTube links people actually paste", () => {
     "https://m.youtube.com/shorts/dQw4w9WgXcQ",
   ])
     expect(looksLikeYouTube(good)).toBe(true);
-  for (const bad of ["", "dQw4w9WgXcQ", "https://youtube.com.evil.example/watch", "https://youtu.be/"])
+  for (const bad of [
+    "",
+    "dQw4w9WgXcQ",
+    "https://youtube.com.evil.example/watch",
+    "https://youtu.be/",
+  ])
     expect(looksLikeYouTube(bad)).toBe(false);
 });
 

@@ -19,7 +19,9 @@ export function AudioNotice({ detail, player }: { detail: SongDetail; player: Pl
     return (
       <div className="notice" data-testid="audio-notice" data-reason="separating">
         <div className="min-w-64 flex-1">
-          <p className="mb-2">Preparing the audio. You can read and edit the tab in the meantime.</p>
+          <p className="mb-2">
+            Preparing the audio. You can read and edit the tab in the meantime.
+          </p>
           <JobProgress job={detail.job} />
         </div>
       </div>

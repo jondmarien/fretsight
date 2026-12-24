@@ -22,7 +22,7 @@ Tests were run just before the pause, on Linux only.
 The parts have never been run together.
 
 ## Next steps, in order
-1. Fix the web lint errors. Read `apps/worker` and `apps/web` against the plan and list what is missing.
+1. Fix the web lint errors. Decide on formatting for Markdown and `docs/` (`bun fmt --check .` still flags them, and CI runs it). Read `apps/worker` and `apps/web` against the plan and list what is missing.
 2. Run it all: `bun scripts/setup.ts --fixture`, `bun scripts/invite.ts`, `bun scripts/start.ts`. Check that setting names match between
    `scripts/start.ts`, `compose.yaml`, `apps/worker/.../settings.py` and `apps/api/src/config.ts`. Then one real song with `PIPELINE=real`.
 3. Write the Playwright tests (plan task 7; `e2e/` has only a manifest). Get CI green on Windows and Linux. Build both Docker images.

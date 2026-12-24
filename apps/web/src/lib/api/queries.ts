@@ -40,7 +40,13 @@ export const sharedQuery = (token: string) =>
   });
 
 /** Asking again does not change these answers. */
-const FINAL = new Set(["unauthorized", "forbidden", "not_found", "invalid_request", "rate_limited"]);
+const FINAL = new Set([
+  "unauthorized",
+  "forbidden",
+  "not_found",
+  "invalid_request",
+  "rate_limited",
+]);
 
 export const shouldRetry = (failures: number, error: Error): boolean =>
   failures < 2 && !(error instanceof RequestError && FINAL.has(error.code));

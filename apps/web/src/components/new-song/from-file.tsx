@@ -49,7 +49,11 @@ export function FromFile({ config, onCreated }: NewSongProps) {
               <span className="tabular-nums">{Math.round(upload.progress * 100)}%</span>
             </p>
             <Progress value={upload.progress} label={`Uploading ${name}`} />
-            <button type="button" className="btn btn-quiet justify-self-center" onClick={upload.cancel}>
+            <button
+              type="button"
+              className="btn btn-quiet justify-self-center"
+              onClick={upload.cancel}
+            >
               Cancel
             </button>
           </div>
@@ -61,7 +65,8 @@ export function FromFile({ config, onCreated }: NewSongProps) {
             </FileButton>
             <p className="text-soft">
               or drop it here. MP3, WAV, M4A, FLAC, MP4 and most others
-              {config ? `, up to ${formatBytes(config.maxUploadBytes)} and ${minutes} minutes` : ""}.
+              {config ? `, up to ${formatBytes(config.maxUploadBytes)} and ${minutes} minutes` : ""}
+              .
             </p>
           </>
         )}

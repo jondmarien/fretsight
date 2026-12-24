@@ -214,7 +214,11 @@ const songFont = (size: number): alphaTab.model.Font =>
     alphaTab.model.FontWeight.Bold,
   );
 
-function settingsFor({ clock, scale, scrollElement }: ScoreViewOptions): alphaTab.json.SettingsJson {
+function settingsFor({
+  clock,
+  scale,
+  scrollElement,
+}: ScoreViewOptions): alphaTab.json.SettingsJson {
   return {
     core: { fontDirectory: `${import.meta.env.BASE_URL}font/`, includeNoteBounds: true },
     display: {
@@ -246,9 +250,7 @@ function settingsFor({ clock, scale, scrollElement }: ScoreViewOptions): alphaTa
       ]),
     },
     player: {
-      playerMode: clock
-        ? alphaTab.PlayerMode.EnabledExternalMedia
-        : alphaTab.PlayerMode.Disabled,
+      playerMode: clock ? alphaTab.PlayerMode.EnabledExternalMedia : alphaTab.PlayerMode.Disabled,
       enableUserInteraction: false,
       enableCursor: clock !== null,
       scrollElement,

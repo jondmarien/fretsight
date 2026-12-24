@@ -27,7 +27,10 @@ export const SOURCE_NAMES: Record<Source, string> = {
 };
 
 /** Loops the section being played, or switches the loop off. */
-export function toggleLoop({ player, song }: Pick<ReturnType<typeof useWorkspace>, "player" | "song">) {
+export function toggleLoop({
+  player,
+  song,
+}: Pick<ReturnType<typeof useWorkspace>, "player" | "song">) {
   const { loop } = player.state.get();
   const bar = barIndexAt(player.timeline.bars, player.positionMs);
   player.setLoop(loop ? null : rangeAround(song.sections, song.bars.length, bar));

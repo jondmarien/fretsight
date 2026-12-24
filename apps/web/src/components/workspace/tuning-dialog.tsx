@@ -16,7 +16,8 @@ import { useWorkspace } from "./context.ts";
 const CUSTOM = "custom";
 
 /** String 6 first, the way players say a tuning. */
-const notesOf = (tuning: Tuning): string[] => tuning.strings.map((midi) => noteName(midi)).reverse();
+const notesOf = (tuning: Tuning): string[] =>
+  tuning.strings.map((midi) => noteName(midi)).reverse();
 
 const presetFor = (tuning: Tuning): string =>
   TUNING_PRESETS.find((preset) => sameTuning(preset, tuning))?.id ?? CUSTOM;
@@ -108,7 +109,11 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
             >
               {TUNING_PRESETS.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({notesOf(p).map((note) => note.replace(/-?\d+$/, "")).join(" ")})
+                  {p.name} (
+                  {notesOf(p)
+                    .map((note) => note.replace(/-?\d+$/, ""))
+                    .join(" ")}
+                  )
                 </option>
               ))}
               <option value={CUSTOM}>Own tuning</option>
@@ -116,7 +121,9 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
           </div>
           {preset === CUSTOM ? (
             <fieldset className="grid grid-cols-6 gap-2">
-              <legend className="mb-1.5 text-sm text-soft">Lowest string first, like D2 A2 D3</legend>
+              <legend className="mb-1.5 text-sm text-soft">
+                Lowest string first, like D2 A2 D3
+              </legend>
               {notes.map((note, i) => (
                 <input
                   // oxlint-disable-next-line react/no-array-index-key -- the six strings never move
@@ -164,8 +171,8 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
         <footer className="sticky -bottom-6 -mx-6 -mb-6 grid gap-3 border-t border-line bg-room px-6 pt-4 pb-6">
           {rearranging ? <JobProgress job={detail.job} /> : null}
           <p className="text-sm" data-testid="rearrange-warning">
-            This writes the tab again. Your changes to the original stay, but the simplified versions
-            start over and lose theirs.
+            This writes the tab again. Your changes to the original stay, but the simplified
+            versions start over and lose theirs.
           </p>
           {problem || rearrange.error ? (
             <Problem>{problem ?? failureMessage(rearrange.error)}</Problem>

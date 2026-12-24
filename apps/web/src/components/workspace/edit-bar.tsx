@@ -138,4 +138,3 @@ function Overview({ offsetMs, onRename }: OverviewProps) {
     </div>
   );
 }
-

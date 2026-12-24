@@ -22,7 +22,10 @@ export function ChordEditor({ chordId, onApply, onDone }: ChordEditorProps) {
   const [text, setText] = useState(() => (chord ? shownSymbol(song, chord.symbol) : ""));
   const [invalid, setInvalid] = useState(false);
   const choices = useMemo(
-    () => songChords(song).filter((symbol) => symbol !== NO_CHORD).slice(0, QUICK_CHOICES),
+    () =>
+      songChords(song)
+        .filter((symbol) => symbol !== NO_CHORD)
+        .slice(0, QUICK_CHOICES),
     [song],
   );
   if (!chord) return null;

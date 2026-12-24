@@ -168,8 +168,7 @@ export class Player {
     const { rate, rates } = this.#store.get();
     if (!rates) return this.setRate(rate + direction * RATE_STEP);
     const usable = rates.filter((value) => value >= MIN_RATE && value <= MAX_RATE);
-    const next =
-      direction === 1 ? usable.find((v) => v > rate) : usable.findLast((v) => v < rate);
+    const next = direction === 1 ? usable.find((v) => v > rate) : usable.findLast((v) => v < rate);
     if (next !== undefined) this.setRate(next);
   }
 

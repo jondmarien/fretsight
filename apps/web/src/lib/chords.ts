@@ -1,5 +1,11 @@
 import type { ChordEvent, SongAnalysis } from "@fretsight/schema";
-import { NO_CHORD, parseSymbol, playedSymbol, shapeMatches, transposeSymbol } from "@fretsight/score";
+import {
+  NO_CHORD,
+  parseSymbol,
+  playedSymbol,
+  shapeMatches,
+  transposeSymbol,
+} from "@fretsight/score";
 
 type ChordSong = Pick<SongAnalysis, "chords" | "capo" | "tuning">;
 

@@ -34,7 +34,8 @@ export function Dialog({ title, onClose, side = "center", testId, children }: Di
         onClose();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget && isOutside(event.currentTarget, event)) onClose();
+        if (event.target === event.currentTarget && isOutside(event.currentTarget, event))
+          onClose();
       }}
     >
       <header className="mb-5 flex items-start justify-between gap-4">
@@ -56,9 +57,10 @@ export function Dialog({ title, onClose, side = "center", testId, children }: Di
 }
 
 /** Padding belongs to the dialog element too, so the target alone cannot tell the backdrop. */
-function isOutside(dialog: HTMLElement, { clientX, clientY }: { clientX: number; clientY: number }) {
+function isOutside(
+  dialog: HTMLElement,
+  { clientX, clientY }: { clientX: number; clientY: number },
+) {
   const box = dialog.getBoundingClientRect();
-  return (
-    clientX < box.left || clientX > box.right || clientY < box.top || clientY > box.bottom
-  );
+  return clientX < box.left || clientX > box.right || clientY < box.top || clientY > box.bottom;
 }

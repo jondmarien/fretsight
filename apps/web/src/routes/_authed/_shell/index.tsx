@@ -40,7 +40,10 @@ function LibraryPage() {
 
 function EmptyLibrary() {
   return (
-    <main className="mx-auto grid w-full max-w-2xl content-center gap-5 px-4 pb-24 sm:px-6" data-testid="library-empty">
+    <main
+      className="mx-auto grid w-full max-w-2xl content-center gap-5 px-4 pb-24 sm:px-6"
+      data-testid="library-empty"
+    >
       <h1 className="text-3xl">What do you want to play?</h1>
       <p className="max-w-[58ch] text-lg text-soft">
         Bring a song as a YouTube link, a file, or something you play into the microphone. You get

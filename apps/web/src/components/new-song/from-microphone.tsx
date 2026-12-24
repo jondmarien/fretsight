@@ -52,7 +52,8 @@ function Take({ recorder, config, onCreated }: NewSongProps & { recorder: MicRec
   const upload = useUpload(config, onCreated);
   const [title, setTitle] = useState("");
 
-  if (mic.status === "recording") return <Recording recorder={recorder} startedAt={mic.startedAt} />;
+  if (mic.status === "recording")
+    return <Recording recorder={recorder} startedAt={mic.startedAt} />;
 
   if (mic.status === "done")
     return (
@@ -78,7 +79,9 @@ function Take({ recorder, config, onCreated }: NewSongProps & { recorder: MicRec
             <button
               type="button"
               className="btn btn-main"
-              onClick={() => upload.send({ file: mic.blob, title: title.trim(), source: "recording" })}
+              onClick={() =>
+                upload.send({ file: mic.blob, title: title.trim(), source: "recording" })
+              }
               data-testid="recording-use"
             >
               Use this take
@@ -110,7 +113,9 @@ function Take({ recorder, config, onCreated }: NewSongProps & { recorder: MicRec
         {mic.status === "asking" ? "Waiting for permission…" : "Record with the microphone"}
       </button>
       {mic.status === "problem" ? <Problem>{PROBLEMS[mic.problem]}</Problem> : null}
-      <p className="text-soft">A quiet room and one guitar work best. You can listen before you send it.</p>
+      <p className="text-soft">
+        A quiet room and one guitar work best. You can listen before you send it.
+      </p>
     </div>
   );
 }

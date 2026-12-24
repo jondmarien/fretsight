@@ -42,7 +42,12 @@ export const STAGE_LABELS: Record<JobStage, string> = {
   finish: "Finishing up",
 };
 
-const FILE_AT_FAULT = new Set<ErrorCode>(["no_audio", "unsupported_media", "too_long", "too_large"]);
+const FILE_AT_FAULT = new Set<ErrorCode>([
+  "no_audio",
+  "unsupported_media",
+  "too_long",
+  "too_large",
+]);
 
 /** Trying the same file again can only fail again. */
 export const needsOtherFile = (code: ErrorCode | undefined): boolean =>

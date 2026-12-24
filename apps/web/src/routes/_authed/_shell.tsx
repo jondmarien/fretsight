@@ -20,7 +20,10 @@ function ShellLayout() {
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr]">
       <header className="app-header flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 sm:px-6">
-        <Link to="/" className="mr-auto flex items-center gap-2.5 rounded-sm py-1 text-lg font-bold">
+        <Link
+          to="/"
+          className="mr-auto flex items-center gap-2.5 rounded-sm py-1 text-lg font-bold"
+        >
           <BrandMark />
           Fretsight
         </Link>
@@ -29,7 +32,12 @@ function ShellLayout() {
             Invite
           </Link>
         ) : null}
-        <button type="button" className="btn btn-quiet" onClick={() => void leave()} data-testid="sign-out">
+        <button
+          type="button"
+          className="btn btn-quiet"
+          onClick={() => void leave()}
+          data-testid="sign-out"
+        >
           Sign out
         </button>
         <ThemeButton />

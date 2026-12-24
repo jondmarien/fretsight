@@ -32,7 +32,9 @@ export function ExportDialog({ view, onClose }: ExportDialogProps) {
         <li>
           <div>
             <h3 className="font-semibold">Print</h3>
-            <p className="text-sm text-soft">The version you are looking at, on paper or as a PDF.</p>
+            <p className="text-sm text-soft">
+              The version you are looking at, on paper or as a PDF.
+            </p>
           </div>
           <button
             type="button"
@@ -72,7 +74,9 @@ export function ExportDialog({ view, onClose }: ExportDialogProps) {
         <li>
           <div>
             <h3 className="font-semibold">alphaTex</h3>
-            <p className="text-sm text-soft">Plain text that alphaTab and similar tools can read.</p>
+            <p className="text-sm text-soft">
+              Plain text that alphaTab and similar tools can read.
+            </p>
           </div>
           <button
             type="button"

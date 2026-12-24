@@ -13,7 +13,10 @@ function SharePage() {
   if (song) return <SharedSongPage song={song} />;
   if (error instanceof RequestError && ["not_found", "invalid_request"].includes(error.code))
     return (
-      <main className="mx-auto grid min-h-dvh max-w-xl content-center gap-4 p-6" data-testid="share-gone">
+      <main
+        className="mx-auto grid min-h-dvh max-w-xl content-center gap-4 p-6"
+        data-testid="share-gone"
+      >
         <h1 className="text-3xl">This link does not work</h1>
         <p className="text-lg text-soft">
           It may have been replaced or switched off. Ask the person who sent it for a new one.

@@ -5,7 +5,9 @@ import { z } from "zod";
 import { RequestError } from "./api/errors.ts";
 
 const authClient = createAuthClient({
-  plugins: [inferAdditionalFields({ user: { role: { type: "string", input: false, required: false } } })],
+  plugins: [
+    inferAdditionalFields({ user: { role: { type: "string", input: false, required: false } } }),
+  ],
 });
 
 const SessionUserSchema = z.object({

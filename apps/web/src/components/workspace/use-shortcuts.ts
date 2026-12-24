@@ -23,7 +23,8 @@ export function useShortcuts(targets: ShortcutTargets): void {
       const { workspace, toggleEdit, showHelp } = latest.current;
       const target = event.target instanceof Element ? event.target : null;
       if (event.key === "Tab") focusedByKeyboard = true;
-      if (!workspace || event.defaultPrevented || ownsKey(target, event.key, focusedByKeyboard)) return;
+      if (!workspace || event.defaultPrevented || ownsKey(target, event.key, focusedByKeyboard))
+        return;
       const action = shortcutFor(event);
       if (!action) return;
       const { player, queue, editing, rearranging } = workspace;
@@ -79,7 +80,11 @@ export function useShortcuts(targets: ShortcutTargets): void {
     // Browsers press a focused button when space comes up, even if going down was handled.
     const onKeyUp = (event: KeyboardEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
-      if (event.key === " " && target?.matches("button") && !ownsKey(target, " ", focusedByKeyboard))
+      if (
+        event.key === " " &&
+        target?.matches("button") &&
+        !ownsKey(target, " ", focusedByKeyboard)
+      )
         event.preventDefault();
     };
     window.addEventListener("pointerdown", onPointerDown, true);

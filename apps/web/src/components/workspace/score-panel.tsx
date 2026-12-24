@@ -58,7 +58,10 @@ export function ScorePanel({ scale, view }: ScorePanelProps) {
     };
   }, [player, view]);
 
-  const syncPoints = useMemo(() => toFlatSyncPoints(song), [song.bars, song.syncPoints, song.syncOffsetMs]);
+  const syncPoints = useMemo(
+    () => toFlatSyncPoints(song),
+    [song.bars, song.syncPoints, song.syncOffsetMs],
+  );
 
   useEffect(() => {
     const before = drawn.current;
@@ -67,7 +70,8 @@ export function ScorePanel({ scale, view }: ScorePanelProps) {
     drawn.current = { song, arrangement };
     if (from === null) view.current?.setSyncPoints(syncPoints);
     // Written without the offset, so that nudging the sync can never look like new music.
-    else view.current?.show(toAlphaTex({ ...song, syncOffsetMs: 0 }, [arrangement]), syncPoints, from);
+    else
+      view.current?.show(toAlphaTex({ ...song, syncOffsetMs: 0 }, [arrangement]), syncPoints, from);
   }, [player, song, arrangement, syncPoints, view]);
 
   useEffect(() => view.current?.setPlaying(playing), [player, playing, view]);
@@ -82,7 +86,14 @@ export function ScorePanel({ scale, view }: ScorePanelProps) {
 
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region has to be reachable by keyboard
-    <div ref={scroller} className="paper-scroll" tabIndex={0} role="region" aria-label="Tab" data-testid="score">
+    <div
+      ref={scroller}
+      className="paper-scroll"
+      tabIndex={0}
+      role="region"
+      aria-label="Tab"
+      data-testid="score"
+    >
       <div className="paper" data-editing={editing || undefined} data-status={status}>
         <div className="paper-sheet">
           <div ref={sheet} data-testid="score-sheet" />

@@ -59,7 +59,9 @@ export function ownsKey(target: Element | null, key: string, focusedByKeyboard: 
   if (target.matches("input")) {
     const type = target.getAttribute("type") ?? "text";
     if (type === "range") return key.startsWith("Arrow") || key === "Home" || key === "End";
-    return !["checkbox", "radio", "button"].includes(type) || key === " " || key.startsWith("Arrow");
+    return (
+      !["checkbox", "radio", "button"].includes(type) || key === " " || key.startsWith("Arrow")
+    );
   }
   // Someone moving by keyboard expects space to press the focused button. After a mouse click the
   // button still has focus, but there space should play.
