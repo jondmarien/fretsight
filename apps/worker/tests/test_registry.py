@@ -1,0 +1,78 @@
+import subprocess
+import sys
+
+import pytest
+
+from fretsight_worker import registry
+from fretsight_worker.settings import Settings, SettingsError
+
+
+def settings(**changes: object) -> Settings:
+    return Settings.model_validate({"worker_token": "t" * 32, "device": "cpu"} | changes)
+
+
+def test_builds_the_defaults() -> None:
+    stages = registry.build_stages(settings())
+    names = [stages.separator.name, stages.beats.name, stages.chords.name, stages.notes.name]
+    assert names == ["demucs-htdemucs_6s", "beat-this-final0", "lv-chordia", "basic-pitch-onnx"]
+    assert stages.device == "cpu"
+
+
+def test_builds_every_alternative() -> None:
+    stages = registry.build_stages(
+        settings(
+            separator="modal",
+            beat_tracker="librosa",
+            chord_detector="template",
+        )
+    )
+    names = [stages.separator.name, stages.beats.name, stages.chords.name]
+    assert names == ["modal-htdemucs_6s", "librosa-beats", "chroma-templates"]
+    assert registry.build_stages(settings(separator="none")).separator.name == "none"
+
+
+def test_missing_model_packages_are_explained(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "torch", None)  # makes `import torch` fail
+    with pytest.raises(SettingsError, match="PIPELINE=fixture"):
+        registry.build_stages(settings(device="auto"))
+    light = settings(
+        device="auto", separator="none", beat_tracker="librosa", chord_detector="template"
+    )
+    assert registry.build_stages(light).device == "cpu"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ImportError("DLL load failed while importing _C"),
+        OSError("[WinError 126] The specified module could not be found"),
+    ],
+)
+def test_a_broken_pytorch_is_not_called_missing(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    class Broken:
+        def find_spec(self, name: str, *_: object) -> None:
+            if name == "torch":
+                raise error
+
+    monkeypatch.delitem(sys.modules, "torch", raising=False)
+    monkeypatch.setattr(sys, "meta_path", [Broken(), *sys.meta_path])
+    with pytest.raises(SettingsError, match="installed but does not start") as caught:
+        registry.build_stages(settings(device="auto"))
+    assert "not installed" not in str(caught.value)
+
+
+def test_nothing_heavy_is_imported_up_front() -> None:
+    code = (
+        "import sys; from fretsight_worker.main import main; "
+        "from fretsight_worker.registry import build_stages; "
+        "from fretsight_worker.settings import Settings; "
+        "build_stages(Settings(worker_token='t' * 32, device='cpu')); "
+        "heavy = {'torch', 'demucs', 'librosa', 'onnxruntime', 'modal', 'openai'}; "
+        "sys.exit(', '.join(heavy & set(sys.modules)) or 0)"
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code], capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stderr

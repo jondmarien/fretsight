@@ -1,0 +1,285 @@
+import * as alphaTab from "@coderline/alphatab";
+import type { FlatSyncPoint } from "@fretsight/score";
+import type { BarRange } from "../player/loop.ts";
+import { renderHints } from "./first-change.ts";
+
+/** What the score follows. Our `Player` fits. */
+export interface Clock {
+  readonly positionMs: number;
+  readonly durationMs: number;
+}
+
+/** A place someone clicked, in alphaTab's own counting. `string` is null beside the notes. */
+export interface ScorePick {
+  bar: number;
+  beat: number;
+  string: number | null;
+}
+
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface ScoreViewOptions {
+  /** Null for a score that cannot be played, like a shared one. */
+  clock: Clock | null;
+  scrollElement: HTMLElement;
+  scale: number;
+  onPick?: (pick: ScorePick) => void;
+  onRendered?: () => void;
+  onError?: () => void;
+}
+
+const FOLLOW_MS = 50;
+/** Dark brown ink on both papers; the paper colour itself comes from the page. */
+const INK = "#2b251e";
+const PENCIL = "#6f6455";
+const STAFF_LINE = "#a89c88";
+
+/**
+ * Owns one alphaTab instance. alphaTab only draws and moves its cursor here: it never controls the
+ * audio, so every seek it asks for on its own (while loading, on a speed change) can be ignored.
+ */
+export class ScoreView {
+  readonly #api: alphaTab.AlphaTabApi;
+  readonly #element: HTMLElement;
+  readonly #clock: Clock | null;
+  readonly #options: ScoreViewOptions;
+  #syncPoints: FlatSyncPoint[] = [];
+  #timer: ReturnType<typeof setInterval> | undefined;
+  #rate = 1;
+  #playing = false;
+  #tex = "";
+  #drawnWidth = 0;
+
+  constructor(element: HTMLElement, options: ScoreViewOptions) {
+    this.#element = element;
+    this.#options = options;
+    this.#clock = options.clock;
+    this.#api = new alphaTab.AlphaTabApi(element, settingsFor(options));
+
+    const { clock } = options;
+    const output = this.#output;
+    if (clock && output) {
+      const rate = (): number => this.#rate;
+      output.handler = {
+        get backingTrackDuration() {
+          return clock.durationMs;
+        },
+        get playbackRate() {
+          return rate();
+        },
+        set playbackRate(_: number) {},
+        masterVolume: 1,
+        seekTo() {},
+        play() {},
+        pause() {},
+      };
+    }
+    this.#api.playerReady.on(() => this.#follow());
+    this.#api.postRenderFinished.on(() => {
+      this.#drawnWidth = element.clientWidth;
+      this.#follow();
+      options.onRendered?.();
+    });
+    this.#api.error.on(() => options.onError?.());
+    element.addEventListener("click", this.#onClick);
+  }
+
+  get #output(): alphaTab.synth.IExternalMediaSynthOutput | null {
+    return (
+      (this.#api.player?.output as alphaTab.synth.IExternalMediaSynthOutput | undefined) ?? null
+    );
+  }
+
+  /** Draws new music. `firstChangedBar` lets alphaTab keep everything before it. */
+  show(tex: string, syncPoints: FlatSyncPoint[], firstChangedBar = 0): void {
+    if (tex === this.#tex) {
+      this.setSyncPoints(syncPoints);
+      return;
+    }
+    const isFirst = this.#tex === "";
+    // Lines that are kept keep their width too, and alphaTab would believe that all is well.
+    const from = this.#element.clientWidth === this.#drawnWidth ? firstChangedBar : 0;
+    this.#tex = tex;
+    this.#syncPoints = syncPoints;
+    try {
+      const score = alphaTab.importer.ScoreLoader.loadAlphaTex(tex, this.#api.settings);
+      if (syncPoints.length > 0) score.applyFlatSyncPoints(syncPoints);
+      this.#api.renderScore(score, [0], isFirst ? undefined : renderHints(from));
+    } catch {
+      this.#options.onError?.();
+    }
+  }
+
+  /** Moves the timing under the drawn score. Nothing is drawn again. */
+  setSyncPoints(points: FlatSyncPoint[]): void {
+    if (points === this.#syncPoints || !this.#clock) return;
+    this.#syncPoints = points;
+    this.#api.score?.applyFlatSyncPoints(points);
+    this.#api.updateSyncPoints();
+    this.#follow();
+  }
+
+  setPlaying(playing: boolean): void {
+    if (playing === this.#playing || !this.#clock) return;
+    this.#playing = playing;
+    clearInterval(this.#timer);
+    if (playing) {
+      this.#api.play();
+      this.#timer = setInterval(() => this.#follow(), FOLLOW_MS);
+    } else this.#api.pause();
+    this.#follow();
+  }
+
+  /** alphaTab needs the speed to move its cursor smoothly between two beats. */
+  setRate(rate: number): void {
+    this.#rate = rate;
+    if (!this.#clock) return;
+    this.#api.playbackSpeed = rate;
+    this.#follow();
+  }
+
+  /** After a seek while paused. */
+  sync(): void {
+    this.#follow();
+  }
+
+  setScale(scale: number): void {
+    if (this.#api.settings.display.scale === scale) return;
+    this.#api.settings.display.scale = scale;
+    this.#api.updateSettings();
+    if (this.#api.score) this.#api.render();
+  }
+
+  /** Where a beat, or one of its notes, is drawn. Relative to the score element. */
+  boxOf({ bar, beat, string }: ScorePick): Box | null {
+    const model = this.#api.score?.tracks[0]?.staves[0]?.bars[bar]?.voices[0]?.beats[beat];
+    const bounds = model && this.#api.boundsLookup?.findBeat(model);
+    if (!bounds) return null;
+    const note = bounds.notes?.find((n) => n.note.string === string);
+    const { x, y, w, h } = note?.noteHeadBounds ?? bounds.visualBounds;
+    return { x, y, width: w, height: h };
+  }
+
+  /** The area of some whole bars, one box for every line of music they run over. */
+  boxesOfBars({ startBar, endBar }: BarRange): Box[] {
+    const boxes: Box[] = [];
+    let line: unknown = null;
+    for (let bar = startBar; bar < endBar; bar++) {
+      const bounds = this.#api.boundsLookup?.findMasterBarByIndex(bar);
+      if (!bounds) continue;
+      const { x, y, w, h } = bounds.visualBounds;
+      const last = boxes.at(-1);
+      if (last && line === bounds.staffSystemBounds) last.width = x + w - last.x;
+      else boxes.push({ x, y, width: w, height: h });
+      line = bounds.staffSystemBounds;
+    }
+    return boxes;
+  }
+
+  /** Throws when the browser blocks the print window. */
+  print(): void {
+    this.#api.print();
+  }
+
+  /** A Guitar Pro 7 file of the given alphaTex, which may hold more tracks than are on screen. */
+  exportGuitarPro(tex: string): Blob {
+    const { settings } = this.#api;
+    const score = alphaTab.importer.ScoreLoader.loadAlphaTex(tex, settings);
+    const bytes = new alphaTab.exporter.Gp7Exporter().export(score, settings);
+    return new Blob([new Uint8Array(bytes)], { type: "application/octet-stream" });
+  }
+
+  destroy(): void {
+    clearInterval(this.#timer);
+    this.#element.removeEventListener("click", this.#onClick);
+    // First, or tearing down alphaTab still talks to a player that is gone.
+    const output = this.#output;
+    if (output) output.handler = undefined;
+    this.#api.destroy();
+  }
+
+  readonly #follow = (): void => {
+    if (!this.#clock) return;
+    // Before the first point alphaTab counts backwards, finds no beat there and loses its cursor.
+    const firstMs = this.#syncPoints[0]?.millisecondOffset ?? 0;
+    this.#output?.updatePosition(Math.max(firstMs, this.#clock.positionMs));
+  };
+
+  readonly #onClick = (event: MouseEvent): void => {
+    const lookup = this.#api.boundsLookup;
+    if (!lookup || !this.#options.onPick) return;
+    const origin = this.#element.getBoundingClientRect();
+    const x = event.clientX - origin.left;
+    const y = event.clientY - origin.top;
+    const beat = lookup.getBeatAtPos(x, y);
+    if (!beat) return;
+    const note = lookup.getNoteAtPos(beat, x, y);
+    this.#options.onPick({
+      bar: beat.voice.bar.index,
+      beat: beat.index,
+      string: note?.string ?? null,
+    });
+  };
+}
+
+const songFont = (size: number): alphaTab.model.Font =>
+  alphaTab.model.Font.withFamilyList(
+    ["Besley Variable", "Georgia", "serif"],
+    size,
+    alphaTab.model.FontStyle.Plain,
+    alphaTab.model.FontWeight.Bold,
+  );
+
+function settingsFor({
+  clock,
+  scale,
+  scrollElement,
+}: ScoreViewOptions): alphaTab.json.SettingsJson {
+  return {
+    core: { fontDirectory: `${import.meta.env.BASE_URL}font/`, includeNoteBounds: true },
+    display: {
+      scale,
+      // The sheet has margins of its own, and a phone has no width to give away.
+      padding: [16, 8, 8, 8],
+      staveProfile: alphaTab.StaveProfile.Tab,
+      resources: {
+        mainGlyphColor: INK,
+        secondaryGlyphColor: PENCIL,
+        scoreInfoColor: INK,
+        barNumberColor: PENCIL,
+        staffLineColor: STAFF_LINE,
+        barSeparatorColor: PENCIL,
+        elementFonts: new Map([
+          [alphaTab.NotationElement.EffectChordNames, songFont(19)],
+          [alphaTab.NotationElement.EffectMarker, songFont(16)],
+        ]),
+      },
+    },
+    notation: {
+      rhythmMode: alphaTab.TabRhythmMode.ShowWithBars,
+      // The page already shows title and artist, and the chord diagrams next to the player.
+      elements: new Map([
+        [alphaTab.NotationElement.ScoreTitle, false],
+        [alphaTab.NotationElement.ScoreArtist, false],
+        [alphaTab.NotationElement.TrackNames, false],
+        [alphaTab.NotationElement.ChordDiagrams, false],
+        // Always the same mark, because nobody has worked out how loud a note should be.
+        [alphaTab.NotationElement.EffectDynamics, false],
+      ]),
+    },
+    player: {
+      playerMode: clock ? alphaTab.PlayerMode.EnabledExternalMedia : alphaTab.PlayerMode.Disabled,
+      enableUserInteraction: false,
+      enableCursor: clock !== null,
+      scrollElement,
+      scrollMode: alphaTab.ScrollMode.OffScreen,
+      scrollOffsetY: -24,
+      nativeBrowserSmoothScroll: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    },
+  };
+}

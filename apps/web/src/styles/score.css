@@ -1,0 +1,111 @@
+@layer components {
+  /* The sheet stays warm paper with dark ink in both themes. In the dark one the lamp is low. */
+  .paper-scroll {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--paper-ink);
+    box-shadow:
+      0 0 0 1px var(--paper-line),
+      0 6px 18px -10px oklch(0.2 0.03 160 / 0.5);
+  }
+  .paper {
+    position: relative;
+    min-height: 100%;
+    padding: 1rem clamp(0.5rem, 2vw, 1.75rem) 6rem;
+  }
+  .paper-flat {
+    padding-bottom: 2rem;
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--paper-ink);
+    box-shadow: 0 0 0 1px var(--paper-line);
+  }
+  .paper-sheet {
+    position: relative;
+    cursor: pointer;
+  }
+  .paper-selection {
+    position: absolute;
+    z-index: 1001;
+    margin: -5px;
+    padding: 5px;
+    scroll-margin: 5rem 1rem;
+    box-sizing: content-box;
+    border: 2.5px solid oklch(0.53 0.155 45);
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  .paper-skeleton {
+    position: absolute;
+    inset: 3rem 2rem auto;
+    display: grid;
+    gap: 5rem;
+  }
+  .paper-skeleton > span {
+    height: 4rem;
+    background: repeating-linear-gradient(var(--paper-line) 0 1px, transparent 1px 0.75rem);
+  }
+
+  /* alphaTab's own class names. */
+  .at-cursor-bar {
+    background: oklch(0.755 0.165 58 / 0.2);
+  }
+  /* alphaTab scales it to a 3 px line. Setting a width here would make it vanish. */
+  .at-cursor-beat {
+    background: oklch(0.6 0.19 45);
+  }
+  .at-highlight * {
+    fill: oklch(0.5 0.18 40);
+    stroke: oklch(0.5 0.18 40);
+  }
+
+  .shape-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    font-size: 1.625rem;
+  }
+  .shape-row li {
+    display: grid;
+    justify-items: center;
+    gap: 0.25rem;
+  }
+  .shape-row svg:not(.chord-accidental) {
+    height: 5.5rem;
+  }
+
+  .chord-name {
+    display: inline-block;
+    font-family: var(--font-song);
+    font-weight: 650;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .chord-accidental {
+    display: inline-block;
+    width: 0.36em;
+    height: 0.72em;
+    margin: 0 0.03em 0 0.06em;
+    vertical-align: 0.2em;
+    fill: none;
+    stroke: currentColor;
+  }
+  .chord-quality {
+    margin-left: 0.04em;
+    font-size: 0.68em;
+  }
+  .chord-bass {
+    font-size: 0.68em;
+  }
+  .chord-none {
+    font-size: 0.6em;
+  }
+  .chord-diagram-fret {
+    fill: currentColor;
+    stroke: none;
+    font: 600 13px var(--font-sans);
+  }
+}

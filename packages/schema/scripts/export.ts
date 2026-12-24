@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   CompleteSchema,
   FailSchema,
+  InterpretationSchema,
+  InterpretRequestSchema,
   LeaseRequestSchema,
   LeaseSchema,
   ProgressSchema,
@@ -18,6 +20,8 @@ const document = z.toJSONSchema(
       progress: ProgressSchema,
       complete: CompleteSchema,
       fail: FailSchema,
+      interpretRequest: InterpretRequestSchema,
+      interpretation: InterpretationSchema,
     })
     .meta({ title: "WorkerContracts" }),
   { target: "draft-2020-12" },

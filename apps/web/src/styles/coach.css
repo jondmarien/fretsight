@@ -1,0 +1,333 @@
+@layer components {
+  /*
+   * The coach is a column beside the tab, or a strip below it. It takes the place of the chord chart
+   * and never lies on top of the tab or the player.
+   */
+  .coach {
+    display: grid;
+    min-height: 0;
+    align-content: start;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    gap: 0.625rem;
+  }
+  .coach-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .coach-header > .btn {
+    margin-left: auto;
+  }
+  .coach-scope {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+  }
+  .coach-scope > .input {
+    min-width: 0;
+    max-width: 14rem;
+    min-height: 2.5rem;
+    padding-block: 0;
+    text-overflow: ellipsis;
+  }
+  .coach-header h2 {
+    font-size: var(--text-lg);
+    font-weight: 700;
+  }
+  .coach-off {
+    max-width: 60ch;
+  }
+  .coach-talk {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 2px 4px 0.5rem 2px;
+  }
+  .coach-turn {
+    display: grid;
+    gap: 0.625rem;
+    scroll-margin-top: 0.25rem;
+  }
+  .coach-turn + .coach-turn {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+  .coach-question {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .coach-about {
+    color: var(--ink-soft);
+    font-weight: 400;
+  }
+  .coach-answer {
+    max-width: 68ch;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+  .coach-thinking {
+    display: grid;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .coach-thinking > .skeleton {
+    height: 0.75rem;
+    grid-column: 1 / -1;
+  }
+  .coach-thinking > .skeleton:last-child {
+    width: 62%;
+  }
+  .coach-suggestions > li {
+    border-top: 1px solid var(--line);
+  }
+  .coach-suggestions > li:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .coach-suggestions button {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.375rem;
+    font-weight: 600;
+    text-align: left;
+    transition: background-color 160ms;
+  }
+  .coach-suggestions button:hover:not(:disabled) {
+    background: var(--inset);
+  }
+  .coach-suggestions button:disabled {
+    opacity: 0.5;
+  }
+  .coach-composer {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .coach-composer textarea {
+    max-height: 9rem;
+    padding-block: 0.5rem;
+    field-sizing: content;
+    resize: none;
+  }
+  .coach-send {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .coach-send > .btn {
+    align-self: end;
+  }
+  .coach-spent {
+    color: var(--ink-soft);
+    font-size: var(--text-xs);
+  }
+  .coach-toggle {
+    position: relative;
+  }
+  .coach-toggle[data-news]::after {
+    position: absolute;
+    top: 0.375rem;
+    right: 0.375rem;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 99px;
+    background: var(--pencil);
+    content: "";
+  }
+
+  /* Blue pencil, as a teacher writes on a score: what is marked in it is a suggestion, not yours yet. */
+  .coach-proposal {
+    display: grid;
+    justify-items: start;
+    gap: 0.625rem;
+    padding: 0.75rem;
+    border: 1.5px dashed var(--pencil);
+    border-radius: var(--radius-md);
+  }
+  .coach-proposal[data-state="accepted"],
+  .coach-proposal[data-state="undone"],
+  .coach-proposal[data-state="outdated"] {
+    border: 1px solid var(--line-strong);
+  }
+  .preview-bar {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+  /* Focused by us, not by someone looking for where they are. */
+  .preview-bar:focus {
+    outline: none;
+  }
+  .preview-what {
+    min-width: 0;
+    margin-right: auto;
+  }
+  .preview-what > :first-child > strong {
+    color: var(--pencil);
+  }
+  .preview-summary {
+    display: -webkit-box;
+    max-width: 60ch;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: var(--text-sm);
+  }
+  .preview-decide {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .workspace[data-previewing] .view-bar-tab {
+    flex: none;
+  }
+  .workspace[data-previewing] .paper-scroll {
+    outline: 2px dashed var(--pencil);
+    outline-offset: 2px;
+  }
+  .paper-change {
+    position: absolute;
+    border: 1.5px dashed oklch(0.5 0.14 255);
+    border-radius: 4px;
+    pointer-events: none;
+    scroll-margin: 2rem;
+  }
+  .paper[data-preview="after"] .paper-change {
+    background: oklch(0.6 0.15 255 / 0.13);
+  }
+
+  /* The panel already says what the proposal does. */
+  .workspace[data-coach] .preview-summary {
+    display: none;
+  }
+  /* Beside the chart there was room for a big panel. A conversation needs the height itself. */
+  @media (min-width: 64rem) {
+    .workspace[data-coach] .now-panel {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      gap: 0.5rem;
+    }
+    .workspace[data-coach] .now-current {
+      min-height: 6rem;
+      padding: 0.375rem 0.875rem;
+      font-size: 4rem;
+    }
+    .workspace[data-coach] .now-current .now-diagram {
+      height: 5.25rem;
+    }
+    .workspace[data-coach] .now-current:has(.now-diagram) {
+      --beside: 5.75rem;
+    }
+    .workspace[data-coach] .now-next {
+      --beside: 0rem;
+      position: relative;
+      min-height: 0;
+      padding: 1.5rem 0.25rem 0;
+      font-size: 2.5rem;
+    }
+    .workspace[data-coach] .now-next:has(.now-diagram) {
+      --beside: 4.5rem;
+    }
+    .workspace[data-coach] .now-next .now-diagram {
+      height: 4.25rem;
+    }
+    .workspace[data-coach] .now-next-when {
+      position: absolute;
+      top: 0;
+      left: 0.25rem;
+    }
+  }
+  @media (max-width: 63.9375rem) {
+    /* However low the screen, one line of the tab stays in sight and the coach gives way. */
+    .workspace[data-coach] .workspace-main {
+      grid-template-rows: auto minmax(13rem, 1fr) minmax(0, auto);
+    }
+    .workspace[data-coach] .workspace-main:has(.youtube) {
+      grid-template-rows: auto auto minmax(13rem, 1fr) minmax(0, auto);
+    }
+    .workspace[data-coach] .workspace-score {
+      grid-row: -3;
+    }
+    .coach {
+      max-height: 40dvh;
+      grid-column: 1;
+      grid-row: -2;
+      padding-top: 0.25rem;
+      border-top: 1px solid var(--line);
+    }
+  }
+  @media (max-width: 39.9375rem) {
+    .coach {
+      max-height: 44dvh;
+      gap: 0.375rem;
+    }
+    /* Every answer still says what it cost, and Settings has the sum. */
+    .coach-spent {
+      display: none;
+    }
+    /* The tab and the question need the room more than the practice tools do. */
+    .workspace[data-coach] .now-panel,
+    .workspace[data-coach]:not([data-previewing])
+      :is(.source-select, .source-none, .practice-toggle) {
+      display: none;
+    }
+    /* While something is being judged, the tab gets the whole screen. The coach comes back after. */
+    .workspace[data-previewing] .coach {
+      display: none;
+    }
+    .workspace[data-coach] .preview-summary {
+      display: -webkit-box;
+    }
+    .workspace[data-previewing] .scale-picker {
+      display: none;
+    }
+    .preview-what {
+      flex-basis: 100%;
+    }
+    .preview-bar > .segments {
+      order: 1;
+    }
+    .preview-hear {
+      flex: 1;
+      order: 2;
+    }
+    .preview-decide {
+      width: 100%;
+      order: 3;
+    }
+    .preview-decide > .btn {
+      flex: 1;
+    }
+  }
+
+  /* A phone on its side has width to spare and no height, so they sit next to each other. */
+  @media (max-width: 63.9375rem) and (max-height: 32rem) {
+    .workspace[data-coach]:not([data-previewing]) .workspace-main {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .workspace[data-coach]:not([data-previewing]) .workspace-score {
+      grid-row: 1;
+    }
+    .coach {
+      max-height: none;
+      padding-top: 0;
+      border-top: 0;
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .coach-spent,
+    .workspace[data-previewing] .coach {
+      display: none;
+    }
+    .workspace[data-previewing] .workspace-main {
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .workspace[data-previewing] .workspace-score {
+      grid-row: 1;
+    }
+  }
+}

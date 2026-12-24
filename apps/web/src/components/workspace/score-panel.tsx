@@ -1,0 +1,187 @@
+import type { ArrangementId } from "@fretsight/schema";
+import { beatAt, noteAt, timeOf, toAlphaTex, toFlatSyncPoints } from "@fretsight/score";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { firstChangedBar } from "../../lib/score/first-change.ts";
+import { type Box, type ScorePick, ScoreView } from "../../lib/score/score-view.ts";
+import { boxFor } from "../../lib/score/selection-box.ts";
+import { useLatest } from "../../lib/use-latest.ts";
+import { useStore } from "../../lib/use-store.ts";
+import { Problem } from "../ui/screens.tsx";
+import { useWorkspace, type Workspace } from "./context.ts";
+
+interface ScorePanelProps {
+  scale: number;
+  /** Lets export and print reach the score that is on screen. */
+  view: RefObject<ScoreView | null>;
+}
+
+/** The tab on its sheet of paper. alphaTab draws it; this keeps it in step with song and player. */
+export function ScorePanel({ scale, view }: ScorePanelProps) {
+  const workspace = useWorkspace();
+  const { player, shown: song, arrangement, editing, selection, preview } = workspace;
+  const sheet = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const drawn = useRef<{ song: typeof song; arrangement: ArrangementId } | null>(null);
+  const marker = useRef<HTMLSpanElement>(null);
+  const [box, setBox] = useState<Box | null>(null);
+  const [marks, setMarks] = useState<Box[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const latest = useLatest({ workspace, scale });
+  const playing = useStore(player.state, (state) => state.playing);
+  const rate = useStore(player.state, (state) => state.rate);
+  const jumps = useStore(player.state, (state) => state.jumps);
+
+  useEffect(() => {
+    if (!sheet.current || !scroller.current) return;
+    const created = new ScoreView(sheet.current, {
+      clock: {
+        get positionMs() {
+          return player.positionMs;
+        },
+        get durationMs() {
+          return player.state.get().durationMs;
+        },
+      },
+      scrollElement: scroller.current,
+      scale: latest.current.scale,
+      onPick: (pick) => onPick(latest.current.workspace, pick),
+      onRendered: () => {
+        setStatus("ready");
+        setBox(boxFor(created, pickedIn(latest.current.workspace)));
+        setMarks(marksFor(created, latest.current.workspace.preview));
+      },
+      onError: () => setStatus("failed"),
+    });
+    view.current = created;
+    drawn.current = null;
+    return () => {
+      view.current = null;
+      created.destroy();
+    };
+  }, [player, view, latest]);
+
+  const { bars, syncPoints: measured, syncOffsetMs } = song;
+  const syncPoints = useMemo(
+    () => toFlatSyncPoints({ bars, syncPoints: measured, syncOffsetMs }),
+    [bars, measured, syncOffsetMs],
+  );
+
+  useEffect(() => {
+    const before = drawn.current;
+    const from =
+      before?.arrangement === arrangement ? firstChangedBar(before.song, song, arrangement) : 0;
+    drawn.current = { song, arrangement };
+    if (from === null) view.current?.setSyncPoints(syncPoints);
+    // Written without the offset, so that nudging the sync can never look like new music.
+    else
+      view.current?.show(toAlphaTex({ ...song, syncOffsetMs: 0 }, [arrangement]), syncPoints, from);
+  }, [player, song, arrangement, syncPoints, view]);
+
+  useEffect(() => view.current?.setPlaying(playing), [player, playing, view]);
+  useEffect(() => view.current?.setRate(rate), [player, rate, view]);
+  useEffect(() => view.current?.setScale(scale), [scale, view]);
+  useEffect(() => {
+    if (!playing) view.current?.sync();
+  }, [jumps, playing, view]);
+  useEffect(() => {
+    setBox(view.current ? boxFor(view.current, pickedIn(latest.current.workspace)) : null);
+  }, [selection, song, arrangement, latest, view]);
+
+  // Stepping from note to note soon leaves the part that is on screen.
+  const isMarked = box !== null;
+  useEffect(() => {
+    if (isMarked && selection) marker.current?.scrollIntoView({ block: "nearest" });
+  }, [selection, isMarked]);
+
+  const change = preview?.change ?? null;
+  useEffect(() => {
+    setMarks(view.current ? marksFor(view.current, latest.current.workspace.preview) : []);
+  }, [change, latest, view]);
+
+  // Once per proposal: while it plays, the cursor decides what is in sight.
+  const firstMark = useRef<HTMLSpanElement>(null);
+  const isPreviewDrawn = marks.length > 0;
+  useEffect(() => {
+    if (isPreviewDrawn && !player.state.get().playing)
+      firstMark.current?.scrollIntoView({ block: "nearest" });
+  }, [change, isPreviewDrawn, player]);
+
+  return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region has to be reachable by keyboard
+    <div
+      ref={scroller}
+      className="paper-scroll"
+      tabIndex={0}
+      role="region"
+      aria-label="Tab"
+      data-testid="score"
+    >
+      <div
+        className="paper"
+        data-editing={editing || undefined}
+        data-status={status}
+        data-preview={preview?.side}
+      >
+        <div className="paper-sheet">
+          <div ref={sheet} data-testid="score-sheet" />
+          {marks.map((mark, i) => (
+            <span
+              key={`${mark.x} ${mark.y}`}
+              ref={i === 0 ? firstMark : null}
+              className="paper-change"
+              data-testid="score-change"
+              style={{ left: mark.x, top: mark.y, width: mark.width, height: mark.height }}
+            />
+          ))}
+          {box ? (
+            <span
+              ref={marker}
+              className="paper-selection"
+              data-testid="score-selection"
+              style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
+            />
+          ) : null}
+        </div>
+        {status === "loading" ? <PaperSkeleton /> : null}
+        {status === "failed" ? (
+          <div className="p-6">
+            <Problem>The tab could not be drawn. Reload the page to try again.</Problem>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+const pickedIn = ({ shown, arrangement, selection }: Workspace) => ({
+  song: shown,
+  arrangement,
+  selection,
+});
+
+const marksFor = (view: ScoreView, preview: Workspace["preview"]): Box[] =>
+  preview?.change.bars.flatMap((range) => view.boxesOfBars(range)) ?? [];
+
+function onPick(workspace: Workspace, pick: ScorePick): void {
+  const { shown: song, arrangement, editing, player, select } = workspace;
+  const beat = beatAt(song, arrangement, pick);
+  if (!editing) {
+    const meter = song.bars[pick.bar];
+    if (meter) player.seek(timeOf(song, pick.bar, beat?.tick ?? 0));
+    return;
+  }
+  const note =
+    pick.string === null ? null : noteAt(song, arrangement, { ...pick, string: pick.string });
+  if (note) select({ type: "note", noteId: note.id });
+  else select(beat ? { type: "beat", beatId: beat.id } : null);
+}
+
+function PaperSkeleton() {
+  return (
+    <div className="paper-skeleton" role="status" aria-label="Drawing the tab">
+      {[0, 1, 2].map((i) => (
+        <span key={i} />
+      ))}
+    </div>
+  );
+}

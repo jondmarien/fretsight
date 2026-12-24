@@ -1,0 +1,34 @@
+export function formatTime(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  return `${minutes}:${String(total % 60).padStart(2, "0")}`;
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  const mb = bytes / (1024 * 1024);
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
+}
+
+export function formatSigned(value: number): string {
+  if (value === 0) return "0";
+  return value > 0 ? `+${value}` : `\u2212${Math.abs(value)}`;
+}
+
+/** A file name that is legal on Windows, macOS and Linux. */
+export function safeFileName(title: string): string {
+  const cleaned = title
+    // oxlint-disable-next-line no-control-regex -- control characters are exactly what must go
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[. ]+$/, "");
+  if (!cleaned) return "song";
+  return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(cleaned) ? `${cleaned} song` : cleaned;
+}
+
+/** Title and channel names arrive with an extension or underscores from file pickers. */
+export function titleFromFileName(name: string): string {
+  const base = name.replace(/\.[A-Za-z0-9]{1,5}$/, "").replace(/[_]+/g, " ");
+  return base.replace(/\s+/g, " ").trim().slice(0, 200) || "Untitled song";
+}

@@ -15,3 +15,6 @@ playwright-report/
 *.tsbuildinfo
 .DS_Store
 dist-types/
+# Copied from the alphaTab package by its Vite plugin
+apps/web/public/font/
+apps/web/public/soundfont/

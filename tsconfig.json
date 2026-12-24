@@ -1,10 +1,23 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/schema" },
-    { "path": "packages/score" },
-    { "path": "apps/api" },
-    { "path": "apps/web" },
-    { "path": "e2e" }
+    {
+      "path": "packages/schema"
+    },
+    {
+      "path": "packages/score"
+    },
+    {
+      "path": "apps/api"
+    },
+    {
+      "path": "apps/web"
+    },
+    {
+      "path": "e2e"
+    },
+    {
+      "path": "scripts"
+    }
   ]
 }

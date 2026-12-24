@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ErrorCodeSchema, JobKindSchema, JobStageSchema } from "./api.ts";
 import { RearrangeRequestSchema } from "./edits.ts";
-import { SongAnalysisShape } from "./song.ts";
+import { CapoSchema, ChordSymbolSchema, SongAnalysisShape } from "./song.ts";
 
 /**
  * Worker protocol, version 1. All routes are under `/worker/v1` and need
@@ -11,6 +11,7 @@ import { SongAnalysisShape } from "./song.ts";
  *   POST /jobs/{id}/progress             Progress -> 204 (also renews the lease)
  *   GET  /jobs/{id}/source               the uploaded file, when source.type is "file"
  *   PUT  /jobs/{id}/tracks/{TrackKind}   raw audio/mp4 body -> 204
+ *   POST /jobs/{id}/interpret            InterpretRequest -> 200 Interpretation | 204 Astra not available or failed
  *   POST /jobs/{id}/complete             Complete -> 204
  *   POST /jobs/{id}/fail                 Fail -> 204
  *
@@ -51,6 +52,72 @@ export const ProgressSchema = z
   .strictObject({ stage: JobStageSchema, progress: z.number().min(0).max(1) })
   .meta({ id: "Progress" });
 
+/** What our models measured, before anything is snapped to bars. Times are audio ms. */
+export const InterpretRequestSchema = z
+  .strictObject({
+    durationMs: z.number().min(0),
+    beatsMs: z.array(z.number().min(0)).max(8000),
+    /** Indexes into `beatsMs`. */
+    downbeats: z.array(z.int().min(0)).max(4000),
+    chords: z
+      .array(
+        z
+          .strictObject({
+            startMs: z.number().min(0),
+            endMs: z.number().min(0),
+            symbol: ChordSymbolSchema,
+            confidence: z.number().min(0).max(1),
+          })
+          .meta({ id: "MeasuredChord" }),
+      )
+      .max(4000),
+    notes: z
+      .array(
+        z
+          .strictObject({
+            startMs: z.number().min(0),
+            endMs: z.number().min(0),
+            midi: z.int().min(0).max(127),
+            confidence: z.number().min(0).max(1),
+          })
+          .meta({ id: "MeasuredNote" }),
+      )
+      .max(12000),
+  })
+  .meta({ id: "InterpretRequest" });
+
+/** Already validated by the API: every index exists and every symbol parses. */
+export const InterpretationSchema = z
+  .strictObject({
+    /** The whole progression in order, each chord lasting until the next one. */
+    chords: z
+      .array(
+        z
+          .strictObject({ startBeat: z.int().min(0), symbol: ChordSymbolSchema })
+          .meta({ id: "InterpretedChord" }),
+      )
+      .max(4000),
+    /** Indexes into `notes` that were not really played. */
+    falseNotes: z.array(z.int().min(0)).max(12000),
+    sections: z
+      .array(
+        z
+          .strictObject({ startBeat: z.int().min(0), name: z.string().min(1).max(60) })
+          .meta({ id: "InterpretedSection" }),
+      )
+      .max(40),
+    /** A hint for the ranking, never a decision. */
+    tuningHint: z
+      .strictObject({
+        tuningId: z.string().max(40),
+        capo: CapoSchema,
+        reason: z.string().min(1).max(160),
+      })
+      .nullable(),
+    style: z.enum(["fingerpicking", "strumming", "mixed"]).nullable(),
+  })
+  .meta({ id: "Interpretation" });
+
 export const CompleteSchema = z
   .strictObject({
     /** Required for `analyze` and `rearrange`, null for `separate`. */
@@ -72,3 +139,5 @@ export type Lease = z.infer<typeof LeaseSchema>;
 export type Progress = z.infer<typeof ProgressSchema>;
 export type Complete = z.infer<typeof CompleteSchema>;
 export type Fail = z.infer<typeof FailSchema>;
+export type InterpretRequest = z.infer<typeof InterpretRequestSchema>;
+export type Interpretation = z.infer<typeof InterpretationSchema>;

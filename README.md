@@ -4,23 +4,23 @@
 
 ### Hear a song. *See how to play it.*
 
-Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time. Self-hosted, and it runs on a normal CPU.
+Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time. Then ask the built-in coach to make it easier. Self-hosted, and it runs on a normal CPU.
 
-[![Status: in development](https://img.shields.io/badge/status-in_development-ff9f1c)](#-status--roadmap)
+[![CI](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml/badge.svg)](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml)
 [![Runtime: Bun 1.5](https://img.shields.io/badge/runtime-Bun_1.5-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
 [![Python 3.12](https://img.shields.io/badge/worker-Python_3.12-3776ab?logo=python&logoColor=white)](https://www.python.org)
 [![React 19](https://img.shields.io/badge/UI-React_19-61dafb?logo=react&logoColor=black)](https://react.dev)
 [![Hono 5](https://img.shields.io/badge/API-Hono_5-e36002?logo=hono&logoColor=white)](https://hono.dev)
 [![alphaTab](https://img.shields.io/badge/tabs-alphaTab_1.9-4a5568)](https://alphatab.net)
+[![Coach: GPT-6.3 Astra](https://img.shields.io/badge/coach-GPT--6.3_Astra-111111)](#-astra-the-musician-in-the-room)
 [![Platforms](https://img.shields.io/badge/runs_on-Windows_%C2%B7_Linux_%C2%B7_Apple_Silicon-2b6cb0)](#-quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-[Quick Start](#-quick-start) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Models](#%EF%B8%8F-hardware--models) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
+<img alt="Fretsight playing a song: the current chord in large type, the next one beside it, and a cursor moving through the tab" src="docs/readme/playing.png" width="880" />
+
+[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
 
 </div>
-
-> [!IMPORTANT]
-> **Fretsight is being built right now, on the [`feat/web-mvp`](https://github.com/jondmarien/fretsight/tree/feat/web-mvp) branch.** This page describes the first release. Until that branch is merged, the quick start will not give you a working app. [Status](#-status--roadmap) says what exists today.
 
 ---
 
@@ -31,22 +31,43 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - 🎼 **Chords and tabs together.** A chord grid that follows the music, plus a tab in three versions: the original transcription, a simpler fingerpicking part, and a strumming part.
 - 🎧 **Real play-along.** Switch between the original, the version without vocals, and the version without guitar, without losing your place. Slow it down, loop a section, add a count-in or a metronome.
 - 🎚️ **Any six-string tuning.** Standard, Drop D, DADGAD, open tunings, or your own. Change the tuning or capo and the tab is fingered again to fit.
+- 💬 **A coach that knows the song.** Ask for an easier chorus or a Travis picking version, preview it in the tab, and keep it or not.
 - ✏️ **Everything is editable.** Fix a chord, move a note to another string, nudge the sync. Share a read-only link that shows the music and never the audio.
 
 > **Treat the tab as a strong first draft, not the truth.** Even when every note is known, published methods pick the same string and fret as the real player only [58 to 72% of the time](https://arxiv.org/abs/2506.14223). That is why the editor and the simplified versions matter as much as the transcription.
 
 ## 📋 Table of contents
 
+- [Screenshots](#-screenshots)
 - [How it works](#-how-it-works)
 - [Quick start](#-quick-start)
 - [What's in this repo](#-whats-in-this-repo)
 - [Anatomy of a song](#-anatomy-of-a-song)
+- [Astra, the musician in the room](#-astra-the-musician-in-the-room)
+- [How accurate is it?](#-how-accurate-is-it)
 - [Hardware & models](#%EF%B8%8F-hardware--models)
 - [YouTube links](#-youtube-links)
 - [Non-negotiables](#-non-negotiables)
 - [FAQ / troubleshooting](#-faq--troubleshooting)
 - [Status & roadmap](#-status--roadmap)
 - [Docs](#-docs)
+
+## 📸 Screenshots
+
+The song is the built-in demo. The coach's answer is a real one.
+
+<p align="center">
+  <img alt="The coach's easier chorus shown as a preview in the tab, with Before, After, Hear it, Discard and Accept" src="docs/readme/preview.png" width="820" />
+</p>
+
+<p align="center">
+  <img alt="Tuning suggestions with chord shapes and reasons" src="docs/readme/tuning.png" width="48%" />
+  <img alt="Playing in the dark theme" src="docs/readme/playing-dark.png" width="48%" />
+</p>
+
+<p align="center">
+  <img alt="The player on a phone" src="docs/readme/phone.png" width="280" />
+</p>
 
 ## 🔭 How it works
 
@@ -66,12 +87,14 @@ flowchart TB
         FRET --> ARR["Original + simplified versions"]
     end
     SONG[("📄 Song JSON<br/><b>single source of truth</b>")]
+    ASTRA["🧠 GPT-6.3 Astra, optional<br/>checks the chords · coaches you<br/><i>gets text, never audio</i>"]
     WEB["🎸 Web app: React + alphaTab<br/>play along · edit · practise"]
     SHARE["🔗 Share link<br/>tabs and chords only"]
     IN --> API
     API <--> DB
     API -- "worker asks for a job" --> WORKER
     WORKER --> SONG --> API
+    API <-. "your key, your cap" .-> ASTRA
     API --> WEB
     API --> SHARE
 ```
@@ -83,7 +106,7 @@ The same picture in plain ASCII:
                  │
                  ▼
         ┌──── API (Bun) ────┐ ◄──────► SQLite + media (audio expires)
-        │                   │
+        │                   │ ◄- - - -► GPT-6.3 Astra (optional, text only)
         │   jobs over HTTP  │
         ▼                   │
   ┌── worker (Python) ─────────────────────────────────────────────┐
@@ -121,17 +144,25 @@ bun scripts/invite.ts    # prints a one-time invite code for your account
 bun scripts/start.ts     # starts the app on http://localhost:8787
 ```
 
-Setup picks the NVIDIA build when it finds a driver, and the CPU build otherwise. Force one with `--cuda` or `--cpu`. The first song also downloads the models, once.
+Open the address and sign up with the code. The first account is the admin and can invite others from the app. Setup picks the NVIDIA build when it finds a driver, and the CPU build otherwise. Force one with `--cuda` or `--cpu`. The first song also downloads the models, once.
 
 ### Path 2: Docker Compose
 
+Needs only Docker. Copy the settings file and put a different random value, at least 32 characters long, in each of the three secrets (`openssl rand -hex 32` makes one):
+
 ```bash
-bun scripts/setup.ts --fixture     # only for the .env file, or copy .env.example and fill it in
+cp .env.example .env
+```
+
+```bash
 docker compose up --build -d
+```
+
+```bash
 docker compose exec app bun apps/api/src/cli.ts invite
 ```
 
-If you used `--fixture`, set `PIPELINE=real` in `.env` first. For an NVIDIA GPU, set `DEVICE=cuda` in `.env` and add `-f compose.yaml -f compose.gpu.yaml` after `docker compose`.
+For an NVIDIA GPU, set `DEVICE=cuda` in `.env` and use `docker compose -f compose.yaml -f compose.gpu.yaml` instead. The worker image is large, about 1.3 GB to download for the CPU version, because of PyTorch.
 
 ### Path 3: work on the code
 
@@ -170,9 +201,42 @@ Every song is one JSON document, checked by the same schema in TypeScript and Py
 
 alphaTex, the format alphaTab reads, is always generated from this document and never edited by hand. A future Android app can use the same document and the same API.
 
+## 🧠 Astra, the musician in the room
+
+With an OpenAI key, GPT-6.3 Astra does two jobs:
+
+1. **It checks every song.** It reads what the models heard and fixes chords, removes notes that were not played, and names sections.
+2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?" A change is always a preview first, and it must be playable by one hand before you even see it.
+
+**It never gets your audio.** We tested it on real recordings, and listening was not its strength: alone, it named 19% of chord roots correctly. Reading the notes and chords our models measured, it did as well without the recording as with it. So it gets text only.
+
+| Whose key | Pays for | Limit |
+| --- | --- | --- |
+| Yours, added in Settings | Your own songs and questions | A monthly cap you choose |
+| The server's `OPENAI_API_KEY` | The admin, and people the admin switches on | `ASTRA_MONTHLY_BUDGET_USD`, 5 by default |
+| None | Nothing. Everything else still works | |
+
+A coach answer costs about 3 cents, and a 4-minute song about 20 cents (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
+
+## 🎯 How accurate is it?
+
+Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Astra, 10 with it. Songs with a full band are harder, and we have not measured those.
+
+| What | Without Astra, 60 recordings | With Astra, 22 of them |
+| --- | --- | --- |
+| Right chord root | 83% | 93% (87% without, on the same ones) |
+| Major or minor right | 89% | 96% (92% without) |
+| Notes: pitch and timing (F1) | 0.80 | 0.80 |
+| Same string as the player, for the right notes | 54% | not compared |
+
+- **The string is a choice, not a mistake.** We prefer open positions. The players often sat around frets 6 to 10, so the same notes land elsewhere.
+- **Capos are guesses.** None of these recordings used one, and Fretsight still started 23% of them with a capo or another tuning, mostly in keys like Eb. One click changes it.
+
+You can repeat this yourself: see [the research notes](docs/research/2026-12-24-stack.md).
+
 ## 🖥️ Hardware & models
 
-A 4-minute song should take about **2 to 3 minutes on a 4-core CPU**. That is extrapolated from one-minute synthetic clips, not timed on full songs.
+A 4-minute song should take about **2 to 3 minutes on a 4-core CPU**. That is extrapolated: a real recording of just under a minute took 33 seconds, including loading the models.
 
 | Stage | Default | Weights licence | Alternatives |
 | --- | --- | --- | --- |
@@ -181,12 +245,11 @@ A 4-minute song should take about **2 to 3 minutes on a 4-core CPU**. That is ex
 | Chords | lv-chordia | MIT | chroma templates |
 | Notes | Basic Pitch (ONNX) | Apache-2.0 | |
 | Strings and frets | Our own search | MIT | |
-| Second opinion | Off | | GPT-6.3 Astra, about $0.21 a song |
 
 > [!WARNING]
 > **The code here is MIT, but the default separation model probably is not free for commercial use.** Its author says the licence is ["not clear"](https://github.com/adefossez/demucs#license) and likely non-commercial. Weights are downloaded when you run the app and are never part of this repo. Swap that stage before you make money with it.
 
-When is a CPU not enough? When several people queue songs at once, or you want a heavier model. [The research notes](https://github.com/jondmarien/fretsight/blob/feat/web-mvp/docs/research/2026-12-24-stack.md) compare Modal, RunPod, Cloud Run and others, at roughly 2 cents a song.
+When is a CPU not enough? When several people queue songs at once, or you want a heavier model. [The research notes](docs/research/2026-12-24-stack.md) compare Modal, RunPod, Cloud Run and others, at roughly 2 cents a song.
 
 ## 📺 YouTube links
 
@@ -216,7 +279,25 @@ No. CPU is the default. A GPU is used by itself when there is one: CUDA on Windo
 <details>
 <summary><b>Does it run on Windows without Docker or WSL?</b></summary>
 
-It is built to, and CI runs every test suite on Windows as well as Linux, including the real models. Results will be linked here once that has run.
+Yes. [CI](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml) runs every test suite on Windows as well as Linux: the web app, the API, the worker, the browser tests, and the real models.
+</details>
+
+<details>
+<summary><b>I forgot my password.</b></summary>
+
+There is no email reset. Whoever runs the server can set a new one, and it signs the account out everywhere:
+
+```bash
+bun apps/api/src/cli.ts reset-password you@example.com
+```
+
+In Docker, put `docker compose exec app` in front of it.
+</details>
+
+<details>
+<summary><b>Can I put it behind a reverse proxy?</b></summary>
+
+Yes. Set `PUBLIC_URL` to the address people open, use HTTPS, set `TRUST_PROXY=true` so rate limits see real addresses, and allow requests to take up to 3 minutes, because the coach can think for a while. Turn YouTube downloads off for anything public. If other people upload files, prefer Docker: it keeps the part that opens them away from your secrets.
 </details>
 
 <details>
@@ -245,24 +326,22 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 
 ## 📈 Status & roadmap
 
-**In development.** Nothing is released yet.
+**First version.** Everything on this page is built, and CI tests it on Windows and Linux. It is young, so expect rough edges.
 
-- [x] Stack research, design and plan
-- [x] Shared song format and API contracts
-- [ ] API, worker, score engine and web app *(in progress on `feat/web-mvp`)*
-- [ ] Browser tests, and CI on Windows and Linux
-- [ ] Measured accuracy on real guitar recordings
-- [ ] Security review
-- [ ] Screenshots on this page
-- [ ] Later: Android app on the same backend
+Not tried yet: NVIDIA and Apple GPUs, playback from a real YouTube embed, Firefox, Safari, and real phones.
+
+- [ ] **Desktop app.** One download that installs the rest itself. The plan is [here](docs/superpowers/plans/2026-12-24-web-mvp.md).
+- [ ] **Triplets, hammer-ons, slides and bends.** Rhythm is written in sixteenths, and playing techniques are not detected yet.
+- [ ] **Accuracy with a full band,** measured and improved.
+- [ ] **Android app** on the same backend.
 
 ## 📚 Docs
 
 | Doc | What |
 | --- | --- |
 | [Design](docs/superpowers/specs/2026-12-24-fretsight-design.md) | How the pieces fit, and the rules they follow |
-| [Plan](https://github.com/jondmarien/fretsight/blob/feat/web-mvp/docs/superpowers/plans/2026-12-24-web-mvp.md) | What is being built, task by task |
-| [Research](https://github.com/jondmarien/fretsight/blob/feat/web-mvp/docs/research/2026-12-24-stack.md) | Model benchmarks, licences, GPU prices, sources |
+| [Plan](docs/superpowers/plans/2026-12-24-web-mvp.md) | What is being built, task by task |
+| [Research](docs/research/2026-12-24-stack.md) | Model benchmarks, licences, GPU prices, sources |
 
 ---
 
