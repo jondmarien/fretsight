@@ -4,6 +4,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { ENV_FILE, has, ROOT, run, say, WORKER_DIR } from "./lib.ts";
 
 const FFMPEG_HINT: Partial<Record<NodeJS.Platform, string>> = {
@@ -48,13 +49,15 @@ if (existsSync(ENV_FILE)) {
 } else {
   const secret = (): string => randomBytes(32).toString("base64url");
   const template = await Bun.file(`${ROOT}/.env.example`).text();
-  await Bun.write(
+  await writeFile(
     ENV_FILE,
     template
       .replace("AUTH_SECRET=", `AUTH_SECRET=${secret()}`)
       .replace("WORKER_TOKEN=", `WORKER_TOKEN=${secret()}`)
       .replace("SECRETS_KEY=", `SECRETS_KEY=${secret()}`)
       .replace("PIPELINE=real", `PIPELINE=${fixture ? "fixture" : "real"}`),
+    // Only you may read it. Windows ignores this and uses the rights of your user folder.
+    { mode: 0o600 },
   );
   say("Wrote .env with new secrets.");
 }

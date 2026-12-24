@@ -12,14 +12,19 @@ if (!existsSync(ENV_FILE) && !process.env["WORKER_TOKEN"]) {
 }
 
 const dev = process.argv.includes("--dev");
-const port = process.env["PORT"] ?? "8787";
+/** An empty value in .env means the same as none. */
+const setting = (name: string, fallback: string): string => process.env[name] || fallback;
+const port = setting("PORT", "8787");
 const env = {
   ...process.env,
-  DATA_DIR: resolve(ROOT, process.env["DATA_DIR"] ?? "data"),
+  PORT: port,
+  DATA_DIR: resolve(ROOT, setting("DATA_DIR", "data")),
   WEB_DIST: resolve(ROOT, "apps/web/dist"),
   // Only this computer can connect, unless .env says otherwise.
-  HOST: process.env["HOST"] ?? "127.0.0.1",
-  API_URL: process.env["API_URL"] ?? `http://127.0.0.1:${port}`,
+  HOST: setting("HOST", "127.0.0.1"),
+  API_URL: setting("API_URL", `http://127.0.0.1:${port}`),
+  // The API only accepts changes from the page it expects, and in development Vite serves that page.
+  ...(dev ? { PUBLIC_URL: "http://localhost:5173" } : {}),
   PYTHONUTF8: "1",
   PYTHONUNBUFFERED: "1",
 };
@@ -43,7 +48,8 @@ async function relay(name: Name, stream: ReadableStream<Uint8Array>): Promise<vo
 }
 
 function start(name: Name, command: string[], cwd: string): Bun.Subprocess {
-  // The worker handles untrusted media, so it never sees these.
+  // The worker handles untrusted media, so it does not get these. It could still read .env as the
+  // same user: Docker separates them properly, and is the better choice for strangers' files.
   const { AUTH_SECRET, SECRETS_KEY, OPENAI_API_KEY, ...shared } = env as Record<
     string,
     string | undefined
@@ -61,15 +67,16 @@ const children = [
   ...(dev ? [start("web", ["bun", "--bun", "vite"], resolve(ROOT, "apps/web"))] : []),
 ];
 
-let stopping = false;
-async function stop(code: number): Promise<never> {
-  if (!stopping) {
-    stopping = true;
+let stopping: Promise<never> | undefined;
+/** The first caller decides the exit code. Later ones wait for the same shutdown. */
+function stop(code: number): Promise<never> {
+  stopping ??= (async () => {
     for (const child of children) child.kill();
-    await Promise.race([Promise.all(children.map((child) => child.exited)), Bun.sleep(8_000)]);
+    await Promise.race([Promise.all(children.map((child) => child.exited)), Bun.sleep(10_000)]);
     for (const child of children) if (child.exitCode === null) child.kill(9);
-  }
-  process.exit(code);
+    process.exit(code);
+  })();
+  return stopping;
 }
 process.on("SIGINT", () => void stop(0));
 process.on("SIGTERM", () => void stop(0));

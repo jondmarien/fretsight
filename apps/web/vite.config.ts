@@ -19,5 +19,10 @@ export default defineConfig({
     tailwindcss(),
     alphaTab(),
   ],
-  server: { proxy: { "/api": { target: apiUrl, changeOrigin: false } } },
+  // The API expects exactly this address in development, see scripts/start.ts.
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: { "/api": { target: apiUrl, changeOrigin: false } },
+  },
 });

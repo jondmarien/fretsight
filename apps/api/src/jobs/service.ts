@@ -458,7 +458,7 @@ export class JobService {
     // Nothing was restored for the same setup, so what was hidden still is.
     return input === target.analysis && target.hiddenNotes?.length
       ? target.hiddenNotes
-      : findHiddenNotes(input, analysis);
+      : findHiddenNotes(input, analysis, target.hiddenNotes);
   }
 
   #finish(tx: Tx, current: JobRow, target: SongRow, analysis: SongAnalysis | null): void {

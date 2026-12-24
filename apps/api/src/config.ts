@@ -28,7 +28,7 @@ const EnvSchema = z.object({
   SECRETS_KEY: secret,
   OPENAI_API_KEY: optional(apiKey.optional()),
   ASTRA_MONTHLY_BUDGET_USD: optional(z.coerce.number().min(0).max(10_000).default(5)),
-  HOST: optional(z.string().default("0.0.0.0")),
+  HOST: optional(z.string().default("127.0.0.1")),
   PORT: optional(z.coerce.number().int().min(1).max(65_535).default(3000)),
   WEB_DIST: optional(z.string().optional()),
   TRUST_PROXY: flag(false),

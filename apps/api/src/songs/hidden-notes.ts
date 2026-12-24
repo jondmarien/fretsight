@@ -14,14 +14,31 @@ export interface HiddenNote {
 
 const originalOf = (song: SongAnalysis) => song.arrangements.find((a) => a.id === "original");
 
-/** The notes that did not make it through a rearrangement, or only an octave away. */
-export function findHiddenNotes(before: SongAnalysis, after: SongAnalysis): HiddenNote[] {
+/**
+ * The notes that did not make it through a rearrangement, or only an octave away. `earlier` are the
+ * ones hidden before it: some may not have fitted into `before`, when the player had filled the beat.
+ */
+export function findHiddenNotes(
+  before: SongAnalysis,
+  after: SongAnalysis,
+  earlier: HiddenNote[] | null = null,
+): HiddenNote[] {
   const shift = after.transpose - before.transpose;
+  const beats = new Map(
+    originalOf(before)?.bars.flatMap((bar) => bar.beats.map((beat) => [beat.id, beat])),
+  );
+  const squeezedOut = (earlier ?? [])
+    .filter(({ beatId, note, shown }) => {
+      const beat = beats.get(beatId);
+      return shown === null && beat && !beat.notes.some(({ id }) => id === note.id);
+    })
+    .map((entry) => ({ ...entry, note: { ...entry.note, midi: entry.note.midi + shift } }))
+    .filter(({ note }) => note.midi >= 0 && note.midi <= 127);
   const shown = new Map<string, number>();
   for (const bar of originalOf(after)?.bars ?? [])
     for (const beat of bar.beats) for (const note of beat.notes) shown.set(note.id, note.midi);
 
-  return (originalOf(before)?.bars ?? []).flatMap((bar) =>
+  const lost = (originalOf(before)?.bars ?? []).flatMap((bar) =>
     bar.beats.flatMap((beat) =>
       beat.notes.flatMap((note) => {
         const wanted = note.midi + shift;
@@ -33,6 +50,7 @@ export function findHiddenNotes(before: SongAnalysis, after: SongAnalysis): Hidd
       }),
     ),
   );
+  return [...lost, ...squeezedOut];
 }
 
 /**

@@ -19,7 +19,7 @@ const log = createLogger((line) => process.stdout.write(`${line}\n`));
 
 function start(): void {
   const config = loadConfig(process.env);
-  mkdirSync(config.dataDir, { recursive: true });
+  mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
   const database = openDatabase(join(config.dataDir, "fretsight.db"));
   runMigrations(database.db);
   const store = new MediaStore(join(config.dataDir, "media"));

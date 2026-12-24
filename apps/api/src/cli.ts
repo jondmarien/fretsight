@@ -20,7 +20,7 @@ async function withDatabase(
   process.stderr.write(`Data folder: ${dataDir}\n`);
   if (!mayCreate && !existsSync(file))
     throw new ConfigError("There is no Fretsight database here. Set DATA_DIR to the right folder.");
-  mkdirSync(dataDir, { recursive: true });
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const { db, close } = openDatabase(file);
   try {
     runMigrations(db);

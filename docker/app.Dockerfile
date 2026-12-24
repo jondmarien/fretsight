@@ -15,7 +15,7 @@ RUN bun run build && rm -rf node_modules apps/*/node_modules packages/*/node_mod
 
 FROM oven/bun:1.5.0-slim
 WORKDIR /app
-ENV NODE_ENV=production DATA_DIR=/data WEB_DIST=/app/apps/web/dist PORT=8787
+ENV NODE_ENV=production HOST=0.0.0.0 DATA_DIR=/data WEB_DIST=/app/apps/web/dist PORT=8787
 COPY --from=build --chown=bun:bun /app /app
 RUN mkdir /data && chown bun:bun /data
 USER bun

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { Lease, RearrangeRequest, SongAnalysis, TabNote } from "@fretsight/schema";
+import { findHiddenNotes, restoreHiddenNotes } from "../src/songs/hidden-notes.ts";
 import { type Client, createHarness, demoSong, type Harness, readySong } from "./harness.ts";
 
 let harness: Harness;
@@ -109,4 +110,23 @@ test("what the player changed meanwhile is not undone", async () => {
   const input = pitches(await retune({ capo: 2 }));
   expect(input.has(deleted.id)).toBe(false);
   expect(input.get(changed.id)).toBe(changed.midi + 1);
+});
+
+test("a note that no longer fits into its beat is kept for later", () => {
+  const song = demoSong();
+  const beat = song.arrangements.find((a) => a.id === "original")?.bars[1]?.beats[0];
+  const [bass] = beat?.notes ?? [];
+  if (!beat || !bass) throw new Error("no notes");
+  const hidden = [{ beatId: beat.id, note: bass, shown: null }];
+  // The player filled all six strings while the bass was hidden.
+  beat.notes = [1, 2, 3, 4, 5, 6].map((string) => ({ ...bass, id: `mine-${string}`, string }));
+
+  const input = restoreHiddenNotes(song, hidden);
+  expect(originalNotes(input).some((note) => note.id === bass.id)).toBe(false);
+  const after = { ...input, transpose: song.transpose + 2 };
+  expect(findHiddenNotes(input, after, hidden)).toContainEqual({
+    beatId: beat.id,
+    note: { ...bass, midi: bass.midi + 2 },
+    shown: null,
+  });
 });
