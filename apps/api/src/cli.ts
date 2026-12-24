@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigError, loadDataDir } from "./config.ts";
 import { type Db, openDatabase } from "./db/client.ts";
@@ -11,10 +11,17 @@ const USAGE = `Usage:
   bun src/cli.ts reset-password <email>  Prints a new password and signs the account out everywhere.
 `;
 
-async function withDatabase(use: (db: Db) => void | Promise<void>): Promise<void> {
+async function withDatabase(
+  mayCreate: boolean,
+  use: (db: Db) => void | Promise<void>,
+): Promise<void> {
   const dataDir = loadDataDir(process.env);
+  const file = join(dataDir, "fretsight.db");
+  process.stderr.write(`Data folder: ${dataDir}\n`);
+  if (!mayCreate && !existsSync(file))
+    throw new ConfigError("There is no Fretsight database here. Set DATA_DIR to the right folder.");
   mkdirSync(dataDir, { recursive: true });
-  const { db, close } = openDatabase(join(dataDir, "fretsight.db"));
+  const { db, close } = openDatabase(file);
   try {
     runMigrations(db);
     await use(db);
@@ -43,9 +50,10 @@ const [command, ...args] = process.argv.slice(2);
 const [email] = args;
 try {
   if (command === "invite" && args.length === 0) {
-    await withDatabase(printInvite);
+    // The first invite usually comes before the first start of the server.
+    await withDatabase(true, printInvite);
   } else if (command === "reset-password" && email && args.length === 1) {
-    await withDatabase((db) => printNewPassword(db, email));
+    await withDatabase(false, (db) => printNewPassword(db, email));
   } else {
     process.stderr.write(USAGE);
     process.exitCode = 2;

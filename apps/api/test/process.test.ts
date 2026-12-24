@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDatabase } from "../src/db/client.ts";
@@ -8,12 +8,25 @@ import * as schema from "../src/db/schema.ts";
 // The two programs people actually run, each as its own process with a database on disk.
 
 const root = join(import.meta.dir, "..");
-const secrets = { AUTH_SECRET: "a".repeat(40), WORKER_TOKEN: "b".repeat(40) };
+const secrets = {
+  AUTH_SECRET: "a".repeat(40),
+  WORKER_TOKEN: "b".repeat(40),
+  SECRETS_KEY: "c".repeat(40),
+};
 
 const run = (file: string, args: string[], env: Record<string, string>) =>
   Bun.spawn([process.execPath, "--no-env-file", join(root, "src", file), ...args], {
     cwd: root,
-    env: { ...process.env, AUTH_SECRET: "", WORKER_TOKEN: "", WEB_DIST: "", ...env },
+    env: {
+      ...process.env,
+      AUTH_SECRET: "",
+      WORKER_TOKEN: "",
+      SECRETS_KEY: "",
+      // These are the real programs, so nothing here may be able to spend money.
+      OPENAI_API_KEY: "",
+      WEB_DIST: "",
+      ...env,
+    },
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -79,6 +92,37 @@ test("an invite from the command line opens the first, admin, account", async ()
   });
 }, 30_000);
 
+// Windows has no polite signal to send to another process, so there `kill` ends it at once.
+test.skipIf(process.platform === "win32")(
+  "the server stops promptly while a worker is waiting for a job",
+  async () => {
+    await withFolder(async (folder) => {
+      const port = await freePort();
+      const origin = `http://127.0.0.1:${port}`;
+      const env = { ...secrets, DATA_DIR: folder, PORT: String(port), HOST: "127.0.0.1" };
+      const server = run("main.ts", [], env);
+      try {
+        await untilHealthy(origin);
+        const waiting = fetch(`${origin}/worker/v1/lease`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${secrets.WORKER_TOKEN}` },
+          body: JSON.stringify({ worker: "w", kinds: ["analyze"] }),
+        });
+        await Bun.sleep(300);
+        const start = performance.now();
+        server.kill("SIGTERM");
+        expect((await waiting).status).toBe(204);
+        expect(await server.exited).toBe(0);
+        expect(performance.now() - start).toBeLessThan(4000);
+      } finally {
+        server.kill("SIGKILL");
+        await server.exited;
+      }
+    });
+  },
+  30_000,
+);
+
 test("the server refuses to start without its secrets and says which", async () => {
   await withFolder(async (folder) => {
     const server = run("main.ts", [], { DATA_DIR: folder });
@@ -86,6 +130,7 @@ test("the server refuses to start without its secrets and says which", async () 
     const message = await new Response(server.stderr).text();
     expect(message).toContain("AUTH_SECRET");
     expect(message).toContain("WORKER_TOKEN");
+    expect(message).toContain("SECRETS_KEY");
   });
 }, 30_000);
 
@@ -107,8 +152,14 @@ test("a forgotten password can be reset from the command line, which signs out e
 
     const reset = async (email: string) => {
       const cli = run("cli.ts", ["reset-password", email], env);
-      const code = await cli.exited;
-      return { code, out: (await new Response(cli.stdout).text()).trim() };
+      const [code, out, errors] = await Promise.all([
+        cli.exited,
+        new Response(cli.stdout).text(),
+        new Response(cli.stderr).text(),
+      ]);
+      // Which database it was matters when there are two installations.
+      expect(errors).toContain(folder);
+      return { code, out: out.trim() };
     };
     const first = await reset(" A@Example.com ");
     const second = await reset("a@example.com");
@@ -147,4 +198,13 @@ test("an unknown command prints the usage", async () => {
   const cli = run("cli.ts", ["frobnicate"], {});
   expect(await cli.exited).toBe(2);
   expect(await new Response(cli.stderr).text()).toContain("Usage:");
+}, 30_000);
+
+test("resetting a password does not create a database where there is none", async () => {
+  await withFolder(async (folder) => {
+    const cli = run("cli.ts", ["reset-password", "a@example.com"], { DATA_DIR: folder });
+    expect(await cli.exited).toBe(1);
+    expect(await new Response(cli.stderr).text()).toContain(folder);
+    expect(await readdir(folder)).toEqual([]);
+  });
 }, 30_000);

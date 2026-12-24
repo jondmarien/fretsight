@@ -1,5 +1,6 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import { ApiErrorSchema } from "@fretsight/schema";
+import { getBunServer } from "@hono/bun";
 import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { SessionUser } from "./auth.ts";
@@ -55,4 +56,14 @@ export const limitBody = (maxSize: number): MiddlewareHandler<AppEnv> =>
 export function declaredLength(c: Context): number | null {
   const header = c.req.header("content-length");
   return header && /^\d{1,15}$/.test(header) ? Number(header) : null;
+}
+
+/** Longer than any request that waits for Astra can take. */
+const SLOW_REPLY_S = 240;
+
+/** Bun closes a connection on which nothing moves for a while, and Astra thinks in silence. */
+export function allowSlowReply(c: Context): void {
+  const env: unknown = c.env;
+  // Tests call the app without a server.
+  if (env) getBunServer<Bun.Server<unknown>>(c)?.timeout(c.req.raw, SLOW_REPLY_S);
 }

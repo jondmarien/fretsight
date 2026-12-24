@@ -27,7 +27,9 @@ import type { ShareService } from "../shares.ts";
 import { cleanText, extractVideoId, type FetchLike, fetchYouTubeInfo } from "../youtube.ts";
 import type { SongService } from "./service.ts";
 
-const JSON_LIMIT = 256 * 1024;
+const JSON_LIMIT = 64 * 1024;
+/** `replaceBars` carries whole bars: 64 of them full of sixteenth-note chords are about 1 MB. */
+const EDITS_LIMIT = 4 * 1024 * 1024;
 
 const UploadQuery = z.object({
   title: z.string().max(1000).default("").transform(cleanText),
@@ -75,7 +77,7 @@ const audioRoute = createRoute({
 const patchRoute = createRoute({
   method: "patch",
   path: "/{id}",
-  middleware: limitBody(JSON_LIMIT),
+  middleware: limitBody(EDITS_LIMIT),
   request: { params: IdParam, body: jsonBody(PatchSongSchema) },
   responses: { 200: songResponse, ...errors },
 });
@@ -115,7 +117,7 @@ interface SongRoutesDeps {
   songs: SongService;
   shares: ShareService;
   store: MediaStore;
-  config: Pick<Config, "maxUploadBytes" | "maxActiveJobsPerUser">;
+  config: Pick<Config, "maxUploadBytes">;
   fetcher: FetchLike;
   youtubeLimiter: RateLimiter;
   uploadTimeouts?: typeof DEFAULT_TIMEOUTS;
@@ -126,16 +128,15 @@ export function songRoutes(deps: SongRoutesDeps) {
   const { songs, shares, store, config, fetcher, youtubeLimiter } = deps;
   const uploads = new Map<string, number>();
 
-  /**
-   * Stores the request body. The number of running uploads per user is capped as well, because a song
-   * only counts as an active job once its file has arrived.
-   */
-  async function receiveFile(c: Context<AppEnv>): Promise<string> {
+  /** Stores the request body. `accept` gets the number of files this user is already sending. */
+  async function receiveFile(
+    c: Context<AppEnv>,
+    accept: (uploading: number) => void,
+  ): Promise<string> {
     const userId = c.var.user.id;
-    const running = uploads.get(userId) ?? 0;
-    if (running >= config.maxActiveJobsPerUser)
-      throw new HttpError(429, "rate_limited", "Wait for your other uploads to finish.");
-    uploads.set(userId, running + 1);
+    const uploading = uploads.get(userId) ?? 0;
+    accept(uploading);
+    uploads.set(userId, uploading + 1);
     try {
       return await store.write(c.req.raw.body, "src", {
         maxBytes: config.maxUploadBytes,
@@ -163,16 +164,17 @@ export function songRoutes(deps: SongRoutesDeps) {
     .openapi(uploadRoute, async (c) => {
       const { title, source } = c.req.valid("query");
       const userId = c.var.user.id;
-      songs.assertCanUpload(userId);
-      const file = await receiveFile(c);
+      const file = await receiveFile(c, (uploading) => songs.assertCanUpload(userId, uploading));
       const input = { title: title || DEFAULT_TITLE[source], source };
       return c.json(await songs.createFromFile(userId, file, input), 201);
     })
     .openapi(audioRoute, async (c) => {
       const { id } = c.req.valid("param");
       const userId = c.var.user.id;
-      songs.assertCanAttachAudio(userId, id);
-      return c.json(await songs.attachAudio(userId, id, await receiveFile(c)), 200);
+      const file = await receiveFile(c, (uploading) =>
+        songs.assertCanAttachAudio(userId, id, uploading),
+      );
+      return c.json(await songs.attachAudio(userId, id, file), 200);
     })
     .openapi(patchRoute, (c) => {
       const { revision, edits } = c.req.valid("json");

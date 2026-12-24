@@ -28,7 +28,9 @@ type Body = NonNullable<RequestInit["body"]>;
 
 export interface HarnessOptions {
   config?: Partial<Config>;
-  deps?: Partial<Pick<AppDeps, "fetcher" | "leasePollMs" | "uploadTimeouts" | "clientAddress">>;
+  deps?: Partial<
+    Pick<AppDeps, "fetcher" | "openAiFetcher" | "leasePollMs" | "uploadTimeouts" | "clientAddress">
+  >;
   unlink?: (path: string) => Promise<void>;
 }
 
@@ -49,6 +51,9 @@ export async function createHarness({ config, deps, unlink }: HarnessOptions = {
     publicOrigin: ORIGIN,
     authSecret: "auth-secret-for-tests-0123456789abcdefgh",
     workerToken: WORKER_TOKEN,
+    secretsKey: "secrets-key-for-tests-0123456789abcdef",
+    openaiApiKey: null,
+    astraMonthlyBudgetUsd: 5,
     host: "127.0.0.1",
     port: 3000,
     webDist: null,
@@ -68,6 +73,7 @@ export async function createHarness({ config, deps, unlink }: HarnessOptions = {
     applyEdits,
     toSharedSong,
     fetcher: oEmbed,
+    openAiFetcher: () => Promise.reject(new Error("This test did not expect a call to OpenAI")),
     now,
     leasePollMs: 0,
     clientAddress: (c) => c.req.header("x-test-address") ?? "127.0.0.1",

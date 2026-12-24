@@ -12,8 +12,8 @@ export class HttpError extends Error {
     readonly status: ContentfulStatusCode,
     readonly code: ErrorCode,
     message: string,
-    /** Extra top-level fields for the response, such as the current revision. */
-    readonly extra: Record<string, number> = {},
+    /** The song's current revision, when the request named an older one. */
+    readonly revision?: number,
   ) {
     super(message);
   }
@@ -29,7 +29,10 @@ const CODE_BY_STATUS: Partial<Record<number, ErrorCode>> = {
   413: "too_large",
 };
 
-const body = (code: ErrorCode, message: string): ApiError => ({ error: { code, message } });
+const body = (code: ErrorCode, message: string, revision?: number): ApiError => ({
+  error: { code, message },
+  ...(revision === undefined ? {} : { revision }),
+});
 
 export function invalidRequest(error: ZodError): HttpError {
   const issue = error.issues[0];
@@ -41,7 +44,7 @@ export const createErrorHandler =
   (log: Logger) =>
   (error: Error, c: Context): Response => {
     if (error instanceof HttpError)
-      return c.json({ ...body(error.code, error.message), ...error.extra }, error.status);
+      return c.json(body(error.code, error.message, error.revision), error.status);
     if (error instanceof HTTPException) {
       const code = CODE_BY_STATUS[error.status] ?? "invalid_request";
       return c.json(body(code, "The request could not be read."), error.status);

@@ -1,4 +1,6 @@
 import type {
+  AstraRun,
+  AstraStatus,
   ErrorCode,
   JobKind,
   JobStage,
@@ -126,6 +128,7 @@ export const song = sqliteTable(
     /** File the user sent, kept until a job has turned it into tracks. */
     sourceFile: text("source_file"),
     mediaExpiresAt: integer("media_expires_at"),
+    astra: text("astra", { mode: "json" }).$type<AstraRun>(),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -166,6 +169,8 @@ export const job = sqliteTable(
     rearrange: text("rearrange", { mode: "json" }).$type<RearrangeRequest>(),
     /** Song revision handed to the worker, to notice edits made while it was working. */
     baseRevision: integer("base_revision"),
+    /** The attempt that last asked Astra. One attempt may ask once, because every answer costs money. */
+    interpretedAttempt: integer("interpreted_attempt").notNull().default(0),
     createdAt: integer("created_at").notNull(),
   },
   (table) => [
@@ -196,3 +201,40 @@ export const share = sqliteTable("share", {
   tokenHash: text("token_hash").notNull().unique(),
   createdAt: integer("created_at").notNull(),
 });
+
+/** Astra settings that differ from the defaults. A user without a row has never changed any. */
+export const astraSettings = sqliteTable("astra_settings", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** The user's own API key, sealed by `KeyVault`. */
+  sealedKey: text("sealed_key"),
+  keyHint: text("key_hint"),
+  /** In billionths of a dollar per month. */
+  cap: integer("cap"),
+  /** The admin lets this user spend from the server's key. */
+  shared: integer("shared", { mode: "boolean" }).notNull().default(false),
+  problem: text("problem").$type<NonNullable<AstraStatus["problem"]>>(),
+  problemAt: integer("problem_at"),
+});
+
+/** The spending ledger, in billionths of a dollar. */
+export const astraCall = sqliteTable(
+  "astra_call",
+  {
+    id: text("id").primaryKey(),
+    /** Outlives the account, or deleting one would give the server's budget its money back. */
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    payer: text("payer").$type<"own" | "server">().notNull(),
+    purpose: text("purpose").$type<"interpret" | "coach">().notNull(),
+    reserved: integer("reserved").notNull(),
+    /** Null until the call is over. A call the server did not live to see the end of stays null. */
+    cost: integer("cost"),
+    createdAt: integer("created_at").notNull(),
+    settledAt: integer("settled_at"),
+  },
+  (table) => [
+    index("astra_call_month_idx").on(table.payer, table.createdAt),
+    index("astra_call_user_idx").on(table.userId, table.createdAt),
+  ],
+);

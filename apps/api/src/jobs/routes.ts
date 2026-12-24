@@ -1,6 +1,7 @@
 import {
   CompleteSchema,
   FailSchema,
+  InterpretRequestSchema,
   type JobKind,
   type Lease,
   LeaseRequestSchema,
@@ -9,10 +10,11 @@ import {
 } from "@fretsight/schema";
 import { type Context, Hono } from "hono";
 import type { z } from "zod";
+import { evidenceProblem, type Interpreter } from "../astra/interpret/service.ts";
 import type { Config } from "../config.ts";
 import { HttpError, invalidRequest, notFound } from "../errors.ts";
 import { DEFAULT_TIMEOUTS, type MediaStore } from "../media/store.ts";
-import { declaredLength, limitBody } from "../router.ts";
+import { allowSlowReply, declaredLength, limitBody } from "../router.ts";
 import { secretsMatch } from "../security.ts";
 import type { JobService, LeaseCredentials } from "./service.ts";
 import type { JobSignal } from "./signal.ts";
@@ -21,6 +23,8 @@ const LEASE_POLL_MS = 20_000;
 /** Leases can run out while nobody announces anything, so a waiting request looks again this often. */
 const RECHECK_MS = 5_000;
 const SMALL_JSON = 64 * 1024;
+/** Room for the most notes, beats and chords a request may hold. */
+const EVIDENCE_JSON = 4 * 1024 * 1024;
 /** Room for a fully notated song at the limits of the schema. */
 const ANALYSIS_JSON = 64 * 1024 * 1024;
 /** Our AAC tracks stay well under this rate, so size follows from the longest allowed song. */
@@ -36,6 +40,7 @@ export const maxWorkerBodyBytes = (maxDurationMs: number): number =>
 
 interface WorkerRoutesDeps {
   jobs: JobService;
+  interpreter: Interpreter;
   signal: JobSignal;
   store: MediaStore;
   config: Pick<Config, "workerToken" | "maxDurationMs">;
@@ -44,7 +49,7 @@ interface WorkerRoutesDeps {
 
 /** The worker protocol. Its contract is documented in `packages/schema/src/worker.ts`. */
 export function workerRoutes(deps: WorkerRoutesDeps) {
-  const { jobs, signal, store, config, leasePollMs = LEASE_POLL_MS } = deps;
+  const { jobs, interpreter, signal, store, config, leasePollMs = LEASE_POLL_MS } = deps;
 
   async function waitForJob(kinds: JobKind[], abort: AbortSignal): Promise<Lease | null> {
     const deadline = performance.now() + leasePollMs;
@@ -98,6 +103,14 @@ export function workerRoutes(deps: WorkerRoutesDeps) {
       });
       await jobs.stageTrack(lease, kind.data, file);
       return c.body(null, 204);
+    })
+    .post("/jobs/:id/interpret", limitBody(EVIDENCE_JSON), async (c) => {
+      allowSlowReply(c);
+      const evidence = await readJson(c, InterpretRequestSchema);
+      const problem = evidenceProblem(evidence);
+      if (problem) throw new HttpError(400, "invalid_request", problem);
+      const answer = await interpreter.interpret(credentials(c), evidence);
+      return answer ? c.json(answer) : c.body(null, 204);
     })
     .post("/jobs/:id/complete", limitBody(ANALYSIS_JSON), async (c) => {
       await jobs.complete(credentials(c), await readJson(c, CompleteSchema));

@@ -10,6 +10,8 @@ export function openDatabase(file: string) {
   sqlite.exec("PRAGMA journal_mode = WAL");
   sqlite.exec("PRAGMA synchronous = NORMAL");
   sqlite.exec("PRAGMA foreign_keys = ON");
+  // Overwrites deleted rows, so that a deleted API key is not left behind in the file.
+  sqlite.exec("PRAGMA secure_delete = FAST");
   const db = drizzle({ client: sqlite, schema });
   return { db, close: () => sqlite.close(true) };
 }

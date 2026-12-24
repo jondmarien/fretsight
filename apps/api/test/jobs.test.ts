@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { demoSong, createHarness, type Harness, VIDEO_ID } from "./harness.ts";
+import { demoSong, createHarness, type Harness, readySong, VIDEO_ID } from "./harness.ts";
 
 let harness: Harness;
 beforeEach(async () => {
@@ -223,4 +223,74 @@ test("closing the signal ends waiting lease requests, so the server can stop", a
   await Bun.sleep(20);
   patient.signal.close();
   expect(await waiting).toBeNull();
+});
+
+test("jobs are handed out oldest first", async () => {
+  const owner = await harness.client("a@example.com");
+  for (const title of ["First", "Second", "Third"]) {
+    await owner.upload(title);
+    harness.advance(1000);
+  }
+  // Losing its worker does not send a song to the back of the queue.
+  await harness.worker.fail(await harness.worker.lease(), "internal", true);
+  const titles = [];
+  for (let i = 0; i < 3; i++) titles.push((await harness.worker.lease()).title);
+  expect(titles).toEqual(["First", "Second", "Third"]);
+});
+
+test("downloading the source and sending a track both renew the lease", async () => {
+  const owner = await harness.client("a@example.com");
+  await owner.upload();
+  const lease = await harness.worker.lease();
+  for (const step of [
+    () => harness.worker.job(lease, "GET", "source"),
+    () => harness.worker.track(lease, "original", "x"),
+    () => harness.worker.job(lease, "GET", "source"),
+  ]) {
+    harness.advance(LEASE_MS - 5000);
+    expect((await step()).ok).toBe(true);
+  }
+});
+
+test("the lease is good for a full minute from the start of a track, and again from its end", async () => {
+  const owner = await harness.client("a@example.com");
+  await owner.upload();
+  const lease = await harness.worker.lease();
+  harness.advance(LEASE_MS - 5000);
+  const body = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = body.writable.getWriter();
+  const sending = harness.worker.job(lease, "PUT", "tracks/original", body.readable);
+  await writer.write(Buffer.from("half"));
+  harness.advance(LEASE_MS - 5000);
+  await writer.close();
+  expect((await sending).status).toBe(204);
+  harness.advance(LEASE_MS - 5000);
+  expect((await harness.worker.complete(lease, demoSong())).status).toBe(204);
+});
+
+test("a track larger than the longest song could need is refused and not kept", async () => {
+  await using short = await createHarness({ config: { maxDurationMs: 1000 } });
+  const owner = await short.client("a@example.com");
+  await owner.upload();
+  const lease = await short.worker.lease();
+  const response = await short.worker.track(lease, "original", "x".repeat(2 * 1024 * 1024));
+  expect(response.status).toBe(413);
+  expect(await short.mediaFiles()).toHaveLength(1);
+});
+
+test("a rearrange that has to be redone wakes a waiting worker", async () => {
+  await using patient = await createHarness({ deps: { leasePollMs: 20_000 } });
+  const { owner, id } = await readySong(patient);
+  const { tuning } = demoSong();
+  const path = `/api/songs/${id}`;
+  await owner.json("POST", `${path}/rearrange`, { revision: 1, tuning, capo: 0, transpose: 0 });
+  const old = await patient.worker.lease(["rearrange"]);
+  const edits = [{ type: "setSyncOffset", ms: 5 }];
+  await owner.json("PATCH", path, { revision: 1, edits });
+  const waiting = patient.worker.lease(["rearrange"]);
+  await Bun.sleep(20);
+  const start = performance.now();
+  await patient.worker.complete(old, old.rearrange?.analysis ?? null);
+  expect((await waiting).jobId).toBe(old.jobId);
+  expect(performance.now() - start).toBeLessThan(2000);
 });

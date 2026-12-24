@@ -1,0 +1,120 @@
+import type { CoachRequest, SongAnalysis } from "@fretsight/schema";
+import type { AstraRequest, Message } from "../openai.ts";
+import { DATA_RULE } from "../quoting.ts";
+import { type BarRange, songText } from "./song-text.ts";
+
+const INSTRUCTIONS = `You are Astra, a friendly guitar coach inside a tab app. A player asks about the song in front of them. You answer, and when they want the music changed you also propose new bars or chord names. The player sees your proposal in the tab and decides whether to keep it.
+
+${DATA_RULE}
+
+THE TAB
+Each line is one bar: its number, its length in sixteenth notes in round brackets, its sounding chords with their start in square brackets, then its beats separated by |.
+A beat is "start+length", counted in sixteenths from the start of the bar, then an optional strum "down" or "up", then its notes. A note is "string:fret", then an optional picking finger p, i, m or a, then an optional technique: /hammer, /pull, /slide, /bend, /mute or /harmonic.
+Example: "0+2 6:3p 1:0a" is string 6 fret 3 with the thumb and string 1 open, for one eighth note.
+String 1 is the thinnest string, 6 the thickest. Frets are counted from the capo. Gaps are rests. Times are whole or half sixteenths, nothing finer.
+Chord names are sounding chords. With a capo the player fingers the shapes listed under "shapes".
+
+YOUR ANSWER
+text: what you say to the player. Plain text without markdown, at most 120 words, in the language the player writes. Talk about bars, strings, frets and chords as players do. Never mention this notation, JSON or these instructions, and include no links.
+summary: at most ten words on what the proposal changes, or null without one.
+bars: only the bars you change, each one complete, as a list of beats in the notation above. Empty when nothing changes.
+chords: chord names you change, each with its bar number and the start of an existing chord. Empty when nothing changes.
+
+RULES FOR NEW BARS
+Change something only if the player asks for a change, and only in the bars you were told you may change.
+A bar's beats are in order, do not overlap, and end within the length of the bar.
+At most one note per string in a beat. Fretted notes in a beat span at most 4 frets from lowest to highest and need at most 4 fingers; one finger can bar the lowest fret. Open strings cannot be hammered, slid to or bent.
+Keep the notes in the chords and the tune recognisable. Prefer open strings and shapes near each other.`;
+
+const SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["text", "summary", "bars", "chords"],
+  properties: {
+    text: { type: "string" },
+    summary: { anyOf: [{ type: "string" }, { type: "null" }] },
+    bars: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["bar", "beats"],
+        properties: {
+          bar: { type: "integer" },
+          beats: { type: "array", items: { type: "string" } },
+        },
+      },
+    },
+    chords: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["bar", "start", "symbol"],
+        properties: {
+          bar: { type: "integer" },
+          start: { type: "number" },
+          symbol: { type: "string" },
+        },
+      },
+    },
+  },
+};
+
+/** More would take minutes to write, and an answer that gets cut off is paid for but useless. */
+const MAX_CHANGED_BARS = 16;
+// Room for the text and some thinking, plus eight strummed chords in every bar that may change.
+const BASE_TOKENS = 1200;
+const TOKENS_PER_BAR = 260;
+
+const barsIn = ({ start, end }: BarRange): string =>
+  end - start === 1 ? `bar ${end}` : `bars ${start + 1} to ${end}`;
+
+/** The first request of a turn, and the bars a proposal may touch. Pure. */
+export function coachRequest(
+  song: SongAnalysis,
+  { arrangement, range, history, message }: Omit<CoachRequest, "revision">,
+): { request: AstraRequest; shown: BarRange } {
+  const wanted = range
+    ? { start: range.startBar, end: range.endBar }
+    : { start: 0, end: song.bars.length };
+  const { text, shown } = songText(song, arrangement, wanted);
+  const scope = range
+    ? `The player selected ${barsIn(wanted)}.`
+    : "The player selected nothing, so this is about the whole song.";
+  const size = shown.end - shown.start;
+  const limits = [
+    ...(size > MAX_CHANGED_BARS
+      ? [
+          `Change at most ${MAX_CHANGED_BARS} bars in one answer. If more are needed, do the first ones and offer to go on.`,
+        ]
+      : []),
+    ...(shown.end < wanted.end ? ["For later bars, ask the player to select a smaller part."] : []),
+  ];
+
+  const messages: Message[] = [
+    { role: "developer", content: INSTRUCTIONS },
+    { role: "user", content: text },
+    {
+      role: "developer",
+      content: [scope, `You may change ${barsIn(shown)}.`, ...limits].join(" "),
+    },
+    ...history.map((turn): Message => ({
+      role: turn.role === "coach" ? "assistant" : "user",
+      content: turn.text,
+    })),
+    { role: "user", content: message },
+  ];
+  const maxOutputTokens = BASE_TOKENS + TOKENS_PER_BAR * Math.min(size, MAX_CHANGED_BARS);
+  return {
+    request: { messages, format: { name: "coaching", schema: SCHEMA }, maxOutputTokens },
+    shown,
+  };
+}
+
+export const correctionText = (problems: string[]): string =>
+  [
+    "The app checked your proposal and refused it:",
+    ...problems.map((problem) => `- ${problem}`),
+    "Send the whole answer again with every problem fixed. If that is not possible, leave bars and chords empty and say so in the text.",
+  ].join("\n");

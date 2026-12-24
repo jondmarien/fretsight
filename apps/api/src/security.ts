@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 import { getConnInfo } from "@hono/bun";
 import type { Context, MiddlewareHandler } from "hono";
 import { matchedRoutes } from "hono/route";
@@ -77,14 +78,19 @@ export const requestLog =
     });
   };
 
+/** Some proxies write `203.0.113.9:51234` or `[2001:db8::7]:51234`. */
+const withoutPort = (entry: string): string =>
+  /^\[([^\]]+)\](?::\d+)?$/.exec(entry)?.[1] ?? /^([\d.]+):\d+$/.exec(entry)?.[1] ?? entry;
+
 /**
  * The address of the other end of the connection. `X-Forwarded-For` counts only behind a proxy we were
  * told about, and then only its last entry, which is the one that proxy added itself.
  */
 export function clientAddress(c: Context, trustProxy: boolean): string {
   if (trustProxy) {
-    const forwarded = c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim();
-    if (forwarded) return forwarded;
+    const last = c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "";
+    const forwarded = withoutPort(last);
+    if (isIP(forwarded)) return forwarded;
   }
   return getConnInfo(c).remote.address ?? "unknown";
 }

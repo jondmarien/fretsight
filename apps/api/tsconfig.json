@@ -5,7 +5,7 @@
     "rootDir": ".",
     "types": ["bun"]
   },
-  "include": ["src", "test"],
+  "include": ["src", "test", "scripts"],
   "references": [
     {
       "path": "../../packages/schema"

@@ -58,4 +58,5 @@ export const songDetail = (
   tracks: tracks.map(trackView),
   mediaExpiresAt: row.mediaExpiresAt,
   shared,
+  astra: row.astra,
 });

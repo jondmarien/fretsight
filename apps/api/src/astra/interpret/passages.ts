@@ -1,0 +1,62 @@
+import type { InterpretRequest } from "@fretsight/schema";
+import type { PlacedNote } from "./evidence.ts";
+
+/** About one and a half minutes of busy playing. Longer lists take too long to answer. */
+const MAX_NOTES = 800;
+const MAX_BEATS = 256;
+const CONTEXT_BARS = 2;
+const LONGEST_BAR = 16;
+const USUAL_BAR = 4;
+
+/** Beat ranges; ends are exclusive. */
+export interface Passage {
+  start: number;
+  end: number;
+  /** `start` and `end` with a few bars on either side, shown so the edges make sense. */
+  contextStart: number;
+  contextEnd: number;
+}
+
+/** First beats of bars, with extra ones where the beat tracker found no bar for a long time. */
+function barStarts({ beatsMs, downbeats }: InterpretRequest): number[] {
+  const known = [...new Set([0, ...downbeats])].toSorted((a, b) => a - b);
+  return known.flatMap((start, i) => {
+    const end = known[i + 1] ?? beatsMs.length;
+    const starts = [start];
+    if (end - start > LONGEST_BAR)
+      for (let beat = start + USUAL_BAR; beat < end; beat += USUAL_BAR) starts.push(beat);
+    return starts;
+  });
+}
+
+/** Cuts a song at bar lines into parts of about equal weight that one request can answer well. */
+export function splitIntoPassages(request: InterpretRequest, placed: PlacedNote[]): Passage[] {
+  const beats = request.beatsMs.length;
+  const bars = barStarts(request);
+  const parts = Math.max(1, Math.ceil(placed.length / MAX_NOTES), Math.ceil(beats / MAX_BEATS));
+
+  const notesPerBeat = Map.groupBy(placed, (item) => item.beat);
+  const weights = bars.map((start, i) => {
+    let weight = 0;
+    for (let beat = start; beat < (bars[i + 1] ?? beats); beat++)
+      weight += 1 / MAX_BEATS + (notesPerBeat.get(beat)?.length ?? 0) / MAX_NOTES;
+    return weight;
+  });
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+
+  const cuts = [0];
+  let passed = 0;
+  weights.forEach((weight, bar) => {
+    if (bar > 0 && passed >= (total * cuts.length) / parts) cuts.push(bar);
+    passed += weight;
+  });
+  return cuts.map((bar, i) => {
+    const nextCut = cuts[i + 1] ?? bars.length;
+    return {
+      start: bars[bar] ?? 0,
+      end: bars[nextCut] ?? beats,
+      contextStart: bars[Math.max(0, bar - CONTEXT_BARS)] ?? 0,
+      contextEnd: bars[nextCut + CONTEXT_BARS] ?? beats,
+    };
+  });
+}

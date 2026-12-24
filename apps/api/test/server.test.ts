@@ -3,8 +3,10 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Hono } from "hono";
 import { createHarness, type Harness, readySong } from "./harness.ts";
 import { clientAddress } from "../src/security.ts";
+import { webRoutes } from "../src/web.ts";
 
 // What `app.request` cannot show: real sockets, real framing, and what Bun adds to responses.
 
@@ -104,21 +106,23 @@ test("the address comes from the socket, not from a header", async () => {
   expect((await guess("198.51.100.200")).status).toBe(429);
 });
 
-test("behind a trusted proxy only the entry added by the proxy counts", async () => {
-  const seen: string[] = [];
-  await using proxied = await createHarness({
-    deps: {
-      clientAddress: (c) => {
-        const address = clientAddress(c, true);
-        seen.push(address);
-        return address;
-      },
-    },
-  });
-  await proxied.request("/api/shared/x", {
-    headers: { "x-forwarded-for": "1.1.1.1, 203.0.113.9" },
-  });
-  expect(seen).toEqual(["203.0.113.9"]);
+test.each([
+  ["1.1.1.1, 203.0.113.9", "203.0.113.9"],
+  // IIS and Azure add the port. Kept, it would give every connection a limit of its own.
+  ["1.1.1.1, 203.0.113.9:51234", "203.0.113.9"],
+  ["[2001:db8::7]:51234", "2001:db8::7"],
+  ["2001:db8::7", "2001:db8::7"],
+  ["1.1.1.1, unknown", "127.0.0.1"],
+  ["", "127.0.0.1"],
+])("behind a trusted proxy X-Forwarded-For %p means the address %s", async (header, expected) => {
+  const app = new Hono().get("/", (c) => c.text(clientAddress(c, true)));
+  const proxied = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: app.fetch });
+  try {
+    const response = await fetch(proxied.url, { headers: { "x-forwarded-for": header } });
+    expect(await response.text()).toBe(expected);
+  } finally {
+    await proxied.stop(true);
+  }
 });
 
 test("the web app is served with a fallback for its own routes", async () => {
@@ -140,6 +144,17 @@ test("the web app is served with a fallback for its own routes", async () => {
     { error: { code: "not_found" } },
   ]);
   expect(await (await get("/healthz")).json()).toEqual({ status: "ok" });
+});
+
+test("a server installed below a folder named assets does not make browsers keep the page", async () => {
+  const dist = join(folder, "assets", "fretsight", "dist");
+  await Bun.write(join(dist, "index.html"), INDEX);
+  await Bun.write(join(dist, "assets", "app-1.js"), "export {};");
+  const web = webRoutes(dist);
+  const cache = async (path: string) => (await web.request(path)).headers.get("cache-control");
+  expect(await cache("/")).toBe("no-cache");
+  expect(await cache("/index.html")).toBe("no-cache");
+  expect(await cache("/assets/app-1.js")).toContain("immutable");
 });
 
 test("paths cannot leave the web folder", async () => {

@@ -172,3 +172,33 @@ test("password guessing is limited per address, whatever X-Forwarded-For claims"
   expect(statuses.slice(10)).toEqual([429, 429]);
   expect((await guess(99, "198.51.100.8")).status).toBe(401);
 });
+
+test("checking the session is not limited, because people behind one address share the count", async () => {
+  const owner = await harness.client("a@example.com");
+  const statuses = new Set<number>();
+  for (let i = 0; i < 150; i++)
+    statuses.add((await owner.send("GET", "/api/auth/get-session")).status);
+  expect([...statuses]).toEqual([200]);
+});
+
+test("a huge sign-in request is refused without reading it all", async () => {
+  const password = "x".repeat(100_000);
+  const response = await post("/api/auth/sign-in/email", { email: "a@example.com", password });
+  expect(response.status).toBe(413);
+});
+
+test("behind HTTPS the session cookie is Secure and browsers are told to stay on HTTPS", async () => {
+  const origin = "https://songs.example.com";
+  await using secure = await createHarness({ config: { publicOrigin: origin } });
+  const { code } = createInvite(secure.db, secure.now());
+  const response = await secure.request("/api/auth/sign-up/email", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin, "x-invite-code": code },
+    body: JSON.stringify(signUpBody("a@example.com")),
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.getSetCookie().every((cookie) => cookie.includes("Secure"))).toBe(true);
+  expect(response.headers.get("strict-transport-security")).toContain("max-age=");
+  const plain = await harness.request("/healthz");
+  expect(plain.headers.get("strict-transport-security")).toBeNull();
+});

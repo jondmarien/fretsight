@@ -35,7 +35,7 @@ interface SongsDeps {
 
 const conflict = (message: string): HttpError => new HttpError(409, "conflict", message);
 const stale = (revision: number): HttpError =>
-  new HttpError(409, "conflict", "The song changed since you loaded it.", { revision });
+  new HttpError(409, "conflict", "The song changed since you loaded it.", revision);
 const NO_ERROR = { errorCode: null, errorMessage: null } as const;
 
 /** Every method takes the signed-in user's id and treats other people's songs as missing. */
@@ -93,15 +93,18 @@ export class SongService {
     );
   }
 
-  /** Early refusal, so nobody sends a whole file only to learn that it was not wanted. */
-  assertCanUpload(ownerId: string): void {
-    this.deps.jobs.assertCapacity(this.deps.db, ownerId, "analyze");
+  /**
+   * Early refusal, so nobody sends a whole file only to learn that it was not wanted. `uploading` is
+   * how many files the user is sending right now; each becomes a job when it has arrived.
+   */
+  assertCanUpload(ownerId: string, uploading: number): void {
+    this.deps.jobs.assertCapacity(this.deps.db, ownerId, "analyze", uploading);
   }
 
-  assertCanAttachAudio(ownerId: string, id: string): void {
+  assertCanAttachAudio(ownerId: string, id: string, uploading: number): void {
     const { db } = this.deps;
     db.transaction((tx) => this.#attachKind(tx, this.#owned(tx, ownerId, id)));
-    this.assertCanUpload(ownerId);
+    this.assertCanUpload(ownerId, uploading);
   }
 
   async attachAudio(ownerId: string, id: string, file: string): Promise<SongDetail> {
@@ -135,6 +138,11 @@ export class SongService {
       });
       return this.#detail(tx, this.#owned(tx, ownerId, id));
     });
+  }
+
+  /** The song as the player sees it. A 409 with the current revision when they see an old one. */
+  analysisAt(ownerId: string, id: string, revision: number): SongAnalysis {
+    return this.deps.db.transaction((tx) => this.#analysis(this.#owned(tx, ownerId, id), revision));
   }
 
   rearrange(ownerId: string, id: string, revision: number, request: RearrangeRequest): SongDetail {
@@ -269,7 +277,7 @@ export class SongService {
   #startJob(tx: Tx, row: SongRow, kind: "analyze" | "separate"): void {
     this.#update(tx, row.id, {
       ...NO_ERROR,
-      ...(kind === "analyze" ? { status: "queued" as const } : {}),
+      ...(kind === "analyze" ? { status: "queued" as const, astra: null } : {}),
     });
     this.deps.jobs.enqueue(tx, { songId: row.id, ownerId: row.ownerId, kind });
   }

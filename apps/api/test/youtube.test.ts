@@ -151,3 +151,22 @@ test("a link queued before yt-dlp was turned off moves to needs_audio instead of
     job: null,
   });
 });
+
+test("one person cannot make the server ask YouTube without end", async () => {
+  let calls = 0;
+  const fetcher = () => {
+    calls++;
+    return Promise.resolve(new Response("Not Found", { status: 404 }));
+  };
+  await using harness = await createHarness({ deps: { fetcher } });
+  const owner = await harness.client("a@example.com");
+  const other = await harness.client("b@example.com");
+  const url = `https://youtu.be/${VIDEO_ID}`;
+  const statuses: number[] = [];
+  for (let i = 0; i < 21; i++)
+    statuses.push((await owner.json("POST", "/api/songs/youtube", { url })).status);
+  expect(statuses.slice(0, 20).every((status) => status === 422)).toBe(true);
+  expect(statuses[20]).toBe(429);
+  expect(calls).toBe(20);
+  expect((await other.json("POST", "/api/songs/youtube", { url })).status).toBe(422);
+});

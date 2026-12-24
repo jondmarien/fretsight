@@ -8,11 +8,14 @@ export type Logger = Record<Level, (message: string, fields?: Fields) => void>;
  * Nothing we log on purpose looks like that, except our own ids, which are UUIDs and not secret.
  */
 const LONG_TOKEN = /[A-Za-z0-9_\-+/=%.]{32,}/g;
+/** API keys of any length, in case one ever ends up in an error. */
+const API_KEY = /\bsk-[\w-]{8,}/g;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const EMAIL = /[^\s"'<>:,;=()[\]]+@[^\s"'<>:,;=()[\]]+/g;
 
 export const redact = (text: string): string =>
   text
+    .replace(API_KEY, "[redacted]")
     .replace(LONG_TOKEN, (match) => (UUID.test(match) ? match : "[redacted]"))
     .replace(EMAIL, "[email]");
 

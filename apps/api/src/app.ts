@@ -1,6 +1,13 @@
 import { type ServerConfig, ServerConfigSchema, SharedSongSchema } from "@fretsight/schema";
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
+import { AstraAccounts } from "./astra/accounts.ts";
+import { Coach } from "./astra/coach/service.ts";
+import { Interpreter } from "./astra/interpret/service.ts";
+import { KeyVault } from "./astra/key-vault.ts";
+import { Ledger } from "./astra/ledger.ts";
+import { OpenAiClient } from "./astra/openai.ts";
+import { astraRoutes, coachRoutes, userRoutes } from "./astra/routes.ts";
 import { type Auth, createAuth, handleAuth, requireUser } from "./auth.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db/client.ts";
@@ -38,6 +45,8 @@ export interface AppDeps {
   toSharedSong: ToSharedSong;
   /** Used only for YouTube's oEmbed endpoint. */
   fetcher?: FetchLike;
+  /** Used only for OpenAI. Tests must replace it, because a real call costs money. */
+  openAiFetcher?: FetchLike;
   now?: () => number;
   leasePollMs?: number;
   uploadTimeouts?: typeof DEFAULT_TIMEOUTS;
@@ -72,14 +81,24 @@ const signedIn =
   };
 
 export function createApp(deps: AppDeps) {
-  const { config, db, store, log, now = Date.now, fetcher = fetch } = deps;
+  const { config, db, store, log, applyEdits, now = Date.now, fetcher = fetch } = deps;
   const addressOf = deps.clientAddress ?? ((c) => clientAddress(c, config.trustProxy));
 
   const signal = new JobSignal();
   const auth = createAuth({ db, config, log, now });
   const jobs = new JobService({ db, store, signal, config, now, log });
-  const songs = new SongService({ db, store, jobs, applyEdits: deps.applyEdits, config, now });
+  const songs = new SongService({ db, store, jobs, applyEdits, config, now });
   const shares = new ShareService({ db, toSharedSong: deps.toSharedSong, now });
+
+  const client = new OpenAiClient(deps.openAiFetcher ?? fetch);
+  const ledger = new Ledger(db, now);
+  const vault = new KeyVault(config.secretsKey);
+  const accounts = new AstraAccounts({ db, vault, ledger, client, config, now });
+  const astra = { client, ledger, log, accounts };
+  const interpreter = new Interpreter({ ...astra, jobs });
+  const coachLimiter = new RateLimiter(10, MINUTE, now);
+  const coach = new Coach({ ...astra, songs, applyEdits, limiter: coachLimiter });
+
   const sharedLimiter = new RateLimiter(60, MINUTE, now);
   const serverConfig: ServerConfig = {
     ytdlpEnabled: config.ytdlpEnabled,
@@ -99,6 +118,7 @@ export function createApp(deps: AppDeps) {
     "/worker/v1",
     workerRoutes({
       jobs,
+      interpreter,
       signal,
       store,
       config,
@@ -127,7 +147,13 @@ export function createApp(deps: AppDeps) {
     return c.json(createInvite(db, now()), 201);
   });
 
+  app.use("/api/astra/*", signedIn(auth));
+  app.route("/api/astra", astraRoutes(accounts, new RateLimiter(5, MINUTE, now)));
+  app.use("/api/users/*", signedIn(auth));
+  app.route("/api/users", userRoutes(accounts));
+
   app.use("/api/songs/*", signedIn(auth));
+  app.route("/api/songs", coachRoutes(coach));
   app.route("/api/songs", trackRoutes({ songs, store }));
   app.route(
     "/api/songs",

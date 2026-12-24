@@ -1,7 +1,9 @@
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { z } from "zod";
 
 const MIB = 1024 * 1024;
+/** Next to `apps`, whatever folder a program is started from: they must all find the same database. */
+const DEFAULT_DATA_DIR = join(import.meta.dir, "..", "..", "..", "data");
 
 /** Compose files pass unset variables as empty strings; treat those as missing. */
 const optional = <T extends z.ZodType>(schema: T) =>
@@ -12,11 +14,20 @@ const count = (fallback: number, max: number) =>
 const flag = (fallback: boolean) => optional(z.stringbool().default(fallback));
 const secret = z.string().min(32, "must be at least 32 characters");
 
+/** Sent as a header. A stray space or line break would fail there, in an error that quotes the key. */
+const apiKey = z
+  .string()
+  .trim()
+  .regex(/^[\x21-\x7e]+$/, "must be one line without spaces");
+
 const EnvSchema = z.object({
-  DATA_DIR: optional(z.string().default("data")),
+  DATA_DIR: optional(z.string().default(DEFAULT_DATA_DIR)),
   PUBLIC_URL: optional(z.url({ protocol: /^https?$/ }).optional()),
   AUTH_SECRET: secret,
   WORKER_TOKEN: secret,
+  SECRETS_KEY: secret,
+  OPENAI_API_KEY: optional(apiKey.optional()),
+  ASTRA_MONTHLY_BUDGET_USD: optional(z.coerce.number().min(0).max(10_000).default(5)),
   HOST: optional(z.string().default("0.0.0.0")),
   PORT: optional(z.coerce.number().int().min(1).max(65_535).default(3000)),
   WEB_DIST: optional(z.string().optional()),
@@ -34,6 +45,12 @@ export interface Config {
   publicOrigin: string;
   authSecret: string;
   workerToken: string;
+  /** Encrypts the API keys people save. Changing it makes every saved key unreadable. */
+  secretsKey: string;
+  /** Pays for the admin and for the users the admin allows. */
+  openaiApiKey: string | null;
+  /** For the server's key, across everyone, per calendar month. */
+  astraMonthlyBudgetUsd: number;
   host: string;
   port: number;
   webDist: string | null;
@@ -52,7 +69,7 @@ export class ConfigError extends Error {
   override name = "ConfigError";
 }
 
-/** Names the bad settings but never repeats their values, because two of them are secrets. */
+/** Names the bad settings but never repeats their values, because some of them are secrets. */
 function parse<T extends z.ZodType>(schema: T, env: Env): z.output<T> {
   const result = schema.safeParse(env);
   if (result.success) return result.data;
@@ -67,11 +84,18 @@ export function loadConfig(env: Env): Config {
   const values = parse(EnvSchema, env);
   if (values.AUTH_SECRET === values.WORKER_TOKEN)
     throw new ConfigError("Invalid settings:\n  WORKER_TOKEN: must differ from AUTH_SECRET");
+  if ([values.AUTH_SECRET, values.WORKER_TOKEN].includes(values.SECRETS_KEY))
+    throw new ConfigError(
+      "Invalid settings:\n  SECRETS_KEY: must differ from AUTH_SECRET and WORKER_TOKEN",
+    );
   return {
     dataDir: resolve(values.DATA_DIR),
     publicOrigin: new URL(values.PUBLIC_URL ?? `http://localhost:${values.PORT}`).origin,
     authSecret: values.AUTH_SECRET,
     workerToken: values.WORKER_TOKEN,
+    secretsKey: values.SECRETS_KEY,
+    openaiApiKey: values.OPENAI_API_KEY ?? null,
+    astraMonthlyBudgetUsd: values.ASTRA_MONTHLY_BUDGET_USD,
     host: values.HOST,
     port: values.PORT,
     webDist: values.WEB_DIST ? resolve(values.WEB_DIST) : null,
@@ -82,6 +106,11 @@ export function loadConfig(env: Env): Config {
     mediaTtlHours: values.MEDIA_TTL_HOURS,
     maxActiveJobsPerUser: values.MAX_ACTIVE_JOBS_PER_USER,
   };
+}
+
+/** For scripts that need the server's OpenAI key and nothing else. */
+export function apiKeyFrom(env: Env): string | null {
+  return parse(EnvSchema.pick({ OPENAI_API_KEY: true }), env).OPENAI_API_KEY ?? null;
 }
 
 /** For the command line, which needs the database but none of the secrets. */

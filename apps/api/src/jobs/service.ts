@@ -1,4 +1,5 @@
 import {
+  type AstraRun,
   type Complete,
   type ErrorCode,
   type Fail,
@@ -85,7 +86,8 @@ export class JobService {
     this.deps.signal.notify();
   }
 
-  assertCapacity(tx: Tx | Db, ownerId: string, kind: JobKind): void {
+  /** `pending` counts jobs that are certain to follow but have no row yet. */
+  assertCapacity(tx: Tx | Db, ownerId: string, kind: JobKind, pending = 0): void {
     const lane = LIGHT.includes(kind) ? LIGHT : HEAVY;
     const active = tx
       .select({ total: count() })
@@ -93,7 +95,7 @@ export class JobService {
       .innerJoin(song, eq(song.id, job.songId))
       .where(and(eq(song.ownerId, ownerId), inArray(job.kind, lane)))
       .get();
-    if ((active?.total ?? 0) >= this.deps.config.maxActiveJobsPerUser)
+    if ((active?.total ?? 0) + pending >= this.deps.config.maxActiveJobsPerUser)
       throw new HttpError(
         429,
         "rate_limited",
@@ -148,6 +150,59 @@ export class JobService {
 
   renew(lease: LeaseCredentials): void {
     writeTransaction(this.deps.db, (tx) => void this.#renew(tx, lease));
+  }
+
+  /**
+   * The song to interpret, or null when this attempt has asked before: every answer costs its owner
+   * money, and a worker that misbehaves must not be able to spend it all.
+   */
+  beginInterpretation(
+    lease: LeaseCredentials,
+  ): (Pick<SongRow, "ownerId" | "title" | "artist"> & { songId: string }) | null {
+    return writeTransaction(this.deps.db, (tx) => {
+      const current = this.#renew(tx, lease);
+      if (current.kind !== "analyze")
+        throw new HttpError(
+          400,
+          "invalid_request",
+          `A ${current.kind} job has nothing to interpret.`,
+        );
+      if (current.interpretedAttempt === current.attempt) return null;
+      tx.update(job)
+        .set({ interpretedAttempt: current.attempt })
+        .where(eq(job.id, current.id))
+        .run();
+      const { ownerId, title, artist } = this.#song(tx, current.songId);
+      return { songId: current.songId, ownerId, title, artist };
+    });
+  }
+
+  /** Whether the job is still in the hands of this worker. Changes nothing. */
+  isLeased(lease: LeaseCredentials): boolean {
+    return this.deps.db.transaction((tx) => this.#findLease(tx, lease) !== null);
+  }
+
+  /**
+   * Keeps on the song what Astra did. Null = it was not asked. The cost of every attempt adds up, also
+   * of one that lost its lease meanwhile, but what that one found out no longer counts.
+   */
+  finishInterpretation(lease: LeaseCredentials, songId: string, run: AstraRun | null): void {
+    const isLeased = writeTransaction(this.deps.db, (tx) => {
+      const isCurrent = this.#findLease(tx, lease) !== null;
+      if (isCurrent) this.#renew(tx, lease);
+      const before = tx.select({ astra: song.astra }).from(song).where(eq(song.id, songId)).get();
+      const costUsd = (before?.astra?.costUsd ?? 0) + (run?.costUsd ?? 0);
+      const result = isCurrent ? run : (before?.astra ?? null);
+      if (before && (isCurrent || costUsd > 0))
+        this.#touchSong(tx, songId, {
+          astra:
+            result || costUsd > 0
+              ? { outcome: result?.outcome ?? "failed", tips: [...(result?.tips ?? [])], costUsd }
+              : null,
+        });
+      return isCurrent;
+    });
+    if (!isLeased) throw leaseGone();
   }
 
   /**
@@ -282,11 +337,16 @@ export class JobService {
    * Missing job, wrong token and expired lease look the same to the caller. A deleted song takes its
    * jobs with it, so a worker that finishes too late ends up here as well.
    */
-  #requireLease(tx: Tx, { jobId, leaseToken }: LeaseCredentials): JobRow {
-    const row = tx.select().from(job).where(eq(job.id, jobId)).get();
-    if (!row?.leaseHash || !secretsMatch(sha256(leaseToken), row.leaseHash)) throw leaseGone();
-    if ((row.leaseExpiresAt ?? 0) <= this.deps.now()) throw leaseGone();
+  #requireLease(tx: Tx, lease: LeaseCredentials): JobRow {
+    const row = this.#findLease(tx, lease);
+    if (!row) throw leaseGone();
     return row;
+  }
+
+  #findLease(tx: Tx, { jobId, leaseToken }: LeaseCredentials): JobRow | null {
+    const row = tx.select().from(job).where(eq(job.id, jobId)).get();
+    if (!row?.leaseHash || !secretsMatch(sha256(leaseToken), row.leaseHash)) return null;
+    return (row.leaseExpiresAt ?? 0) > this.deps.now() ? row : null;
   }
 
   #renew(tx: Tx, lease: LeaseCredentials): JobRow {

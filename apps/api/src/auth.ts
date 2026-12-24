@@ -75,6 +75,9 @@ export function createAuth({ db, config, log, now }: AuthDeps) {
         "/sign-in/email": { window: 60, max: 10 },
         "/sign-up/email": { window: 60, max: 10 },
         "/change-password": { window: 60, max: 10 },
+        // Every page load asks for it, and a household or a proxy can share one address. It costs no
+        // more than our own routes, which check the session the same way.
+        "/get-session": false,
       },
     },
     hooks: {
