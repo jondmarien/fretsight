@@ -59,8 +59,13 @@ required-environments = [
 ]
 
 [tool.uv.sources]
-# PyPI's Linux wheel is the CUDA build and its Windows wheel is CPU-only, so each needs one override.
+# PyPI's Linux wheels are CUDA builds and its Windows wheels are CPU-only, so each needs one override.
+# torchaudio must come from the same place as torch: its CUDA build will not load on a CPU-only machine.
 torch = [
+  { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
+  { index = "pytorch-cu132", extra = "cuda", marker = "sys_platform == 'win32'" },
+]
+torchaudio = [
   { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
   { index = "pytorch-cu132", extra = "cuda", marker = "sys_platform == 'win32'" },
 ]
@@ -79,6 +84,7 @@ explicit = true
 line-length = 100
 target-version = "py312"
 extend-exclude = ["src/fretsight_worker/contracts.py"]
+force-exclude = true # also when a file is named on the command line
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "S", "SIM", "PTH", "RUF", "PL", "TRY"]
@@ -86,7 +92,8 @@ ignore = ["PLR2004", "PLR0913", "TRY003", "S101"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-m 'not ml'"
+pythonpath = ["tests"]
+addopts = "-m 'not ml' --import-mode=importlib"
 markers = ["ml: needs the models extra and downloaded weights"]
 
 [tool.ty.src]

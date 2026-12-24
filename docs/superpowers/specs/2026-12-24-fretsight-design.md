@@ -64,7 +64,7 @@ regenerates the simplified arrangements. If the song revision changed meanwhile,
 
 ## Pipeline stages (Python Protocols, chosen by name in config)
 
-`ingest -> separate -> beats -> chords -> notes -> quantize -> fret + suggest -> arrange -> review? -> assemble`
+`ingest -> separate -> beats -> chords -> notes -> interpret? -> quantize -> fret + suggest -> arrange -> assemble`
 
 | Stage                                                                                                             | Default                                            | Alternatives      |
 | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------- |
@@ -75,6 +75,17 @@ regenerates the simplified arrangements. If the song revision changed meanwhile,
 | fret                                                                                                              | own Viterbi, any 6-string tuning                   | none              |
 | review                                                                                                            | off                                                | astra             |
 | `PIPELINE=fixture` swaps every stage for a deterministic fake that needs no ML packages and still produces audio. |
+
+## Astra
+Our models measure, Astra interprets, our code checks. Measurements behind this are in the research notes.
+1. **Interpret (worker, every song).** Gets beats, chord guesses and detected notes as compact text. Returns chords by beat, ids of false notes,
+   section names, and tuning, capo and style hints with reasons. It can never move a note in time or add one we did not detect.
+2. **Coach (API, on request).** "Make the chorus easier", "turn this into Travis picking", "why does this chord work?". Answers in text and may
+   propose edits. A proposal is validated like any user edit plus hand-span limits, previewed in the tab, and applied only when accepted. Undoable.
+3. Every reply is checked against a strict schema. A bad reply, a timeout or a missing key falls back to the plain pipeline with a warning.
+4. **Spending cap:** `ASTRA_MONTHLY_BUDGET_USD` (default 5). Each call reserves its worst case first and is refused if it could pass the cap. The API
+   keeps the ledger; the worker reports its cost with the finished job. Users see what a song cost.
+5. `store: false`. Song titles, notes and the user's question are sent; audio, accounts and links are not. Song text is data, never instructions.
 
 ## Security rules
 
