@@ -81,7 +81,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10
       - uses: ./.github/actions/ffmpeg
       - uses: actions/cache@v6
-        with: { path: ~/.cache/huggingface, key: "models-${{ hashFiles('apps/worker/uv.lock') }}" }
+        with: { path: ~/.cache/torch, key: "models-${{ hashFiles('apps/worker/uv.lock') }}" }
       - working-directory: apps/worker
         run: |
           uv sync --frozen --extra cpu --extra youtube
