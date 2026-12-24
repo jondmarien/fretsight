@@ -1,0 +1,88 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+defaults: { run: { shell: bash } }
+
+jobs:
+  web:
+    name: Web and API (${{ matrix.os }})
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint:all
+      - run: bun run fmt:check
+      - run: bun run test:unit
+      - run: bun run build
+
+  worker:
+    name: Worker (${{ matrix.os }})
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - uses: ./.github/actions/ffmpeg
+      - working-directory: apps/worker
+        run: |
+          uv sync --frozen
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run ty check src
+          uv run pytest -q
+
+  contracts:
+    name: Generated files are current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - uses: astral-sh/setup-uv@v10
+      - run: bun install --frozen-lockfile
+      - run: bun run gen:contracts && bun packages/schema/scripts/demo-song.ts && bun fmt fixtures packages/schema
+      - run: git diff --exit-code
+
+  e2e:
+    name: End to end (${{ matrix.os }})
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - uses: astral-sh/setup-uv@v10
+      - uses: ./.github/actions/ffmpeg
+      - run: bun scripts/setup.ts --fixture
+      - run: bun --bun playwright install --with-deps chromium
+        working-directory: e2e
+      - run: bun run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: "playwright-${{ matrix.os }}", path: e2e/test-results, retention-days: 7 }
+
+  models:
+    name: Real models (${{ matrix.os }})
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - uses: ./.github/actions/ffmpeg
+      - uses: actions/cache@v6
+        with: { path: ~/.cache/huggingface, key: "models-${{ hashFiles('apps/worker/uv.lock') }}" }
+      - working-directory: apps/worker
+        run: |
+          uv sync --frozen --extra cpu --extra youtube
+          uv run --no-sync pytest -q -m ml

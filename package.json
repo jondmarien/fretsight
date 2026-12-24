@@ -21,7 +21,9 @@
     }
   },
   "scripts": {
-    "dev": "bun run --filter './apps/*' --parallel dev",
+    "setup": "bun scripts/setup.ts",
+    "start": "bun scripts/start.ts",
+    "dev": "bun scripts/start.ts --dev",
     "build": "bun run --filter @fretsight/web build",
     "typecheck": "bun check -b",
     "lint:all": "bun lint --type-aware --max-warnings 0 .",

@@ -1,0 +1,12 @@
+name: Install ffmpeg
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+    - if: runner.os == 'Windows'
+      shell: bash
+      run: choco install ffmpeg --no-progress -y
+    - shell: bash
+      run: ffmpeg -version | head -1

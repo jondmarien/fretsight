@@ -1,0 +1,7 @@
+# NVIDIA GPU: DEVICE=cuda docker compose -f compose.yaml -f compose.gpu.yaml up --build
+services:
+  worker:
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
