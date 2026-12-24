@@ -1,0 +1,127 @@
+import {
+  CompleteSchema,
+  FailSchema,
+  type JobKind,
+  type Lease,
+  LeaseRequestSchema,
+  ProgressSchema,
+  TrackKindSchema,
+} from "@fretsight/schema";
+import { type Context, Hono } from "hono";
+import type { z } from "zod";
+import type { Config } from "../config.ts";
+import { HttpError, invalidRequest, notFound } from "../errors.ts";
+import { DEFAULT_TIMEOUTS, type MediaStore } from "../media/store.ts";
+import { declaredLength, limitBody } from "../router.ts";
+import { secretsMatch } from "../security.ts";
+import type { JobService, LeaseCredentials } from "./service.ts";
+import type { JobSignal } from "./signal.ts";
+
+const LEASE_POLL_MS = 20_000;
+/** Leases can run out while nobody announces anything, so a waiting request looks again this often. */
+const RECHECK_MS = 5_000;
+const SMALL_JSON = 64 * 1024;
+/** Room for a fully notated song at the limits of the schema. */
+const ANALYSIS_JSON = 64 * 1024 * 1024;
+/** Our AAC tracks stay well under this rate, so size follows from the longest allowed song. */
+const TRACK_BYTES_PER_SECOND = 64_000;
+const MIB = 1024 * 1024;
+
+export const maxTrackBytes = (maxDurationMs: number): number =>
+  Math.ceil((maxDurationMs / 1000) * TRACK_BYTES_PER_SECOND) + MIB;
+
+/** The largest body any worker request may have. The server's own limit must not be lower. */
+export const maxWorkerBodyBytes = (maxDurationMs: number): number =>
+  Math.max(ANALYSIS_JSON, maxTrackBytes(maxDurationMs));
+
+interface WorkerRoutesDeps {
+  jobs: JobService;
+  signal: JobSignal;
+  store: MediaStore;
+  config: Pick<Config, "workerToken" | "maxDurationMs">;
+  leasePollMs?: number;
+}
+
+/** The worker protocol. Its contract is documented in `packages/schema/src/worker.ts`. */
+export function workerRoutes(deps: WorkerRoutesDeps) {
+  const { jobs, signal, store, config, leasePollMs = LEASE_POLL_MS } = deps;
+
+  async function waitForJob(kinds: JobKind[], abort: AbortSignal): Promise<Lease | null> {
+    const deadline = performance.now() + leasePollMs;
+    // A job leased for a worker that has hung up would sit idle until the lease runs out.
+    while (!abort.aborted && !signal.closed) {
+      const lease = jobs.lease(kinds);
+      const left = deadline - performance.now();
+      if (lease || left <= 0) return lease;
+      await signal.wait(Math.min(left, RECHECK_MS), abort);
+    }
+    return null;
+  }
+
+  return new Hono()
+    .use(async (c, next) => {
+      const given = /^Bearer (.+)$/.exec(c.req.header("authorization") ?? "")?.[1] ?? "";
+      if (!secretsMatch(given, config.workerToken))
+        throw new HttpError(401, "unauthorized", "The worker token is missing or wrong.");
+      c.header("cache-control", "no-store");
+      await next();
+    })
+    .post("/lease", limitBody(SMALL_JSON), async (c) => {
+      const { kinds } = await readJson(c, LeaseRequestSchema);
+      const lease = await waitForJob(kinds, c.req.raw.signal);
+      return lease ? c.json(lease) : c.body(null, 204);
+    })
+    .post("/jobs/:id/progress", limitBody(SMALL_JSON), async (c) => {
+      jobs.progress(credentials(c), await readJson(c, ProgressSchema));
+      return c.body(null, 204);
+    })
+    .get("/jobs/:id/source", async (c) => {
+      const file = store.file(jobs.sourceFile(credentials(c)));
+      if (!(await file.exists())) throw notFound();
+      return new Response(file, {
+        headers: {
+          "content-type": "application/octet-stream",
+          "content-disposition": "attachment",
+          "cache-control": "no-store",
+        },
+      });
+    })
+    .put("/jobs/:id/tracks/:kind", async (c) => {
+      const lease = credentials(c);
+      const kind = TrackKindSchema.safeParse(c.req.param("kind"));
+      if (!kind.success) throw notFound();
+      jobs.renew(lease);
+      const file = await store.write(c.req.raw.body, "m4a", {
+        maxBytes: maxTrackBytes(config.maxDurationMs),
+        declaredBytes: declaredLength(c),
+        ...DEFAULT_TIMEOUTS,
+      });
+      await jobs.stageTrack(lease, kind.data, file);
+      return c.body(null, 204);
+    })
+    .post("/jobs/:id/complete", limitBody(ANALYSIS_JSON), async (c) => {
+      await jobs.complete(credentials(c), await readJson(c, CompleteSchema));
+      return c.body(null, 204);
+    })
+    .post("/jobs/:id/fail", limitBody(SMALL_JSON), async (c) => {
+      await jobs.fail(credentials(c), await readJson(c, FailSchema));
+      return c.body(null, 204);
+    });
+}
+
+const credentials = (c: Context): LeaseCredentials => ({
+  jobId: c.req.param("id") ?? "",
+  leaseToken: c.req.header("x-lease-token") ?? "",
+});
+
+async function readJson<T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> {
+  let value: unknown;
+  try {
+    value = await c.req.json();
+  } catch {
+    throw new HttpError(400, "invalid_request", "The body is not valid JSON.");
+  }
+  const result = schema.safeParse(value);
+  if (!result.success) throw invalidRequest(result.error);
+  return result.data;
+}

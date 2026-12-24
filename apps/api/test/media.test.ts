@@ -1,0 +1,259 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { unlink, utimes } from "node:fs/promises";
+import { join } from "node:path";
+import { createHarness, demoSong, type Harness, readySong } from "./harness.ts";
+
+let harness: Harness;
+beforeEach(async () => {
+  harness = await createHarness();
+});
+afterEach(() => harness[Symbol.asyncDispose]());
+
+const HOUR = 3_600_000;
+const upload = "/api/songs/upload";
+
+/** Counts how much of it was read. */
+const endlessBody = () => {
+  let sent = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      sent += 65_536;
+      controller.enqueue(new Uint8Array(65_536));
+    },
+  });
+  return { body, sent: () => sent };
+};
+
+test("a body that says how large it is gets refused before a byte is read", async () => {
+  const owner = await harness.client("a@example.com");
+  const { body, sent } = endlessBody();
+  const headers = { "content-length": String(harness.config.maxUploadBytes + 1) };
+  const response = await owner.send("POST", upload, { body, headers });
+  expect(response.status).toBe(413);
+  expect(await response.json()).toMatchObject({ error: { code: "too_large" } });
+  expect(sent()).toBeLessThanOrEqual(65_536);
+  expect(await harness.mediaFiles()).toEqual([]);
+});
+
+test.each([undefined, "10", "-5", "NaN"])(
+  "an endless body with Content-Length %p stops at the limit and leaves no file",
+  async (length) => {
+    const owner = await harness.client("a@example.com");
+    const { body, sent } = endlessBody();
+    const headers = length ? { "content-length": length } : {};
+    const response = await owner.send("POST", upload, { body, headers });
+    expect(response.status).toBe(413);
+    expect(sent()).toBeLessThan(harness.config.maxUploadBytes + 5 * 65_536);
+    expect(await harness.mediaFiles()).toEqual([]);
+    expect(await (await owner.send("GET", "/api/songs")).json()).toEqual([]);
+  },
+);
+
+test("a body shorter than it claimed is refused", async () => {
+  const owner = await harness.client("a@example.com");
+  const headers = { "content-length": "500" };
+  const response = await owner.send("POST", upload, { body: "only this", headers });
+  expect(response.status).toBe(400);
+  expect(await harness.mediaFiles()).toEqual([]);
+});
+
+test("an empty upload is refused", async () => {
+  const owner = await harness.client("a@example.com");
+  expect((await owner.send("POST", upload)).status).toBe(400);
+  expect((await owner.send("POST", upload, { body: "" })).status).toBe(400);
+  expect(await harness.mediaFiles()).toEqual([]);
+});
+
+test.each([
+  ["stalls", { idleMs: 50, totalMs: 60_000 }, 60_000],
+  ["trickles forever", { idleMs: 10_000, totalMs: 150 }, 10],
+])("an upload that %s is ended, and does not count as running afterwards", async (...args) => {
+  const [, uploadTimeouts, gapMs] = args;
+  await using slow = await createHarness({
+    config: { maxActiveJobsPerUser: 1 },
+    deps: { uploadTimeouts },
+  });
+  const owner = await slow.client("a@example.com");
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    start: (controller) => controller.enqueue(new Uint8Array(1)),
+    async pull(controller) {
+      await Bun.sleep(Math.min(gapMs, 1000));
+      if (!cancelled) controller.enqueue(new Uint8Array(1));
+    },
+    cancel: () => void (cancelled = true),
+  });
+  expect((await owner.send("POST", upload, { body })).status).toBe(408);
+  expect(await slow.mediaFiles()).toEqual([]);
+  expect((await owner.upload()).status).toBe("queued");
+});
+
+test("simultaneous uploads count against the limit before they finish", async () => {
+  const owner = await harness.client("a@example.com");
+  const pipes = Array.from({ length: 3 }, () => new TransformStream<Uint8Array, Uint8Array>());
+  const running = pipes.map(({ readable }) => owner.send("POST", upload, { body: readable }));
+  await Bun.sleep(20);
+  expect((await owner.send("POST", upload, { body: "fourth" })).status).toBe(429);
+  for (const { writable } of pipes) {
+    const writer = writable.getWriter();
+    await writer.write(Buffer.from("done"));
+    await writer.close();
+  }
+  expect((await Promise.all(running)).map((response) => response.status)).toEqual([201, 201, 201]);
+});
+
+test("what the client says about the file never reaches the disk or a browser", async () => {
+  const owner = await harness.client("a@example.com");
+  const query = new URLSearchParams({ title: "../../evil.html", source: "upload" });
+  await owner.send("POST", `${upload}?${query}`, {
+    body: "<script>alert(1)</script>",
+    headers: { "content-type": "text/html", "content-disposition": "filename=../../evil.sh" },
+  });
+  const files = await harness.mediaFiles();
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatch(/^[0-9a-f]{32}\.src$/);
+  const lease = await harness.worker.lease();
+  const source = await harness.worker.job(lease, "GET", "source");
+  expect(source.headers.get("content-type")).toBe("application/octet-stream");
+});
+
+test("tracks support ranges and are never cached", async () => {
+  const { owner, id } = await readySong(harness);
+  const get = (range?: string, extra = {}) =>
+    owner.send("GET", `/api/songs/${id}/tracks/original`, {
+      headers: { ...(range ? { range } : {}), ...extra },
+    });
+
+  const full = await get();
+  expect([full.status, await full.text()]).toEqual([200, "0123456789"]);
+  expect(full.headers.get("content-type")).toBe("audio/mp4");
+  expect(full.headers.get("accept-ranges")).toBe("bytes");
+  expect(full.headers.get("cache-control")).toBe("private, no-store");
+  expect(full.headers.get("x-content-type-options")).toBe("nosniff");
+
+  const part = await get("bytes=2-4");
+  expect([part.status, await part.text()]).toEqual([206, "234"]);
+  expect(part.headers.get("content-range")).toBe("bytes 2-4/10");
+  expect(part.headers.get("content-length")).toBe("3");
+
+  const past = await get("bytes=10-");
+  expect([past.status, past.headers.get("content-range")]).toEqual([416, "bytes */10"]);
+  const conditional = await get("bytes=2-4", { "if-range": '"something"' });
+  expect([conditional.status, await conditional.text()]).toEqual([200, "0123456789"]);
+});
+
+test("unknown track kinds and tracks that do not exist are 404", async () => {
+  const { owner, id } = await readySong(harness);
+  for (const kind of ["instrumental", "nope", "..%2f..%2ffretsight.db", "original%00"])
+    expect((await owner.send("GET", `/api/songs/${id}/tracks/${kind}`)).status).toBe(404);
+});
+
+test("audio expires but the analysis stays, and new audio brings the tracks back", async () => {
+  const { owner, id } = await readySong(harness);
+  harness.advance(harness.config.mediaTtlHours * HOUR - 1000);
+  await harness.sweep();
+  expect((await owner.song(id)).tracks).toHaveLength(2);
+
+  harness.advance(2000);
+  await harness.sweep();
+  const expired = await owner.song(id);
+  expect(expired).toMatchObject({ status: "ready", tracks: [], mediaExpiresAt: null });
+  expect(expired.analysis).not.toBeNull();
+  expect(await harness.mediaFiles()).toEqual([]);
+  expect((await owner.send("GET", `/api/songs/${id}/tracks/original`)).status).toBe(404);
+
+  await owner.send("PUT", `/api/songs/${id}/audio`, { body: "again" });
+  const lease = await harness.worker.lease();
+  await harness.worker.track(lease, "original", "again");
+  await harness.worker.complete(lease, null);
+  expect((await owner.song(id)).tracks).toHaveLength(1);
+});
+
+test("audio of a song that is still waiting for a worker does not expire", async () => {
+  const owner = await harness.client("a@example.com");
+  await owner.upload();
+  harness.advance(harness.config.mediaTtlHours * HOUR + 1000);
+  await harness.sweep();
+  const lease = await harness.worker.lease();
+  expect((await harness.worker.job(lease, "GET", "source")).status).toBe(200);
+});
+
+test("a failed upload whose file has expired asks for the file on retry", async () => {
+  const owner = await harness.client("a@example.com");
+  const { id } = await owner.upload();
+  await harness.worker.fail(await harness.worker.lease(), "analysis_failed");
+  harness.advance(harness.config.mediaTtlHours * HOUR + 1000);
+  await harness.sweep();
+  expect((await owner.send("POST", `/api/songs/${id}/retry`)).status).toBe(409);
+  const attached = await owner.send("PUT", `/api/songs/${id}/audio`, { body: "again" });
+  expect(await attached.json()).toMatchObject({ status: "queued" });
+});
+
+test("files nothing points at are swept once they are old, others are left alone", async () => {
+  await readySong(harness);
+  const name = (digit: string) => `${digit.repeat(32)}.src`;
+  for (const file of [name("a"), name("b"), "notes.txt"])
+    await Bun.write(join(harness.mediaFolder, file), "x");
+  const old = new Date(harness.now() - 3 * HOUR);
+  for (const file of await harness.mediaFiles())
+    if (file !== name("b")) await utimes(join(harness.mediaFolder, file), old, old);
+  await harness.sweep();
+  const left = await harness.mediaFiles();
+  expect(left).toHaveLength(4);
+  expect(left).toContain(name("b"));
+  expect(left).toContain("notes.txt");
+});
+
+test("a file Windows keeps locked does not block deleting, and goes away later", async () => {
+  let locked = true;
+  let attempts = 0;
+  await using windows = await createHarness({
+    unlink: async (path) => {
+      attempts++;
+      if (locked) throw Object.assign(new Error("resource busy"), { code: "EBUSY" });
+      await unlink(path);
+    },
+  });
+  const { owner, id } = await readySong(windows);
+  const before = await windows.mediaFiles();
+  attempts = 0;
+  expect((await owner.send("DELETE", `/api/songs/${id}`)).status).toBe(204);
+  expect(attempts).toBeGreaterThan(2);
+  expect((await owner.send("GET", `/api/songs/${id}/tracks/original`)).status).toBe(404);
+  expect(await windows.mediaFiles()).toEqual(before);
+
+  locked = false;
+  windows.advance(2 * HOUR);
+  await windows.sweep();
+  expect(await windows.mediaFiles()).toEqual([]);
+});
+
+test("a short lock is waited out", async () => {
+  let failures = 2;
+  await using windows = await createHarness({
+    unlink: async (path) => {
+      if (failures-- > 0) throw Object.assign(new Error("in use"), { code: "EPERM" });
+      await unlink(path);
+    },
+  });
+  const owner = await windows.client("a@example.com");
+  const { id } = await owner.upload();
+  await owner.send("DELETE", `/api/songs/${id}`);
+  expect(await windows.mediaFiles()).toEqual([]);
+});
+
+test("the store refuses names it did not make", () => {
+  for (const name of ["../fretsight.db", "C:\\x.src", "", `${"a".repeat(32)}.src/../x`, "a.src"])
+    expect(() => harness.store.file(name)).toThrow();
+});
+
+test("replacing a track within a job drops the first file", async () => {
+  const owner = await harness.client("a@example.com");
+  await owner.upload();
+  const lease = await harness.worker.lease();
+  await harness.worker.track(lease, "original", "first");
+  await harness.worker.track(lease, "original", "second");
+  expect(await harness.mediaFiles()).toHaveLength(2);
+  await harness.worker.complete(lease, demoSong());
+  expect(await harness.mediaFiles()).toHaveLength(1);
+});

@@ -5,8 +5,11 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "dev": "bun --hot src/main.ts",
-    "start": "bun src/main.ts"
+    "dev": "bun --watch src/main.ts",
+    "start": "bun src/main.ts",
+    "invite": "bun src/cli.ts invite",
+    "reset-password": "bun src/cli.ts reset-password",
+    "db:generate": "bun --bun drizzle-kit generate"
   },
   "dependencies": {
     "@fretsight/schema": "workspace:*",
