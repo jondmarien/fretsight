@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from fretsight_worker.contracts import SongAnalysis
+from fretsight_worker.contracts import Interpretation, InterpretRequest
 
 SAMPLE_RATE = 44_100
 TICKS_PER_QUARTER = 960
@@ -115,11 +115,15 @@ class NoteTranscriber(Protocol):
     def transcribe(self, guitar: Audio, report: Report) -> list[RawNote]: ...
 
 
-class Reviewer(Protocol):
+class Interpreter(Protocol):
+    """Makes musical sense of the measurements. The real one asks the API, which asks Astra."""
+
     name: str
     version: str
 
-    def review(self, draft: SongAnalysis, audio: Audio, report: Report) -> SongAnalysis: ...
+    def interpret(self, evidence: InterpretRequest) -> Interpretation | None:
+        """None = not available. The caller then uses the confidence filter instead."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -130,5 +134,4 @@ class Stages:
     beats: BeatTracker
     chords: ChordDetector
     notes: NoteTranscriber
-    reviewer: Reviewer | None = None
     device: str = "cpu"

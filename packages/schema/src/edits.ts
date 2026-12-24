@@ -5,6 +5,7 @@ import {
   ChordSymbolSchema,
   MAX_FRET,
   TuningSchema,
+  TabBarSchema,
 } from "./song.ts";
 
 const id = z.string().min(1).max(64);
@@ -35,6 +36,16 @@ export const EditSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("deleteNote"), arrangement: ArrangementIdSchema, noteId: id }),
   z.strictObject({ type: z.literal("setSyncOffset"), ms: z.number().min(-10_000).max(10_000) }),
+  /**
+   * Swap whole bars of one arrangement. `bars[i].index` must be `startBar + i`. Used by accepted
+   * coach proposals, and as its own inverse for undo.
+   */
+  z.strictObject({
+    type: z.literal("replaceBars"),
+    arrangement: ArrangementIdSchema,
+    startBar: z.int().min(0),
+    bars: z.array(TabBarSchema).min(1).max(64),
+  }),
   z.strictObject({
     type: z.literal("renameSection"),
     sectionId: id,

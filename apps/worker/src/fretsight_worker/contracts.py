@@ -180,10 +180,66 @@ class Fail(BaseModel):
         "no_audio",
         "analysis_failed",
         "worker_lost",
+        "astra_unavailable",
+        "astra_key_rejected",
+        "astra_no_credit",
+        "astra_over_cap",
+        "astra_failed",
         "internal",
     ]
     message: constr(max_length=300)
     retryable: bool
+
+
+class MeasuredChord(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    startMs: confloat(ge=0.0)
+    endMs: confloat(ge=0.0)
+    symbol: constr(
+        pattern=r"^(N\.C\.|[A-G](#|b)?[A-Za-z0-9#+()\-,\u00B0\u00F8]*(\/[A-G](#|b)?)?)$",
+        max_length=24,
+    )
+    confidence: confloat(ge=0.0, le=1.0)
+
+
+class MeasuredNote(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    startMs: confloat(ge=0.0)
+    endMs: confloat(ge=0.0)
+    midi: conint(ge=0, le=127)
+    confidence: confloat(ge=0.0, le=1.0)
+
+
+class TuningHint(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    tuningId: constr(max_length=40)
+    capo: conint(ge=0, le=11)
+    reason: constr(min_length=1, max_length=160)
+
+
+class InterpretedChord(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    startBeat: conint(ge=0, le=9007199254740991)
+    symbol: constr(
+        pattern=r"^(N\.C\.|[A-G](#|b)?[A-Za-z0-9#+()\-,\u00B0\u00F8]*(\/[A-G](#|b)?)?)$",
+        max_length=24,
+    )
+
+
+class InterpretedSection(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    startBeat: conint(ge=0, le=9007199254740991)
+    name: constr(min_length=1, max_length=60)
 
 
 class Provenance(BaseModel):
@@ -205,6 +261,28 @@ class TabBeat(BaseModel):
     durationTicks: conint(ge=1, le=9007199254740991)
     notes: list[TabNote] = Field(..., max_length=6)
     strum: Literal["down", "up"] | None
+
+
+class InterpretRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    durationMs: confloat(ge=0.0)
+    beatsMs: list[confloat(ge=0.0)] = Field(..., max_length=8000)
+    downbeats: list[conint(ge=0, le=9007199254740991)] = Field(..., max_length=4000)
+    chords: list[MeasuredChord] = Field(..., max_length=4000)
+    notes: list[MeasuredNote] = Field(..., max_length=12000)
+
+
+class Interpretation(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    chords: list[InterpretedChord] = Field(..., max_length=4000)
+    falseNotes: list[conint(ge=0, le=9007199254740991)] = Field(..., max_length=12000)
+    sections: list[InterpretedSection] = Field(..., max_length=40)
+    tuningHint: TuningHint | None
+    style: Literal["fingerpicking", "strumming", "mixed"] | None
 
 
 class TabBar(BaseModel):
@@ -288,3 +366,5 @@ class WorkerContracts(BaseModel):
     progress: Progress
     complete: Complete
     fail: Fail
+    interpretRequest: InterpretRequest
+    interpretation: Interpretation

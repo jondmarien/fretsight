@@ -94,6 +94,7 @@ export const TabNoteSchema = z
     midi,
     confidence,
     finger: PickingFingerSchema.nullable(),
+    /** How this note itself is reached or played: `hammer` sits on the note that is hammered on. */
     technique: TechniqueSchema.nullable(),
     letRing: z.boolean(),
     edited: z.boolean(),

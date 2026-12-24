@@ -29,7 +29,7 @@ The parts have never been run together.
 4. Independent checks of worker core, worker music, API and web: find real defects, prove each with a failing test, fix.
 5. Astra (plan task 7b). Contracts first, then API, worker, web.
 6. Accuracy harness on GuitarSet: loader and chord conversion exist in `fretsight_worker/evaluation`, the scoring command does not.
-7. Security review, then update the README on `main` (real screenshots, Astra is now a core feature, status list), draft PR, **ping Jon**.
+7. Security review, then update the README on `main` (real screenshots, Astra is now a core feature, status list), PR marked ready for review, **ping Jon**.
 8. Separate PR: desktop app (plan task 8).
 
 ## Known issues
@@ -45,7 +45,7 @@ The parts have never been run together.
 - **Windows is a must**, native as well as Docker.
 - Astra is central. **Only the API holds keys.** Users can add their own; the server's key serves only the admin and people the admin allows.
 - README in the style of his own repos: `ai-ugc-pipeline`, `cert-study`, `orca-discord-presence`. No em-dashes.
-- At most 5 workflows at once. Ping him when the draft PR is up.
+- At most 5 workflows at once. Open the PR ready for review, not as a draft, then ping him.
 
 ## Money
 **$1.06 of a hard $5 OpenAI limit is spent.** Details and scripts: [`docs/research/astra-experiment`](docs/research/astra-experiment). The key is saved as a

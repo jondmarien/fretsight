@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { EditSchema, RearrangeRequestSchema } from "./edits.ts";
 import {
+  ArrangementIdSchema,
   ArrangementSchema,
   CapoSchema,
   ChordEventSchema,
@@ -43,9 +44,16 @@ export const ErrorCodeSchema = z.enum([
   "no_audio",
   "analysis_failed",
   "worker_lost",
+  "astra_unavailable",
+  "astra_key_rejected",
+  "astra_no_credit",
+  "astra_over_cap",
+  "astra_failed",
   "internal",
 ]);
 export const ApiErrorSchema = z.object({
+  /** With `conflict`: the current revision of the song. */
+  revision: z.int().optional(),
   error: z.object({ code: ErrorCodeSchema, message: z.string() }),
 });
 
@@ -85,6 +93,13 @@ export const SongSummarySchema = z.object({
   updatedAt: z.int(),
 });
 
+export const AstraRunSchema = z.object({
+  outcome: z.enum(["used", "failed", "over_cap"]),
+  costUsd: z.number().min(0),
+  /** Up to three short playing tips for this song. */
+  tips: z.array(z.string().max(240)).max(3),
+});
+
 export const SongDetailSchema = SongSummarySchema.extend({
   /** Goes up by one with every accepted change to `analysis`. */
   revision: z.int().min(0),
@@ -92,6 +107,8 @@ export const SongDetailSchema = SongSummarySchema.extend({
   tracks: z.array(TrackSchema),
   mediaExpiresAt: z.int().nullable(),
   shared: z.boolean(),
+  /** What Astra did for the last analysis. Null when it was never asked. */
+  astra: AstraRunSchema.nullable(),
 });
 
 export const CreateYouTubeSongSchema = z.strictObject({ url: z.string().min(1).max(500) });
@@ -126,6 +143,66 @@ export const ServerConfigSchema = z.object({
   mediaTtlHours: z.int(),
 });
 
+/**
+ * Astra settings of the signed-in user. The key itself is write-only.
+ *
+ *   GET    /api/astra                 AstraStatus
+ *   PUT    /api/astra/key             SaveAstraKey -> AstraStatus (checked with a free request first)
+ *   DELETE /api/astra/key             AstraStatus
+ *   PATCH  /api/astra                 AstraSettings -> AstraStatus
+ *   GET    /api/users                 UserView[], admin only
+ *   PATCH  /api/users/{id}            { sharedAstra } -> UserView, admin only
+ *   POST   /api/songs/{id}/coach      CoachRequest -> CoachReply
+ */
+export const AstraStatusSchema = z.object({
+  /** Which key pays for this user. */
+  source: z.enum(["own", "server", "none"]),
+  /** Last four characters of the user's own key. */
+  keyHint: z.string().length(4).nullable(),
+  /** This calendar month (UTC), own key and server key together. */
+  spentUsd: z.number().min(0),
+  /** The user's own cap. Null = none. Only applies to their own key. */
+  capUsd: z.number().min(0).nullable(),
+  /** Set when the last call failed because of the key, until one succeeds. */
+  problem: z.enum(["key_rejected", "no_credit", "over_cap"]).nullable(),
+});
+export const SaveAstraKeySchema = z.strictObject({
+  key: z
+    .string()
+    .trim()
+    .regex(/^sk-[A-Za-z0-9_-]{20,300}$/, "Not an OpenAI API key"),
+});
+export const AstraSettingsSchema = z.strictObject({
+  capUsd: z.number().min(0.5).max(1000).nullable(),
+});
+export const UserViewSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  admin: z.boolean(),
+  sharedAstra: z.boolean(),
+});
+
+export const CoachRequestSchema = z.strictObject({
+  revision: z.int().min(0),
+  arrangement: ArrangementIdSchema,
+  message: z.string().trim().min(1).max(1000),
+  /** What the player has selected. `endBar` is exclusive. Null = whole song. */
+  range: z.strictObject({ startBar: z.int().min(0), endBar: z.int().min(1) }).nullable(),
+  /** Earlier turns of this conversation, oldest first. Kept by the browser, not the server. */
+  history: z
+    .array(z.strictObject({ role: z.enum(["player", "coach"]), text: z.string().max(3000) }))
+    .max(8),
+});
+export const CoachReplySchema = z.object({
+  text: z.string(),
+  /** Validated and playable, but not applied. The player accepts it through PATCH. */
+  proposal: z
+    .object({ summary: z.string(), revision: z.int(), edits: z.array(EditSchema).min(1).max(100) })
+    .nullable(),
+  costUsd: z.number().min(0),
+});
+
 export type SongStatus = z.infer<typeof SongStatusSchema>;
 export type SourceKind = z.infer<typeof SourceKindSchema>;
 export type TrackKind = z.infer<typeof TrackKindSchema>;
@@ -140,3 +217,10 @@ export type SongSummary = z.infer<typeof SongSummarySchema>;
 export type SongDetail = z.infer<typeof SongDetailSchema>;
 export type SharedSong = z.infer<typeof SharedSongSchema>;
 export type ServerConfig = z.infer<typeof ServerConfigSchema>;
+export type AstraRun = z.infer<typeof AstraRunSchema>;
+export type AstraStatus = z.infer<typeof AstraStatusSchema>;
+export type SaveAstraKey = z.infer<typeof SaveAstraKeySchema>;
+export type AstraSettings = z.infer<typeof AstraSettingsSchema>;
+export type UserView = z.infer<typeof UserViewSchema>;
+export type CoachRequest = z.infer<typeof CoachRequestSchema>;
+export type CoachReply = z.infer<typeof CoachReplySchema>;

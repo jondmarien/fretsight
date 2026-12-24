@@ -1,15 +1,17 @@
-import type {
-  Arrangement,
-  ArrangementId,
-  Edit,
-  SongAnalysis,
-  TabBeat,
-  TabNote,
+import {
+  type Arrangement,
+  type ArrangementId,
+  type Edit,
+  findSongProblems,
+  type SongAnalysis,
+  type TabBar,
+  type TabBeat,
+  type TabNote,
 } from "@fretsight/schema";
 import { shapeMatches } from "./chord-tones.ts";
 
 /** A subset of the API's error codes, so the server can pass them straight through. */
-export type EditErrorCode = "not_found" | "conflict";
+export type EditErrorCode = "not_found" | "conflict" | "invalid_request";
 
 export class EditError extends Error {
   override readonly name = "EditError";
@@ -161,6 +163,37 @@ function deleteNote(song: SongAnalysis, edit: EditOf<"deleteNote">): SongAnalysi
   );
 }
 
+const idsOf = (bars: TabBar[]): string[] =>
+  bars.flatMap((bar) => bar.beats.flatMap((beat) => [beat.id, ...beat.notes.map((n) => n.id)]));
+
+function replaceBars(song: SongAnalysis, edit: EditOf<"replaceBars">): SongAnalysis {
+  const { startBar, bars } = edit;
+  const endBar = startBar + bars.length;
+  if (endBar > song.bars.length) throw new EditError("not_found", "These bars do not exist.");
+  if (bars.some((bar, i) => bar.index !== startBar + i))
+    throw new EditError("invalid_request", "The new bars are numbered wrongly.");
+
+  const incoming = idsOf(bars);
+  const kept = new Set(
+    song.arrangements.flatMap((a) =>
+      idsOf(
+        a.id === edit.arrangement ? a.bars.filter((_, i) => i < startBar || i >= endBar) : a.bars,
+      ),
+    ),
+  );
+  if (new Set(incoming).size !== incoming.length || incoming.some((id) => kept.has(id)))
+    throw new EditError("conflict", "The new bars reuse an existing id.");
+
+  const next = updateArrangement(song, edit.arrangement, (arrangement) => ({
+    ...arrangement,
+    bars: arrangement.bars.toSpliced(startBar, bars.length, ...bars),
+  }));
+  // Every other edit is correct by construction. This one carries whole bars from outside.
+  const [problem] = findSongProblems(next);
+  if (problem !== undefined) throw new EditError("invalid_request", `Invalid bars: ${problem}.`);
+  return next;
+}
+
 function applyEdit(song: SongAnalysis, edit: Edit): SongAnalysis {
   switch (edit.type) {
     case "setMeta":
@@ -173,6 +206,8 @@ function applyEdit(song: SongAnalysis, edit: Edit): SongAnalysis {
       return addNote(song, edit);
     case "deleteNote":
       return deleteNote(song, edit);
+    case "replaceBars":
+      return replaceBars(song, edit);
     case "setSyncOffset":
       return { ...song, syncOffsetMs: edit.ms };
     case "renameSection":
