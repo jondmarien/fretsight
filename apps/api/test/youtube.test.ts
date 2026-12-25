@@ -121,6 +121,7 @@ test("a link becomes a queued song that the worker gets as a bare video id", asy
 test.each([
   ["mike. - Topic", "mike."],
   ["Demo Channel", null],
+  ["Various Artists - Topic", null],
 ])("the channel %p gives the artist %p", async (author_name, artist) => {
   const fetcher = () => Promise.resolve(Response.json({ title: "backwoods", author_name }));
   await using harness = await createHarness({ deps: { fetcher } });
