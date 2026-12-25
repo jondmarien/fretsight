@@ -1,7 +1,7 @@
 import type { UserStorage } from "@fretsight/schema";
-import { eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, ne } from "drizzle-orm";
 import { type Db, type Tx, writeTransaction } from "../db/client.ts";
-import { job, song, track } from "../db/schema.ts";
+import { job, song, track, user } from "../db/schema.ts";
 import { HttpError, notFound } from "../errors.ts";
 import type { MediaStore } from "./store.ts";
 
@@ -23,6 +23,34 @@ export function forgetAudio(
     .where(eq(song.id, id))
     .run();
   return [...tracks.map((row) => row.file), ...(sourceFile ? [sourceFile] : [])];
+}
+
+/**
+ * Refuses new audio for people who have used up their space. The song it is for does not count, since
+ * its old audio is replaced. Songs already on their way can still end up a little over the limit.
+ */
+export function assertRoom(
+  tx: Tx | Db,
+  store: MediaStore,
+  maxBytes: number,
+  ownerId: string,
+  songId = "",
+): void {
+  const owner = tx.select({ role: user.role }).from(user).where(eq(user.id, ownerId)).get();
+  if (owner?.role === "admin") return;
+  const others = and(eq(song.ownerId, ownerId), ne(song.id, songId));
+  const files = [
+    ...tx
+      .select({ file: track.file })
+      .from(track)
+      .innerJoin(song, eq(song.id, track.songId))
+      .where(others)
+      .all(),
+    ...tx.select({ file: song.sourceFile }).from(song).where(others).all(),
+  ];
+  const used = files.reduce((sum, { file }) => sum + (file ? store.size(file) : 0), 0);
+  if (used >= maxBytes)
+    throw new HttpError(409, "storage_full", "You have used up your space for audio.");
 }
 
 /** For the admin, so it covers the songs of everybody. */

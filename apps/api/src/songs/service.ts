@@ -100,14 +100,14 @@ export class SongService {
    * Early refusal, so nobody sends a whole file only to learn that it was not wanted. `uploading` is
    * how many files the user is sending right now; each becomes a job when it has arrived.
    */
-  assertCanUpload(ownerId: string, uploading: number): void {
-    this.deps.jobs.assertCapacity(this.deps.db, ownerId, "analyze", uploading);
+  assertCanUpload(ownerId: string, uploading: number, songId?: string): void {
+    this.deps.jobs.assertCapacity(this.deps.db, ownerId, "analyze", { pending: uploading, songId });
   }
 
   assertCanAttachAudio(ownerId: string, id: string, uploading: number): void {
     const { db } = this.deps;
     db.transaction((tx) => this.#attachKind(tx, this.#owned(tx, ownerId, id)));
-    this.assertCanUpload(ownerId, uploading);
+    this.assertCanUpload(ownerId, uploading, id);
   }
 
   async attachAudio(ownerId: string, id: string, file: string): Promise<SongDetail> {

@@ -337,7 +337,7 @@ Click the chord or note and change it, or try another tuning from the suggestion
 <details>
 <summary><b>Why did my audio disappear?</b></summary>
 
-It reached its expiry date. Attach the file again to rebuild the play-along tracks. Your edits are not touched. Change `MEDIA_TTL_HOURS` to keep everybody's audio longer, or let the admin switch you on under "Audio storage" in Settings. A song of 4 minutes takes about 25 MB, and nothing limits the total. The admin can also delete the audio of single songs there to save space. The song then says so.
+It reached its expiry date. Attach the file again to rebuild the play-along tracks. Your edits are not touched. Change `MEDIA_TTL_HOURS` to keep everybody's audio longer, or let the admin switch you on under "Audio storage" in Settings. A song of 4 minutes takes about 25 MB. Everybody but the admin can have 1 GB of audio, about 40 such songs, and cannot add more until there is room again. Change that with `MAX_AUDIO_MB_PER_USER`. The admin can also delete the audio of single songs there to save space. The song then says so.
 </details>
 
 ## 📈 Status & roadmap

@@ -64,7 +64,8 @@ bun run test:e2e
 - Every visual fix needs a screenshot before and after, looked at by the agent and shown to Jon.
 
 ## Known limits, accepted for now
-- No disk quota per user, which matters more for people whose audio is kept for good, and one allowed user can use up the shared Astra budget.
+- The audio limit (`MAX_AUDIO_MB_PER_USER`, 1 GB) is checked before new audio comes in, so songs already on their way can end up a little over it. The admin has no limit.
+- One allowed user can use up the shared Astra budget.
 - Prompt injection through song titles is limited, not solved. The worst case is bad advice or a proposal the player must still accept.
 - In a native run the worker could read `.env` as the same user. Docker separates them.
 - Large jumps between neighbouring beats are not refused in coach proposals.

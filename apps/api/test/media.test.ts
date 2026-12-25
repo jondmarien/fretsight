@@ -331,6 +331,58 @@ describe("audio storage", () => {
   });
 });
 
+describe("the limit for each person", () => {
+  // One finished song takes 22 bytes, see `finishAnalysis`.
+  const full = () => createHarness({ config: { maxAudioBytes: 22 } });
+  const codeOf = async (response: Response) => [
+    response.status,
+    ((await response.json()) as { error?: { code: string } }).error?.code,
+  ];
+
+  test("no new audio once it is reached, but nothing is deleted and tabs still work", async () => {
+    await using small = await full();
+    await small.client("admin@example.com");
+    const { owner, id } = await readySong(small, "anna@example.com");
+    const files = await small.mediaFiles();
+    const upload = await owner.send("POST", "/api/songs/upload?title=B&source=upload", {
+      body: "b",
+    });
+    expect(await codeOf(upload)).toEqual([409, "storage_full"]);
+    const link = { url: "https://youtu.be/dQw4w9WgXcQ" };
+    const fromYouTube = await owner.json("POST", "/api/songs/youtube", link);
+    expect(await codeOf(fromYouTube)).toEqual([409, "storage_full"]);
+
+    expect(await (await owner.send("GET", "/api/songs")).json()).toHaveLength(1);
+    expect(await small.mediaFiles()).toEqual(files);
+    const { analysis, revision } = await owner.song(id);
+    const setup = { tuning: analysis!.tuning, capo: 1, transpose: 0, revision };
+    expect((await owner.json("POST", `/api/songs/${id}/rearrange`, setup)).status).toBe(202);
+  });
+
+  test("counts for one person, and ends when there is room again", async () => {
+    await using small = await full();
+    const boss = await small.client("admin@example.com");
+    const { owner, id } = await readySong(small, "anna@example.com");
+    const ben = await small.client("ben@example.com");
+    expect((await ben.upload()).status).toBe("queued");
+    expect((await boss.send("DELETE", `/api/storage/${id}`)).status).toBe(204);
+    expect((await owner.upload("Next")).status).toBe("queued");
+  });
+
+  test("a song may replace its own audio", async () => {
+    await using small = await full();
+    await small.client("admin@example.com");
+    const { owner, id } = await readySong(small, "anna@example.com");
+    expect((await owner.send("PUT", `/api/songs/${id}/audio`, { body: "new" })).status).toBe(200);
+  });
+
+  test("the admin has none", async () => {
+    await using small = await full();
+    const { owner } = await readySong(small, "admin@example.com");
+    expect((await owner.upload("Next")).status).toBe("queued");
+  });
+});
+
 test("audio of a song that is still waiting for a worker does not expire", async () => {
   const owner = await harness.client("a@example.com");
   await owner.upload();

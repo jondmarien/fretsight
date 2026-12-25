@@ -107,6 +107,7 @@ export function createApp(deps: AppDeps) {
     maxUploadBytes: config.maxUploadBytes,
     maxDurationMs: config.maxDurationMs,
     mediaTtlHours: config.mediaTtlHours,
+    maxAudioBytes: config.maxAudioBytes,
   };
 
   const app = createRouter();

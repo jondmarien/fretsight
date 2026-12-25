@@ -36,6 +36,7 @@ const EnvSchema = z.object({
   MAX_UPLOAD_MB: count(200, 4096),
   MAX_DURATION_MIN: count(15, 180),
   MEDIA_TTL_HOURS: count(168, 24 * 365),
+  MAX_AUDIO_MB_PER_USER: count(1024, 1024 * 1024),
   MAX_ACTIVE_JOBS_PER_USER: count(3, 100),
 });
 
@@ -60,6 +61,8 @@ export interface Config {
   maxUploadBytes: number;
   maxDurationMs: number;
   mediaTtlHours: number;
+  /** Nobody but the admin may add audio once theirs takes this much. */
+  maxAudioBytes: number;
   maxActiveJobsPerUser: number;
 }
 
@@ -104,6 +107,7 @@ export function loadConfig(env: Env): Config {
     maxUploadBytes: values.MAX_UPLOAD_MB * MIB,
     maxDurationMs: values.MAX_DURATION_MIN * 60_000,
     mediaTtlHours: values.MEDIA_TTL_HOURS,
+    maxAudioBytes: values.MAX_AUDIO_MB_PER_USER * MIB,
     maxActiveJobsPerUser: values.MAX_ACTIVE_JOBS_PER_USER,
   };
 }

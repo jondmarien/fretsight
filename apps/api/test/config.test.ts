@@ -24,6 +24,7 @@ test("the three secrets are enough to start, with the documented defaults", () =
     maxUploadBytes: 200 * 1024 * 1024,
     maxDurationMs: 15 * 60_000,
     mediaTtlHours: 168,
+    maxAudioBytes: 1024 * 1024 * 1024,
     maxActiveJobsPerUser: 3,
     trustProxy: false,
     webDist: null,

@@ -11,6 +11,8 @@ const FAILURES: Record<FailureCode, string> = {
   unsupported_media: "There is no audio we can read in that file. Try an MP3, WAV, M4A or MP4.",
   rate_limited: "That was a lot of requests. Wait a minute and try again.",
   too_many_jobs: "You already have several songs in progress. Wait for one to finish.",
+  storage_full:
+    "Your songs have used up your space for audio. Delete songs you no longer need, or ask the admin to make room.",
   audio_expired: "The audio of this song is no longer stored. Add the file again.",
   youtube_unavailable: "YouTube does not have this video, or it is private.",
   youtube_blocked: "YouTube refused to hand over the audio.",

@@ -38,6 +38,7 @@ export const ErrorCodeSchema = z.enum([
   "unsupported_media",
   "rate_limited",
   "too_many_jobs",
+  "storage_full",
   "audio_expired",
   "youtube_unavailable",
   "youtube_blocked",
@@ -145,6 +146,8 @@ export const ServerConfigSchema = z.object({
   maxUploadBytes: z.int(),
   maxDurationMs: z.int(),
   mediaTtlHours: z.int(),
+  /** Audio each person may have. Not for the admin. */
+  maxAudioBytes: z.int(),
 });
 
 /**

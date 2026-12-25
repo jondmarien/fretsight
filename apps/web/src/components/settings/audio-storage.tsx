@@ -2,6 +2,7 @@ import type { UserStorage, UserView } from "@fretsight/schema";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useRemoveAudio } from "../../lib/api/mutations.ts";
+import { RequestError } from "../../lib/api/errors.ts";
 import { configQuery, storageQuery } from "../../lib/api/queries.ts";
 import { formatBytes, keptFor } from "../../lib/format.ts";
 import { failureMessage } from "../../lib/messages.ts";
@@ -40,6 +41,12 @@ export function AudioStorage() {
         Recordings are deleted after {time}. For everyone you switch on here they stay until the
         song is deleted, or you delete the audio below. A song of 4 minutes takes about 25 MB.
       </p>
+      {config ? (
+        <p className="max-w-[62ch]">
+          Everybody but you can have {formatBytes(config.maxAudioBytes)} of audio. After that they
+          cannot add new songs or recordings until there is room again. Nothing is deleted for it.
+        </p>
+      ) : null}
       <UserSwitches setting={SETTING} />
       <p className="text-sm text-soft">
         If you switch someone off, the audio they have now stays for another {time}. Tabs and edits
@@ -51,13 +58,15 @@ export function AudioStorage() {
 
 function Usage({ user }: { user: UserView }) {
   const { data: storage } = useQuery(storageQuery);
+  const { data: config } = useQuery(configQuery);
   if (!storage) return null;
   const songs = storage.find(({ userId }) => userId === user.id)?.songs ?? [];
   if (songs.length === 0) return <p className="text-sm text-soft">No audio</p>;
   return (
     <details data-testid="storage-user">
       <summary className="cursor-pointer text-sm">
-        <strong>{formatBytes(total(songs))}</strong> in{" "}
+        <strong>{formatBytes(total(songs))}</strong>
+        {config && !user.admin ? ` of ${formatBytes(config.maxAudioBytes)}` : ""} in{" "}
         {songs.length === 1 ? "one song" : `${songs.length} songs`}
       </summary>
       <ul className="stored-songs">
@@ -92,6 +101,11 @@ function SongRow({ song, user }: { song: StoredSong; user: UserView }) {
   );
 }
 
+const removeProblem = (error: Error): string =>
+  error instanceof RequestError && error.code === "conflict"
+    ? "This song is being worked on. Try again when it is done."
+    : failureMessage(error);
+
 interface RemoveDialogProps {
   song: StoredSong;
   user: UserView;
@@ -115,7 +129,7 @@ function RemoveDialog({ song, user, onClose }: RemoveDialogProps) {
             recording again.
           </p>
         )}
-        {remove.error ? <Problem>{failureMessage(remove.error)}</Problem> : null}
+        {remove.error ? <Problem>{removeProblem(remove.error)}</Problem> : null}
         <div className="flex flex-wrap justify-end gap-3">
           <button type="button" className="btn" onClick={onClose}>
             Keep it

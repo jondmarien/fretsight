@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { type FileHandle, open, readdir, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { HttpError } from "../errors.ts";
@@ -91,6 +91,11 @@ export class MediaStore {
    */
   async remove(names: readonly string[]): Promise<void> {
     await Promise.all(names.map((name) => this.#removeOne(name)));
+  }
+
+  /** 0 for a file that is not there. */
+  size(name: string): number {
+    return statSync(this.#path(name), { throwIfNoEntry: false })?.size ?? 0;
   }
 
   /** Every stored file, how large it is and when it was last written. */

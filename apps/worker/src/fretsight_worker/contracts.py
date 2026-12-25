@@ -174,6 +174,7 @@ class Fail(BaseModel):
         "unsupported_media",
         "rate_limited",
         "too_many_jobs",
+        "storage_full",
         "audio_expired",
         "youtube_unavailable",
         "youtube_blocked",
