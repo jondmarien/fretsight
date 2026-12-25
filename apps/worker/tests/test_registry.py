@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -29,6 +30,34 @@ def test_builds_every_alternative() -> None:
     names = [stages.separator.name, stages.beats.name, stages.chords.name]
     assert names == ["modal-htdemucs_6s", "librosa-beats", "chroma-templates"]
     assert registry.build_stages(settings(separator="none")).separator.name == "none"
+
+
+def test_the_log_names_the_graphics_card(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    cuda = SimpleNamespace(is_available=lambda: True, get_device_name=lambda: "Test GPU")
+    mps = SimpleNamespace(is_available=lambda: False)
+    torch = SimpleNamespace(cuda=cuda, backends=SimpleNamespace(mps=mps))
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    with caplog.at_level("INFO"):
+        registry.build_stages(settings(device="auto"))
+    assert "models run on cuda (Test GPU)" in caplog.text
+
+
+def test_a_graphics_card_without_a_name_does_not_stop_the_worker(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken() -> str:
+        raise RuntimeError("CUDA driver initialization failed")
+
+    cuda = SimpleNamespace(is_available=lambda: True, get_device_name=broken)
+    mps = SimpleNamespace(is_available=lambda: False)
+    torch = SimpleNamespace(cuda=cuda, backends=SimpleNamespace(mps=mps))
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    with caplog.at_level("INFO"):
+        # The models themselves fall back to the CPU, see run_on_device.
+        assert registry.build_stages(settings(device="auto")).device == "cuda"
+    assert "models run on cuda" in caplog.text
 
 
 def test_missing_model_packages_are_explained(monkeypatch: pytest.MonkeyPatch) -> None:

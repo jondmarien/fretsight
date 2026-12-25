@@ -280,3 +280,22 @@ def test_bad_configuration_stops_at_once_with_a_clear_message(tmp_path: Path) ->
     assert process.returncode == 2
     assert b"WORKER_TOKEN" in errors
     assert b"Traceback" not in errors
+
+
+def test_harmless_package_warnings_stay_out_of_the_log() -> None:
+    code = r"""
+import logging
+from fretsight_worker.main import _configure_logging
+_configure_logging("INFO")
+logging.warning("Tensorflow is not installed. If you plan to use a TF Saved Model, reinstall")
+compile(r"'\('", "C:/site-packages/pydub/utils.py", "exec")
+compile(r"'\('", "C:/site-packages/other/utils.py", "exec")
+logging.warning("a real problem")
+"""
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert "Tensorflow" not in result.stderr
+    assert "pydub" not in result.stderr
+    assert "other/utils.py" in result.stderr
+    assert "a real problem" in result.stderr

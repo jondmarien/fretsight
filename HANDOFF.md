@@ -1,14 +1,67 @@
 # Handoff
 
-The web MVP is complete in [pull request 2](https://github.com/jondmarien/fretsight/pull/2). This page is for whoever picks up the next piece.
+The web MVP is merged and its CI is green on Windows and Linux. Jon has run it on their own Windows PC with an NVIDIA card and is happy with it. **The next job is fixing and testing what that first run showed. The desktop app comes later; do not start it.**
 
 **Read first:** [design](docs/superpowers/specs/2026-12-24-fretsight-design.md) · [research and measurements](docs/research/2026-12-24-stack.md)
 
-## Next
-1. **Desktop app** with `bun build --compile`: [plan, task 8](docs/superpowers/plans/2026-12-24-web-mvp.md). Separate pull request.
-2. Accuracy with a full band. GuitarSet is solo guitar, so this needs another data set and the separation step.
+Work on the branch `fix/first-run`. It already has a draft pull request.
+
+## What the first real run proved
+- Native Windows setup works from a clean clone, and it picked the CUDA build by itself.
+- A 4-minute MP3 of a real song went from upload to finished tab in **32 s, including the model downloads**. Separation took about 5 s, which points to the GPU doing the work. Nothing in the log says which device was used.
+- Playback, the moving cursor, the chord chart and the sections work.
+- When YouTube refused the download, adding the file to the same song worked.
+- **Astra was off** (no key), so all of this is the local models alone.
+
+## Fixed since that run
+1. **Let-ring labels** are hidden on the song and share pages. The notes still ring, also in the Guitar Pro file.
+2. **The chord diagram is whole.** The name takes the room the diagram leaves (`.now-name`), so no size has to be guessed per screen width.
+3. **Short chords in the chart** keep at least 14 px type. A bar that is too full gets a second line.
+4. **Chord names** have more room above the tab (`effectBandPaddingBottom`).
+5. **The log** shows good requests only with `LOG_LEVEL=DEBUG`, names the graphics card, and has no false alarms. The invite command is right, and `yt-dlp` messages are readable: `-I` made Python ignore `PYTHONUTF8`.
+
+## Known: YouTube refuses downloads
+Checked on 2026-12-24 from Jon's home connection: every video is refused with "Sign in to confirm you're not a bot", not only this song. The newest `yt-dlp` (2026.12.12), IPv4 only, and the clients `ios_producer`, `tv_simply`, `android_vr` and `mweb` make no difference. The `yt-dlp` maintainers say that a PO token provider does not get past this check. The page asks for a file, and adding one works.
+
+**Decided by Jon on 2026-12-24: no sign-in with browser cookies.** It can get the Google account restricted, and it hands a login to the program that opens untrusted data. Adding the audio file is the way to go. A newer `yt-dlp` may help one day.
+## To look into: is the tab right?
+Jon likes the result but has not checked it note by note. Do these with Jon and the recording, not by guessing.
+- **Tuning: settled.** Jon played "backwoods" both ways: standard tuning without a capo is right, and a half step down sounds wrong. Chordify hears the same chords (F#, A#m, D#m, B). So `starting_setup` in `apps/worker/src/fretsight_worker/music/suggest.py` was right to prefer standard, although a half step down scores higher (73.7 against 67.4). Do not loosen it: that also brings back unneeded capos, which were tuned from 38% down to 23% on GuitarSet.
+- **Impossible jumps: fixed.** Faint octave overtones were read as notes and pulled the whole hand up the neck. See `_HIGH_UP` in `apps/worker/src/fretsight_worker/music/quantize.py`. The highest fret in "backwoods" went from 18 to 9, with 8 of 1161 notes removed.
+- **Tempo.** 71 BPM. Chordify says 143, the same beat counted twice as fast. `ghost` has the same pattern at 77 BPM, so a rule that doubles one would likely double both. Left as it is.
+- **A second song,** `ghost`, came out as drop D with capo 1, has no fret above 5, and Jon played along with it without trouble.
+- **Sections.** The song is nearly all "Part A" with one line of "Part B".
+- Then run the same song with Astra on and compare.
+
+Any change to `music/` must be scored on GuitarSet before and after. Last result, 60 takes without Astra: notes F1 0.808, chord root 0.833, same string 0.565, standard without capo 0.767.
+
+## Never tried yet
+Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Modal.
+
+## After this
+1. Desktop app with `bun build --compile`: [plan, task 8](docs/superpowers/plans/2026-12-24-web-mvp.md). Its own pull request, and only when Jon says so.
+2. Accuracy with a full band, which needs another data set.
 3. Triplets, then hammer-ons, slides and bends.
-4. Try what nobody has tried yet: NVIDIA and Apple GPUs, a real YouTube embed, Firefox, Safari, real phones, Modal.
+
+## Working on Jon's PC
+- **`data/` and `.env` are Jon's real account, songs and secrets.** Never delete, overwrite, print or commit them. Database changes need a migration that keeps the data.
+- **Do not run `setup.ts --fixture` there.** It switches Jon's own app to the demo song. The browser tests start their own server on port 8799 with their own data, so they can run beside the real app.
+- Checks, from the project folder:
+
+```bash
+bun run typecheck
+bun run lint:all
+bun run fmt:check
+bun run test:unit
+bun run build
+bun run test:e2e
+```
+
+- The browser tests need Chromium once: `bun --bun playwright install chromium`, in `e2e`.
+- Worker, in `apps/worker`: `uv sync --extra cuda --extra youtube --extra eval` once, then `uv run --no-sync pytest -q`, `uv run --no-sync ruff check .` and `uv run --no-sync ty check src`. Stop the app before syncing; Windows locks files that are in use.
+- After changing `packages/schema`: `bun run gen:contracts`, and commit the result.
+- GuitarSet, in `apps/worker`: `uv run --no-sync python -m fretsight_worker.evaluation <folder> --download --takes 60`. It downloads 700 MB. Keep the folder outside the repository.
+- Every visual fix needs a screenshot before and after, looked at by the agent and shown to Jon.
 
 ## Known limits, accepted for now
 - No disk quota per user, and one allowed user can use up the shared Astra budget.
@@ -22,11 +75,9 @@ The web MVP is complete in [pull request 2](https://github.com/jondmarien/fretsi
 - README in the style of `ai-ugc-pipeline`, `cert-study`, `orca-discord-presence`. No em-dashes.
 
 ## Money
-About **$1.73 of a hard $5** OpenAI limit is spent ([details](docs/research/astra-experiment)). The key is a network secret on Jon's cloud environment and is added to every
-request to `api.openai.com`: tell agents never to call it.
+About **$1.73 of a hard $5** OpenAI limit is spent ([details](docs/research/astra-experiment)). The key was a secret of the cloud environment, so a local copy has none: Jon adds one in the app's Settings. Agents never ask for it, read it or call OpenAI themselves.
 
-## Setting up a new cloud session
+## If the work moves back to a cloud session
 - Bun must be 1.5.0; the image may ship 1.4.5. Before `uv`: `export UV_SYSTEM_CERTS=1; unset UV_NATIVE_TLS`.
-- ML packages: `cd apps/worker && uv sync --extra cpu --extra youtube --extra eval`. Then use `uv run --no-sync`.
-- GuitarSet: `python -m fretsight_worker.evaluation <folder> --download --takes 60`. Listening takes about 10 minutes, scoring 20 seconds.
-- Docker here needs base images that trust the sandbox certificate. The Dockerfiles themselves are fine.
+- ML packages: `uv sync --extra cpu --extra youtube --extra eval` in `apps/worker`.
+- There the OpenAI key is added to every request to `api.openai.com`: tell agents never to call it.

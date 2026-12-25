@@ -15,7 +15,9 @@ const SHUTDOWN_MS = 5000;
 /** Longer than a lease request may wait, or Bun would close those connections. */
 const IDLE_TIMEOUT_S = 60;
 
-const log = createLogger((line) => process.stdout.write(`${line}\n`));
+/** The worker reads the same variable. */
+const showDebug = process.env["LOG_LEVEL"] === "DEBUG";
+const log = createLogger((line) => process.stdout.write(`${line}\n`), showDebug);
 
 function start(): void {
   const config = loadConfig(process.env);
@@ -45,7 +47,9 @@ function start(): void {
   });
   log.info("listening", { port: server.port, origin: config.publicOrigin });
   if (!database.db.select({ id: user.id }).from(user).limit(1).get())
-    log.info("no accounts yet: run `bun src/cli.ts invite` for the first invite code");
+    log.info(
+      "no accounts yet: run `bun scripts/invite.ts` for the first invite code, or with Docker `docker compose exec app bun apps/api/src/cli.ts invite`",
+    );
 
   let stopping = false;
   const stop = async (): Promise<void> => {

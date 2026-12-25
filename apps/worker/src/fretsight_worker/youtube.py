@@ -44,7 +44,8 @@ def build_command(video_id: str, max_ms: int) -> list[str]:
         raise StageError("invalid_request", "This is not a YouTube video.")
     filters = f"!is_live & !is_upcoming & duration<={max_ms // 1000}"
     return [
-        *(sys.executable, "-I", "-m", "yt_dlp"),
+        # -I ignores PYTHONUTF8, and without UTF-8 Windows garbles the messages.
+        *(sys.executable, "-I", "-X", "utf8", "-m", "yt_dlp"),
         *("--ignore-config", "--no-plugin-dirs", "--ies", "youtube"),
         *("--no-playlist", "--playlist-items", "1", "--no-exec", "--no-remote-components"),
         # Clear the defaults first, then allow only the runtime yt-dlp runs without permissions.

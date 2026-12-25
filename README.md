@@ -226,8 +226,8 @@ Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780)
 | --- | --- | --- |
 | Right chord root | 83% | 93% (87% without, on the same ones) |
 | Major or minor right | 89% | 96% (92% without) |
-| Notes: pitch and timing (F1) | 0.80 | 0.80 |
-| Same string as the player, for the right notes | 54% | not compared |
+| Notes: pitch and timing (F1) | 0.81 | 0.80 |
+| Same string as the player, for the right notes | 56% | not compared |
 
 - **The string is a choice, not a mistake.** We prefer open positions. The players often sat around frets 6 to 10, so the same notes land elsewhere.
 - **Capos are guesses.** None of these recordings used one, and Fretsight still started 23% of them with a capo or another tuning, mostly in keys like Eb. One click changes it.
@@ -257,7 +257,7 @@ A YouTube embed plays a video but gives an app no audio to analyse. So by defaul
 
 **That conflicts with YouTube's terms of service**, which bar downloading. It is on because this is a private, self-hosted tool, and you decide whether to use it. Set `YTDLP_ENABLED=false` to turn it off, and do that for anything public. A YouTube link then shows the video and asks you for an audio file.
 
-YouTube often blocks downloads from cloud servers. A home connection works better.
+YouTube often refuses anyway ("Sign in to confirm you're not a bot"), from cloud servers most of all but from home connections too. The song then asks for an audio file, and everything else works the same.
 
 ## 🔒 Non-negotiables
 
@@ -328,7 +328,7 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 
 **First version.** Everything on this page is built, and CI tests it on Windows and Linux. It is young, so expect rough edges.
 
-Not tried yet: NVIDIA and Apple GPUs, playback from a real YouTube embed, Firefox, Safari, and real phones.
+Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback from a real YouTube embed, Firefox, Safari, and real phones.
 
 - [ ] **Desktop app.** One download that installs the rest itself. The plan is [here](docs/superpowers/plans/2026-12-24-web-mvp.md).
 - [ ] **Triplets, hammer-ons, slides and bends.** Rhythm is written in sixteenths, and playing techniques are not detected yet.

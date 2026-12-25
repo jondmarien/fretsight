@@ -1,4 +1,5 @@
-import { expect, playedSeconds, test } from "../helpers.ts";
+import type { Locator } from "@playwright/test";
+import { expect, playedSeconds, scoreReady, test } from "../helpers.ts";
 
 test("plays, follows the score, and switches tracks in place", async ({ songPage: page }) => {
   const requested = new Set<string>();
@@ -42,3 +43,65 @@ test("changes speed and shows the simplified versions", async ({ songPage: page 
   await page.getByTestId("arrangement-strumming").click();
   await expect.poll(() => sheet.innerText()).not.toBe(picking);
 });
+
+interface Chord {
+  id: string;
+  tick: number;
+  durationTicks: number;
+  symbol: string;
+}
+
+/** Longer than a bar is wide at any readable size. */
+const HUGE = "F#7(b9,#11,b13)/A#";
+
+for (const width of [1440, 1152, 800, 390, 320])
+  test(`long chord names fit beside the diagram and in a crowded bar, ${width} px wide`, async ({
+    songPage: page,
+  }) => {
+    let symbol = "";
+    await page.route(/\/api\/songs\/[\w-]+$/, async (route) => {
+      const response = await route.fetch();
+      const song = (await response.json()) as { analysis: { chords: Chord[] } };
+      const { chords } = song.analysis;
+      for (const [index, chord] of chords.entries()) chord.symbol = index % 2 ? "Ebm7b5" : symbol;
+      // The first bar with a chord gets a second one on its last beat.
+      const first = chords[0]!;
+      first.durationTicks = 2_880;
+      chords.splice(1, 0, { ...first, id: "short", tick: 2_880, durationTicks: 960 });
+      await route.fulfill({ response, json: song });
+    });
+    await page.setViewportSize({ width, height: 900 });
+
+    for (symbol of ["A#m", "F#/A#", "C#m7b5", HUGE]) {
+      await page.reload();
+      await scoreReady(page);
+      if (width < 1024) await page.getByRole("button", { name: "Chords", exact: true }).click();
+      const names = page.getByTestId("chart-chord");
+      await names.first().click();
+
+      const card = page.getByTestId("now-chord");
+      const inside = (await card.boundingBox())!;
+      const diagram = (await card.locator(".now-diagram").boundingBox())!;
+      const name = (await card.locator(".chord-name").boundingBox())!;
+      expect(diagram.x + diagram.width).toBeLessThanOrEqual(inside.x + inside.width);
+      expect(name.x + name.width).toBeLessThanOrEqual(diagram.x);
+
+      const fontSize = (label: Locator): Promise<number> =>
+        label.evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
+      const next = page.getByTestId("next-chord");
+      const nextBox = (await next.boundingBox())!;
+      const nextName = (await next.locator(".chord-name").boundingBox())!;
+      expect(await fontSize(next.locator(".chord-name"))).toBeGreaterThan(15.9);
+      expect(nextName.x + nextName.width).toBeLessThanOrEqual(nextBox.x + nextBox.width);
+
+      const bar = (await page.locator(".chart-bar").filter({ has: names }).first().boundingBox())!;
+      for (const cell of [names.nth(0), names.nth(1)]) {
+        const label = cell.locator(".chord-name");
+        if (symbol !== HUGE) expect(await fontSize(label)).toBeGreaterThan(13.9);
+        const box = (await cell.boundingBox())!;
+        expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width + 0.5);
+        const text = (await label.boundingBox())!;
+        expect(text.x + text.width).toBeLessThanOrEqual(box.x + box.width);
+      }
+    }
+  });

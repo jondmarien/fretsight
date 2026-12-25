@@ -20,6 +20,7 @@ test("a share link shows the music and never the audio", async ({ songPage: page
   await visitor.goto(link);
   await scoreReady(visitor);
   await expect(visitor.getByTestId("song-title")).toContainText("Porch Light");
+  await expect(visitor.getByTestId("score-sheet")).not.toContainText("LetRing");
   await expect(visitor.locator("audio, video, iframe")).toHaveCount(0);
   await expect(visitor.getByTestId("play")).toHaveCount(0);
   expect(requests.filter((path) => path.includes("tracks"))).toEqual([]);

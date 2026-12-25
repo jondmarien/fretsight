@@ -1,7 +1,7 @@
 import type { ChordEvent } from "@fretsight/schema";
-import { useMemo } from "react";
+import { type CSSProperties, useMemo } from "react";
 import { beatsUntil, chordTrack, nextChangeAfter, spanIndexAt } from "../../lib/chord-track.ts";
-import { shapeFor, shownSymbol } from "../../lib/chords.ts";
+import { shapeFor, shownSymbol, symbolWidth } from "../../lib/chords.ts";
 import { useNow } from "../../lib/player/use-player.ts";
 import { useStore } from "../../lib/use-store.ts";
 import { ChordDiagram } from "../ui/chord-diagram.tsx";
@@ -55,9 +55,15 @@ export function NowPanel() {
 function Chord({ chord }: { chord: ChordEvent }) {
   const { shown } = useWorkspace();
   const shape = shapeFor(shown, chord);
+  const symbol = shownSymbol(shown, chord.symbol);
   return (
     <>
-      <ChordName symbol={shownSymbol(shown, chord.symbol)} />
+      <span
+        className="now-name"
+        style={{ "--width": symbolWidth(symbol).toFixed(2) } as CSSProperties}
+      >
+        <ChordName symbol={symbol} />
+      </span>
       {shape ? <ChordDiagram shape={shape} className="now-diagram" /> : null}
     </>
   );

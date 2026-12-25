@@ -97,6 +97,13 @@ test("long symbols are known to be wider, so that they can be set smaller", () =
   expect(symbolWidth("Abmaj7#11/E")).toBeGreaterThan(5);
 });
 
+test("no symbol is wider than expected, or it would push the diagram out of its card", () => {
+  // As measured in the browser, in em.
+  const measured = { G: 0.92, "A#m": 2, "F#/A#": 2.4, "C#m7b5": 3.2 };
+  for (const [symbol, width] of Object.entries(measured))
+    expect(symbolWidth(symbol)).toBeGreaterThanOrEqual(width);
+});
+
 describe("firstChangedBar", () => {
   const song = demoSong();
   test("a sync nudge draws nothing", () => {

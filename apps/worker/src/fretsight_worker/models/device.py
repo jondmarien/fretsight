@@ -61,6 +61,18 @@ def pick_device(preference: str = "auto") -> str:
     return next((device for device, usable in available.items() if usable), "cpu")
 
 
+def describe_device(device: str) -> str:
+    """For the log, for example `cuda (NVIDIA GeForce RTX 3080)`."""
+    if device != "cuda":
+        return device
+    import torch
+
+    try:
+        return f"cuda ({torch.cuda.get_device_name()})"
+    except RuntimeError:  # The driver is there but does not start. `run_on_device` handles that.
+        return "cuda"
+
+
 def run_on_device[T](device: str, work: Callable[[str], T], *, task: str) -> tuple[T, str]:
     """Run `work(device)`, once more on the CPU if the accelerator fails.
 

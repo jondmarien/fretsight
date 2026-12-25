@@ -246,6 +246,8 @@ function settingsFor({
       scale,
       // The sheet has margins of its own, and a phone has no width to give away.
       padding: [16, 8, 8, 8],
+      // Frets on the top string stick out above the staff, where the chord names stand.
+      effectBandPaddingBottom: 10,
       staveProfile: alphaTab.StaveProfile.Tab,
       resources: {
         mainGlyphColor: INK,
@@ -270,6 +272,8 @@ function settingsFor({
         [alphaTab.NotationElement.ChordDiagrams, false],
         // Always the same mark, because nobody has worked out how loud a note should be.
         [alphaTab.NotationElement.EffectDynamics, false],
+        // Nearly every picked note rings, so the labels would print over each other and the chords.
+        [alphaTab.NotationElement.EffectLetRing, false],
       ]),
     },
     player: {

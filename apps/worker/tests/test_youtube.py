@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from fretsight_worker import youtube
-from fretsight_worker.process import Completed, ProcessTimeout
+from fretsight_worker.process import Completed, ProcessTimeout, run
 from fretsight_worker.types import StageError
 
 VIDEO = "dQw4w9WgXcQ"
@@ -34,6 +34,13 @@ def test_command_is_locked_down() -> None:
     for flag in ("--ignore-config", "--no-exec", "--no-plugin-dirs", "--no-cookies-from-browser"):
         assert flag in command
     assert command.index("--no-js-runtimes") < command.index("--js-runtimes")
+
+
+def test_messages_arrive_unharmed() -> None:
+    command = youtube.build_command(VIDEO, 900_000)
+    python = command[: command.index("-m")]
+    script = "import sys; sys.stderr.write('you\\u2019re')"
+    assert run([*python, "-c", script], timeout=30).stderr == "you\u2019re"
 
 
 @pytest.mark.parametrize("video_id", ["", "--exec=calc", "a" * 12, "abc/../defg", VIDEO + "\n"])
