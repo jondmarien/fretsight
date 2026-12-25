@@ -58,11 +58,11 @@ class AnalysisPipeline:
         if job.lease.kind == "analyze" and is_silent(audio.path):
             raise StageError("no_audio", "This recording is silent.")
         stems = self._separate(job, audio, records)
-        tracks = _tracks(audio, stems)
         song = None
-        if job.lease.kind == "analyze":
-            song = self._analyze(job, audio, stems, records)
-        job.publish(tracks, job.stage("finish"))
+        with job.encoding(_tracks(audio, stems)) as publish:
+            if job.lease.kind == "analyze":
+                song = self._analyze(job, audio, stems, records)
+            publish(job.stage("finish"))
         return song
 
     def _separate(self, job: Job, audio: Audio, records: StageLog) -> Stems:

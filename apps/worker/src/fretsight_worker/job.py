@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import contextlib
 import os
-from collections.abc import Mapping
+import threading
+from collections.abc import Callable, Generator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,7 +18,7 @@ from fretsight_worker.client import ApiClient, ApiRejected
 from fretsight_worker.contracts import Lease, SongAnalysis
 from fretsight_worker.media import Media, wav_frames
 from fretsight_worker.progress import JobProgress
-from fretsight_worker.types import Audio, Report, StageError
+from fretsight_worker.types import Audio, JobCancelled, Report, StageError
 
 
 @dataclass(frozen=True)
@@ -80,17 +81,41 @@ class Job:
 
     def publish(self, tracks: Mapping[str, Path], report: Report) -> None:
         """Encode and upload every track, all cut to the length of `original`."""
+        with self.encoding(tracks) as publish:
+            publish(report)
+
+    @contextlib.contextmanager
+    def encoding(self, tracks: Mapping[str, Path]) -> Generator[Callable[[Report], None]]:
+        """Encode the tracks while the block does other work. Call the result to upload them."""
         frames = wav_frames(tracks["original"])
         encoded = {kind: self.folder / f"{kind}.m4a" for kind in tracks}
+        abandoned = threading.Event()
+
+        def check() -> None:
+            self.check()
+            if abandoned.is_set():
+                raise JobCancelled("the song failed")
+
         # The AAC encoder uses one core per file, so encoding side by side saves real time.
         with ThreadPoolExecutor(max_workers=min(len(tracks), os.cpu_count() or 1)) as pool:
             running = [
-                pool.submit(self.media.encode, wav, encoded[kind], frames=frames, check=self.check)
+                pool.submit(self.media.encode, wav, encoded[kind], frames=frames, check=check)
                 for kind, wav in tracks.items()
             ]
-            for done, encoding in enumerate(running, start=1):
-                encoding.result()
-                report(0.7 * done / len(running))
+
+            def publish(report: Report) -> None:
+                for done, encoding in enumerate(running, start=1):
+                    encoding.result()
+                    report(0.7 * done / len(running))
+                self._upload(encoded, report)
+
+            try:
+                yield publish
+            except BaseException:
+                abandoned.set()  # Leaving the pool waits for ffmpeg, so stop it.
+                raise
+
+    def _upload(self, encoded: Mapping[str, Path], report: Report) -> None:
         for index, (kind, path) in enumerate(encoded.items()):
             share = 0.3 / len(encoded)
             upload = part_of(report, 0.7 + index * share, 0.7 + (index + 1) * share)
