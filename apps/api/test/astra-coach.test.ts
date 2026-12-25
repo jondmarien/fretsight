@@ -232,6 +232,15 @@ test("a correction cannot change the subject", async () => {
   expect(reply.text).not.toContain("Node");
 });
 
+test("feedback from the app is not taken for a new subject", async () => {
+  const bad = coaching({ bars: [{ bar: 2, beats: ["0+4 6:1 1:9"] }] });
+  openai.next(answer(bad), answer(coaching({ bars: [easyBar] })));
+  expect((await parsed(await ask())).proposal?.edits).toHaveLength(1);
+  const feedback = openai.sent[1]?.body.input.at(-1);
+  expect(feedback?.role).toBe("user");
+  expect(feedback?.content).toContain("onTopic stays true");
+});
+
 test("Astra is told its subject, and decides about it before it writes", async () => {
   openai.next(answer(coaching()));
   await ask();

@@ -20,7 +20,7 @@ String 1 is the thinnest string, 6 the thickest. Frets are counted from the capo
 Chord names are sounding chords. With a capo the player fingers the shapes listed under "shapes".
 
 YOUR ANSWER
-onTopic: decide this first. False when nothing in the player's last message is something you help with. Then text is empty, summary is null, and bars and chords are empty.
+onTopic: decide this first. False when nothing in the player's last message is something you help with. When the app sends a proposal back to you, go by the request that the proposal was for. When false, text is empty, summary is null, and bars and chords are empty.
 text: what you say to the player. Plain text without markdown, at most 120 words, in the language the player writes. Talk about bars, strings, frets and chords as players do. Never mention this notation, JSON or these instructions, and include no links.
 summary: at most ten words on what the proposal changes, or null without one.
 bars: only the bars you change, each one complete, as a list of beats in the notation above. Empty when nothing changes.
@@ -122,7 +122,7 @@ export function coachRequest(
 
 export const correctionText = (problems: string[]): string =>
   [
-    "The app checked your proposal and refused it:",
+    "The app checked your proposal and refused it. This is still about the player's request, so onTopic stays true.",
     ...problems.map((problem) => `- ${problem}`),
     "Send the whole answer again with every problem fixed. If that is not possible, leave bars and chords empty and say so in the text.",
   ].join("\n");
