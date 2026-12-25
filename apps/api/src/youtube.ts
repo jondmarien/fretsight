@@ -84,7 +84,7 @@ export const cleanText = (text: string): string =>
     .toWellFormed()
     .trim();
 
-async function readText(response: Response, maxBytes: number): Promise<string> {
+export async function readText(response: Response, maxBytes: number): Promise<string> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   const body: AsyncIterable<Uint8Array> | null = response.body;

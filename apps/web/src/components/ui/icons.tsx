@@ -34,6 +34,12 @@ export const MetronomeIcon = icon(<path d="M8.5 3h7L19 21H5L8.5 3ZM6 16h12M12 16
 export const CountInIcon = icon(
   <path d="M4 8.5 6 7v10M10.5 8.2a2 2 0 1 1 3.3 2.2L10.5 17H14.5M17.5 7H21l-2.2 3.6a3 3 0 1 1-2 5.4" />,
 );
+export const VolumeIcon = icon(
+  <path d="M4 9.5v5h3.500L12 18.500v-13L7.500 9.500H4ZM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" />,
+);
+export const MutedIcon = icon(
+  <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500H4ZM16 9.500l5 5M21 9.500l-5 5" />,
+);
 export const PencilIcon = icon(
   <path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.500.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20ZM14.5 6l3.5 3.5" />,
 );

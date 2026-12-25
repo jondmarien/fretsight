@@ -44,6 +44,47 @@ test("changes speed and shows the simplified versions", async ({ songPage: page 
   await expect.poll(() => sheet.innerText()).not.toBe(picking);
 });
 
+test("keeps the volume, and mutes", async ({ songPage: page }) => {
+  const volume = page.getByTestId("volume");
+  await volume.fill("0.3");
+  await page.reload();
+  await expect(volume).toHaveValue("0.3");
+  await page.getByTestId("mute").click();
+  await expect(volume).toHaveValue("0");
+  await page.getByTestId("mute").click();
+  await expect(volume).toHaveValue("0.3");
+});
+
+test("puts the words between the lines of music, only when asked", async ({ songPage: page }) => {
+  let asked = 0;
+  let lines = [
+    { atMs: 0, text: "made up words" },
+    { atMs: 4_000, text: "to sing along" },
+  ];
+  await page.route(/\/api\/songs\/[\w-]+\/lyrics$/, (route) => {
+    asked++;
+    return route.fulfill({ json: { lines } });
+  });
+  await page.reload();
+  await scoreReady(page);
+  expect(asked).toBe(0);
+
+  const sheet = page.getByTestId("score-sheet");
+  const height = (await sheet.boundingBox())!.height;
+  await page.getByTestId("lyrics-toggle").click();
+  const words = page.getByTestId("lyrics");
+  await expect(words).toContainText("made up words");
+  await expect.poll(async () => (await sheet.boundingBox())!.height).toBeGreaterThan(height);
+  await expect(words.locator("[data-now]").first()).toContainText("made");
+
+  // The choice is kept, and a song without words says so.
+  lines = [];
+  await page.reload();
+  await expect(page.getByTestId("lyrics-note")).toBeVisible();
+  await page.getByTestId("lyrics-toggle").click();
+  await expect(page.getByTestId("lyrics-note")).toHaveCount(0);
+});
+
 interface Chord {
   id: string;
   tick: number;

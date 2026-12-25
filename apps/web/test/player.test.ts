@@ -22,6 +22,8 @@ let media: Map<TrackKind, FakeMedia>;
 let clicks: number[];
 let plucks: { at: number; midi: number; seconds: number }[];
 let closed: number;
+/** Of the clicks and the tab sound. */
+let ownVolume: number;
 let player: Player;
 
 function build(sources: Source[]): Player {
@@ -42,7 +44,11 @@ function build(sources: Source[]): Player {
   const created = new Player({
     sources,
     durationMs: DURATION_S * 1000,
-    output: { resume: () => Promise.resolve(), close: () => void closed++ },
+    output: {
+      resume: () => Promise.resolve(),
+      close: () => void closed++,
+      setVolume: (volume) => void (ownVolume = volume),
+    },
     clicks: sink,
     strings,
     createDeck: (kind) =>
@@ -389,4 +395,14 @@ test("leaving the song closes the click sound and destroys YouTube once", () => 
   unmount();
   expect(closed).toBe(1);
   expect(youtube.destroyed).toBe(1);
+});
+
+test("one volume for the recording, YouTube, the clicks and the tab sound", () => {
+  player = build(["original", "youtube"]);
+  player.setVolume(0.4);
+  expect([media.get("original")?.volume, ownVolume]).toEqual([0.4, 0.4]);
+  player.setVolume(7);
+  expect(player.state.get().volume).toBe(1);
+  player.setVolume(0);
+  expect([media.get("original")?.volume, ownVolume]).toEqual([0, 0]);
 });

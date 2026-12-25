@@ -36,7 +36,7 @@ export function createStringSink(output: AudioOutput): StringSink {
       level.gain.setValueAtTime(LEVEL, start);
       level.gain.setValueAtTime(LEVEL, end);
       level.gain.linearRampToValueAtTime(0, end + RELEASE_S);
-      source.connect(level).connect(context.destination);
+      source.connect(level).connect(output.destination());
       const voice = { source, level, at: start };
       source.onended = () => {
         pending.delete(voice);

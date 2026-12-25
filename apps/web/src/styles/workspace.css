@@ -283,10 +283,60 @@
     color: var(--ink-soft);
   }
 
+  /* The words, between the lines of music. */
+  .lyrics {
+    position: absolute;
+    inset: 0;
+    color: #6f6455;
+    font-size: calc(var(--scale) * 0.875rem);
+    line-height: 1.25;
+    pointer-events: none;
+  }
+  .lyrics > span {
+    position: absolute;
+    padding-right: 0.5em;
+  }
+  .lyrics > span[data-now] {
+    color: #2b251e;
+    font-weight: 700;
+  }
+  .lyrics-toggle {
+    margin-left: auto;
+  }
+  .lyrics-toggle[aria-pressed="true"] {
+    background: var(--now);
+    color: var(--on-now);
+  }
+  .lyrics-note {
+    padding: 0.5rem 1rem;
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+  }
+
   /* Player. */
   .transport {
     display: grid;
     gap: 0.625rem;
+  }
+  .transport-top {
+    display: flex;
+    align-items: end;
+    gap: 0.75rem;
+  }
+  .transport-top > .scrubber {
+    min-width: 0;
+    flex: 1;
+  }
+  .volume {
+    display: flex;
+    align-items: center;
+    /* Level with the line of the song, which sits below the section names. */
+    margin-bottom: -0.625rem;
+  }
+  .volume > input {
+    width: 6.5rem;
+    accent-color: var(--now);
+    cursor: pointer;
   }
   .transport-row {
     display: grid;
@@ -728,6 +778,10 @@
       position: absolute;
       top: 0;
       right: 0;
+    }
+    /* The line of the song needs the width, and a phone has volume buttons. */
+    .volume > input {
+      display: none;
     }
     /* Two rows: play and speed, then what to hear and the practice switches. */
     .transport-row {

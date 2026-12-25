@@ -17,6 +17,7 @@ import {
 import { useWorkspace } from "./context.ts";
 import { LoopEditor } from "./loop-editor.tsx";
 import { Scrubber } from "./scrubber.tsx";
+import { VolumeControl } from "./volume.tsx";
 
 export const SOURCE_NAMES: Record<Source, string> = {
   original: "Original",
@@ -43,7 +44,10 @@ export function Transport() {
   return (
     <section className="transport" aria-label="Player" data-testid="transport">
       {looping ? <LoopEditor /> : null}
-      <Scrubber disabled={disabled} />
+      <div className="transport-top">
+        <Scrubber disabled={disabled} />
+        <VolumeControl player={player} disabled={disabled} />
+      </div>
       <div className="transport-row">
         <SourcePicker player={player} />
         <PlayControls player={player} disabled={disabled} />

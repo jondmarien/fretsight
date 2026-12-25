@@ -42,6 +42,7 @@ export const ErrorCodeSchema = z.enum([
   "audio_expired",
   "youtube_unavailable",
   "youtube_blocked",
+  "lyrics_unavailable",
   "ytdlp_disabled",
   "too_long",
   "no_audio",
@@ -95,6 +96,15 @@ export const SongSummarySchema = z.object({
   createdAt: z.int(),
   updatedAt: z.int(),
 });
+
+export const LyricLineSchema = z.object({
+  /** On the clock of the recording. A line lasts until the next one starts. */
+  atMs: z.number().min(0),
+  /** Empty where the singing stops for a while. */
+  text: z.string(),
+});
+/** Empty when nobody has written down this song yet. */
+export const LyricsSchema = z.object({ lines: z.array(LyricLineSchema) });
 
 export const AstraRunSchema = z.object({
   outcome: z.enum(["used", "failed", "over_cap"]),
@@ -245,6 +255,8 @@ export type SongSummary = z.infer<typeof SongSummarySchema>;
 export type SongDetail = z.infer<typeof SongDetailSchema>;
 export type SharedSong = z.infer<typeof SharedSongSchema>;
 export type ServerConfig = z.infer<typeof ServerConfigSchema>;
+export type LyricLine = z.infer<typeof LyricLineSchema>;
+export type Lyrics = z.infer<typeof LyricsSchema>;
 export type AstraRun = z.infer<typeof AstraRunSchema>;
 export type AstraStatus = z.infer<typeof AstraStatusSchema>;
 export type SaveAstraKey = z.infer<typeof SaveAstraKeySchema>;

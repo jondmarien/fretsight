@@ -20,7 +20,7 @@ export function createClickSink(output: AudioOutput): ClickSink {
       level.gain.setValueAtTime(0, start);
       level.gain.linearRampToValueAtTime(accent ? 0.7 : 0.42, start + 0.001);
       level.gain.exponentialRampToValueAtTime(0.0001, start + CLICK_S);
-      tone.connect(level).connect(ctx.destination);
+      tone.connect(level).connect(output.destination());
       tone.onended = () => {
         pending.delete(tone);
         level.disconnect();
