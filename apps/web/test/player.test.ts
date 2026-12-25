@@ -2,6 +2,7 @@ import type { TrackKind } from "@fretsight/schema";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { ClickSink } from "../src/lib/player/metronome.ts";
 import { clampRate, Player, type Source } from "../src/lib/player/player.ts";
+import type { TrainerPlan } from "../src/lib/player/trainer.ts";
 import type { StringSink } from "../src/lib/player/tab-sound.ts";
 import { TrackDeck } from "../src/lib/player/track-deck.ts";
 import {
@@ -163,6 +164,28 @@ describe("count-in", () => {
     expect(player.positionMs).toBeGreaterThan(4000);
   });
 
+  test("a jump right before it does not swallow its clicks", async () => {
+    player.setCountIn(true);
+    player.seek(4000);
+    void player.play();
+    await time.advance(200);
+    expect(clicks).toHaveLength(4);
+  });
+
+  test("choosing another source while it counts does not stop the music", async () => {
+    player.setCountIn(true);
+    for (const source of ["instrumental", "youtube", "original"] as const) {
+      void player.play();
+      await time.advance(300);
+      void player.setSource(source);
+      if (source === "youtube") player.mountYouTube(new FakeYouTube());
+      await time.advance(300);
+      expect(state()).toMatchObject({ counting: null, playing: true, source });
+      player.pause();
+      await time.advance(50);
+    }
+  });
+
   test("pressing play again while counting stops it, silently", async () => {
     player.setCountIn(true);
     void player.play();
@@ -172,6 +195,156 @@ describe("count-in", () => {
     expect(clicks.every((at) => at <= time.nowMs / 1000)).toBe(true);
     await time.advance(3000);
     expect(state().playing).toBe(false);
+  });
+});
+
+describe("speed trainer", () => {
+  const plan: TrainerPlan = { kind: "build", from: 100, to: 125, step: 25, rounds: 2 };
+  const round = () => state().trainer?.round;
+  /** One bar of two seconds, and a little more for each start and seek. */
+  const ROUND_MS = 2200;
+
+  async function train(loop = { startBar: 1, endBar: 2 }, chosen = plan): Promise<void> {
+    player.setLoop(loop);
+    await time.advance(100);
+    player.startTrainer(chosen);
+    await time.advance(100);
+  }
+
+  test("changes the speed after the chosen number of rounds, and then stays", async () => {
+    await train();
+    void player.play();
+    expect(state()).toMatchObject({ rate: 1, trainer: { plan, round: 0 } });
+    await time.advance(ROUND_MS);
+    expect(state()).toMatchObject({ rate: 1, trainer: { round: 1 } });
+    await time.advance(ROUND_MS);
+    expect(state()).toMatchObject({ rate: 1.25, trainer: { round: 2 }, playing: true });
+    expect(media.get("original")?.playbackRate).toBe(1.25);
+    await time.advance(3 * ROUND_MS);
+    expect(state()).toMatchObject({ rate: 1.25, playing: true });
+    expect(round()).toBeGreaterThanOrEqual(5);
+  });
+
+  test("starts at the beginning of the loop, wherever you are", async () => {
+    player.setLoop({ startBar: 1, endBar: 2 });
+    player.seek(9000);
+    await time.advance(100);
+    player.startTrainer({ ...plan, from: 75 });
+    expect(player.positionMs).toBe(2000);
+    expect(state().rate).toBe(0.75);
+  });
+
+  test("needs a loop", () => {
+    player.startTrainer(plan);
+    expect(state().trainer).toBeNull();
+  });
+
+  test("a pause keeps the round, and a jump back is not a round", async () => {
+    await train();
+    void player.play();
+    await time.advance(ROUND_MS + 500);
+    player.pause();
+    await time.advance(200);
+    void player.play();
+    await time.advance(300);
+    player.seek(2000);
+    await time.advance(500);
+    expect(round()).toBe(1);
+  });
+
+  test("a loop at the end of the recording counts each round once", async () => {
+    await train({ startBar: 9, endBar: 10 });
+    void player.play();
+    await time.advance(500);
+    media.get("original")?.end();
+    await time.advance(300);
+    expect(round()).toBe(1);
+    expect(state().playing).toBe(true);
+    // Here the end of the loop is noticed first, and the recording reports its end right after.
+    await time.advance(1650);
+    while (round() === 1) await time.advance(1);
+    media.get("original")?.end();
+    await time.advance(300);
+    expect(round()).toBe(2);
+    expect(state().playing).toBe(true);
+  });
+
+  test("playing beyond the loop until the recording ends is not a round", async () => {
+    await train();
+    void player.play();
+    await time.advance(100);
+    player.seek(12_000);
+    await time.advance(500);
+    media.get("original")?.end();
+    await time.advance(300);
+    expect(round()).toBe(0);
+  });
+
+  test("ends with a speed set by hand and with the loop, and keeps the speed", async () => {
+    for (const end of [
+      () => player.setRate(0.9),
+      () => player.nudgeRate(1),
+      () => player.setLoop(null),
+      () => player.stopTrainer(),
+    ]) {
+      await train(undefined, { ...plan, from: 75 });
+      end();
+      expect(state().trainer).toBeNull();
+      expect(state().rate).not.toBe(1);
+    }
+  });
+
+  test("another range starts it again, and the same one does not", async () => {
+    await train(undefined, { ...plan, rounds: 1 });
+    void player.play();
+    await time.advance(ROUND_MS);
+    player.setLoop({ startBar: 1, endBar: 2 });
+    expect(state()).toMatchObject({ rate: 1.25, trainer: { round: 1 } });
+    player.setLoop({ startBar: 1, endBar: 3 });
+    expect(state()).toMatchObject({ rate: 1, trainer: { round: 0 } });
+  });
+
+  test("with count-in there is a bar of clicks at the new speed, only when that changes", async () => {
+    await train();
+    player.setCountIn(true);
+    void player.play();
+    await time.advance(2050 + ROUND_MS);
+    expect(state()).toMatchObject({ counting: null, playing: true, trainer: { round: 1 } });
+    clicks = [];
+    while (state().counting === null) await time.advance(1);
+    expect(state()).toMatchObject({ rate: 1.25, trainer: { round: 2 }, playing: false });
+    await time.advance(100);
+    expect(clicks).toHaveLength(4);
+    expect((clicks[1] ?? 0) - (clicks[0] ?? 0)).toBeCloseTo(0.4, 5);
+    await time.advance(1800);
+    expect(state()).toMatchObject({ counting: null, playing: true });
+    expect(player.positionMs).toBeLessThan(3000);
+  });
+
+  test("a pause during that count-in stays a pause", async () => {
+    await train(undefined, { ...plan, rounds: 1 });
+    void player.play();
+    await time.advance(500);
+    player.setCountIn(true);
+    while (state().counting === null) await time.advance(1);
+    await time.advance(100);
+    player.toggle();
+    await time.advance(3000);
+    expect(state()).toMatchObject({ counting: null, playing: false, trainer: { round: 1 } });
+    expect(clicks.every((at) => at <= time.nowMs / 1000)).toBe(true);
+  });
+
+  test("goes on after a change of source, at the speed the new one can play", async () => {
+    await train(undefined, { ...plan, from: 80, to: 125, step: 20, rounds: 1 });
+    void player.play();
+    await time.advance(500);
+    await player.setSource("youtube");
+    const youtube = new FakeYouTube();
+    player.mountYouTube(youtube);
+    expect(state()).toMatchObject({ rate: 0.75, playing: true, trainer: { round: 0 } });
+    await player.setSource("original");
+    await time.advance(200);
+    expect(state()).toMatchObject({ rate: 0.8, playing: true, trainer: { round: 0 } });
   });
 });
 
