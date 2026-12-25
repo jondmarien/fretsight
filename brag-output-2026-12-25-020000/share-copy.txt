@@ -1,0 +1,3 @@
+Drop a recording into Fretsight, follow the guitar tab, then mute the guitar and take its place. Sound on for the chorus to hear the same bar twice, first as written and then with the coach’s easier picking pattern.
+
+Open source and self-hosted at https://github.com/jondmarien/fretsight

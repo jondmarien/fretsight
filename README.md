@@ -1,8 +1,17 @@
 <div align="center">
 
-<a href="brag-output/brag.mp4?raw=true"><img alt="A 45 second tour of Fretsight: guitar strings turn into a tab, the app plays a song in time, takes the guitar out of the mix, and the coach writes an easier chorus" src="docs/readme/demo.webp" width="880" /></a>
+<a href="brag-output-2026-12-25-020000/brag.mp4?raw=true"><img alt="Fretsight turns a recording into guitar tab, mutes the guitar for practice, and compares the original chorus with the coach’s easier version." src="brag-output-2026-12-25-020000/demo.webp" width="880" /></a>
 
-**[Download it with sound](brag-output/brag.mp4?raw=true)** (45 seconds, 10 MB). The guitar you hear is the tab on screen.
+**[Download the demo with sound](brag-output-2026-12-25-020000/brag.mp4?raw=true)** (25 seconds, 6.6 MB) · [Full tour](brag-output/brag.mp4?raw=true) (45 seconds, 9.8 MB)
+
+Listen for the chorus at 0:17. You’ll hear the same bar twice, first as written and then with the coach’s easier picking pattern.
+
+<details>
+<summary>View the demo poster</summary>
+
+<a href="brag-output-2026-12-25-020000/brag.jpg"><img alt="Fretsight poster with the words “Hear a song. See how to play it.” above a bar of guitar tab." src="brag-output-2026-12-25-020000/brag.jpg" width="880" /></a>
+
+</details>
 
 # 🎸 Fretsight
 
