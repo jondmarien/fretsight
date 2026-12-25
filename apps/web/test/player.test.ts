@@ -95,6 +95,23 @@ class FakeYouTube implements Transport {
   }
 }
 
+/** Like the real one, which reports a jump at once, and the end of the video later. */
+class LateYouTube extends FakeYouTube {
+  readonly #late = new TransportListeners();
+  override seek(ms: number): void {
+    super.seek(ms);
+    this.#late.emit("seeked");
+  }
+  override subscribe(listener: (event: TransportEvent) => void): () => void {
+    const stops = [super.subscribe(listener), this.#late.subscribe(listener)];
+    return () => stops.forEach((stop) => stop());
+  }
+  end(): void {
+    this.#late.emit("pause");
+    this.#late.emit("ended");
+  }
+}
+
 beforeEach(async () => {
   time = new VirtualTime();
   media = new Map();
@@ -184,6 +201,35 @@ describe("count-in", () => {
       player.pause();
       await time.advance(50);
     }
+  });
+
+  describe("choosing a source that is still loading while it counts", () => {
+    beforeEach(async () => {
+      player.setCountIn(true);
+      void player.play();
+      await time.advance(300);
+      void player.setSource("instrumental");
+    });
+
+    test("play counts in once, without music on top of it", async () => {
+      void player.play();
+      await time.advance(500);
+      expect(state().playing).toBe(false);
+      expect(state().counting).not.toBeNull();
+    });
+
+    test("pause is a pause", async () => {
+      void player.play();
+      player.pause();
+      await time.advance(3000);
+      expect(state()).toMatchObject({ playing: false, counting: null });
+    });
+
+    test("another choice before it has loaded still ends in music", async () => {
+      void player.setSource("original");
+      await time.advance(500);
+      expect(state()).toMatchObject({ playing: true, source: "original" });
+    });
   });
 
   test("pressing play again while counting stops it, silently", async () => {
@@ -332,6 +378,54 @@ describe("speed trainer", () => {
     await time.advance(3000);
     expect(state()).toMatchObject({ counting: null, playing: false, trainer: { round: 1 } });
     expect(clicks.every((at) => at <= time.nowMs / 1000)).toBe(true);
+  });
+
+  test("on YouTube too, a loop at the end of the video counts each round once", async () => {
+    // The video says that it is over a moment after we have noticed the end of the loop.
+    const youtube = new LateYouTube();
+    await player.setSource("youtube");
+    player.mountYouTube(youtube);
+    await train({ startBar: 9, endBar: 10 });
+    void player.play();
+    youtube.positionMs = 19_990;
+    await time.advance(25);
+    youtube.positionMs = 20_000;
+    await time.advance(25);
+    expect(round()).toBe(1);
+    youtube.end();
+    await time.advance(25);
+    expect(round()).toBe(1);
+    expect(state().playing).toBe(true);
+  });
+
+  test("the end of the recording does not disturb the count-in before the next round", async () => {
+    await train({ startBar: 9, endBar: 10 }, { ...plan, rounds: 1 });
+    void player.play();
+    await time.advance(500);
+    player.setCountIn(true);
+    while (state().counting === null) await time.advance(1);
+    await time.advance(100);
+    const planned = [...clicks];
+    media.get("original")?.end();
+    await time.advance(100);
+    expect(round()).toBe(1);
+    expect(clicks).toEqual(planned);
+  });
+
+  test("starting it, or choosing another range, while the song plays counts in as well", async () => {
+    player.setLoop({ startBar: 1, endBar: 2 });
+    await time.advance(100);
+    void player.play();
+    await time.advance(300);
+    player.setCountIn(true);
+    player.startTrainer({ ...plan, from: 75 });
+    expect(state()).toMatchObject({ rate: 0.75, playing: false, counting: 1 });
+    expect(player.positionMs).toBe(2000);
+    await time.advance(3500);
+    expect(state()).toMatchObject({ playing: true, counting: null });
+    player.setLoop({ startBar: 3, endBar: 4 });
+    expect(state()).toMatchObject({ playing: false, counting: 1, trainer: { round: 0 } });
+    expect(player.positionMs).toBe(6000);
   });
 
   test("goes on after a change of source, at the speed the new one can play", async () => {

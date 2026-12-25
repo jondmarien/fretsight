@@ -26,6 +26,15 @@ test("the admin deletes audio, the song says so, and new audio brings it back", 
   await upload(page, `${title}.wav`);
   await scoreReady(page);
   const song = page.url();
+  // Practised somewhere in it, on another day.
+  const place = { positionMs: 9000, rate: 0.8, loop: { startBar: 1, endBar: 4 } };
+  await page.evaluate(
+    async ([url, body]) => {
+      const headers = { "content-type": "application/json" };
+      await fetch(url!, { method: "POST", headers, body: body! });
+    },
+    [`${song.replace("/songs/", "/api/songs/")}/practice`, JSON.stringify({ place, played: null })],
+  );
 
   await page.goto("/settings");
   await expect(page.getByTestId("storage-total")).toBeVisible();
@@ -46,6 +55,8 @@ test("the admin deletes audio, the song says so, and new audio brings it back", 
     .setInputFiles({ name: "again.wav", mimeType: "audio/wav", buffer: toneWav() });
   await expect(notice).toHaveCount(0);
   await expect(page.getByTestId("play")).toBeEnabled();
+  await expect(page.getByTestId("resume-notice")).toContainText("at 80%");
+  await expect(page.getByTestId("loop-to-value")).toHaveText("4");
 });
 
 test("somebody else sees neither the invites nor the storage", async ({ page, browser }) => {

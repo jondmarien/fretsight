@@ -45,9 +45,10 @@ export function useSavedPractice(
   const { data } = useQuery(practiceQuery(songId));
   const resumed = useRef(false);
   useEffect(() => {
-    if (!data || !player || resumed.current) return;
+    // Without audio there is nothing to go back to yet. Adding the file again brings a new player.
+    if (!data || !player || resumed.current || player.sources.length === 0) return;
     resumed.current = true;
-    if (player.sources.length > 0) session.resume(data.place);
+    session.resume(data.place);
   }, [data, player, session]);
   return data?.loops.filter((loop) => loop.endBar <= barCount) ?? NO_LOOPS;
 }

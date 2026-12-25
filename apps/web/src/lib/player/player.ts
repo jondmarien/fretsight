@@ -51,6 +51,8 @@ export const MAX_RATE = 1.25;
 export const RATE_STEP = 0.05;
 /** Short enough that a loop does not audibly overrun, long enough to cost nothing. */
 const TICK_MS = 20;
+/** A video reports its end a moment after we have seen that of the loop. */
+const SAME_END_S = 0.5;
 /** A seek that takes longer than this has got lost, for example because the source was changed. */
 const MAX_SEEK_S = 0.5;
 
@@ -88,6 +90,10 @@ export class Player {
   /** Where to resume when a source is not there yet. */
   #parkedMs = 0;
   #resumeWhenMounted = false;
+  /** Another track was chosen during a count-in, and the music should start once it is there. */
+  #playAfterSwitch = false;
+  /** When a round last ended, on the sink's clock. */
+  #roundEndedS = Number.NEGATIVE_INFINITY;
   /** Tells a finished source change whether a newer one has replaced it. */
   #switchId = 0;
   #destroyed = false;
@@ -145,6 +151,7 @@ export class Player {
   async play(): Promise<void> {
     const { playing, counting, countIn } = this.#store.get();
     if (playing || counting !== null) return;
+    this.#playAfterSwitch = false;
     if (!this.#active) {
       this.#resumeWhenMounted = true;
       return;
@@ -161,6 +168,7 @@ export class Player {
 
   pause(): void {
     this.#resumeWhenMounted = false;
+    this.#playAfterSwitch = false;
     this.#stopCountIn();
     this.#active?.pause();
   }
@@ -217,7 +225,7 @@ export class Player {
     const same = loop?.startBar === before?.startBar && loop?.endBar === before?.endBar;
     this.#store.patch({ loop });
     if (trainer && !loop) this.stopTrainer();
-    else if (trainer && !same) this.#train({ plan: trainer.plan, round: 0 });
+    else if (trainer && !same) return this.startTrainer(trainer.plan);
     this.#silence();
     const range = loop && rangeTimes(this.#timeline.bars, loop);
     if (!range) return;
@@ -227,11 +235,12 @@ export class Player {
 
   /** From the start of the loop, so that the first round is a whole one. */
   startTrainer(plan: TrainerPlan): void {
-    const { loop } = this.#store.get();
+    const { loop, playing, countIn } = this.#store.get();
     const range = loop && rangeTimes(this.#timeline.bars, loop);
     if (!range) return;
     this.#train({ plan, round: 0 });
-    this.seek(range.startMs);
+    if (playing && countIn) this.#countInAt(range.startMs);
+    else this.seek(range.startMs);
   }
 
   /** The speed stays as it is. */
@@ -267,7 +276,7 @@ export class Player {
     const state = this.#store.get();
     if (source === state.source && state.switchingTo === null) return;
     const id = ++this.#switchId;
-    const wasCounting = state.counting !== null;
+    this.#playAfterSwitch ||= state.counting !== null;
     this.#stopCountIn();
 
     if (this.#deck && this.#active === this.#deck && source !== "youtube") {
@@ -275,12 +284,15 @@ export class Player {
       const loaded = await this.#select(this.#deck, source, id);
       if (id === this.#switchId)
         this.#store.patch({ switchingTo: null, ...(loaded && { source }) });
-      if (loaded && wasCounting) await this.#startMedia();
+      if (id !== this.#switchId || !this.#playAfterSwitch) return;
+      this.#playAfterSwitch = false;
+      if (loaded) await this.#startMedia();
       return;
     }
 
     this.#park();
-    this.#resumeWhenMounted ||= wasCounting;
+    this.#resumeWhenMounted ||= this.#playAfterSwitch;
+    this.#playAfterSwitch = false;
     this.#store.patch({ source, switchingTo: null, ready: false, failed: false });
     if (source === "youtube") {
       if (this.#youtube) this.#activate(this.#youtube);
@@ -414,13 +426,15 @@ export class Player {
   }
 
   #onEnded(): void {
-    const { loop } = this.#store.get();
+    const { loop, counting } = this.#store.get();
+    // The next round is being counted in already.
+    if (counting !== null) return;
     const range = loop && rangeTimes(this.#timeline.bars, loop);
     this.#silence();
     if (range) {
-      // When a jump is under way, the end of the loop was noticed before that of the recording.
       const inside = this.#lastTickMs >= range.startMs - 50 && this.#lastTickMs < range.endMs;
-      if (inside && this.#seekingSinceS === null) this.#nextRound(range);
+      const isNew = this.#deps.clicks.now() - this.#roundEndedS > SAME_END_S;
+      if (inside && isNew) this.#nextRound(range);
       else this.#move(range.startMs);
       if (this.#store.get().counting === null) void this.#startMedia();
       return;
@@ -432,15 +446,20 @@ export class Player {
   /** The loop was played to its end. */
   #nextRound(range: TimeRange): void {
     const { trainer, rate, countIn } = this.#store.get();
+    this.#roundEndedS = this.#deps.clicks.now();
     if (trainer) this.#train({ plan: trainer.plan, round: trainer.round + 1 });
     const newSpeed = this.#store.get().rate !== rate;
-    if (newSpeed && countIn) {
-      this.#stopTicking();
-      this.#active?.pause();
-      this.#store.patch({ playing: false });
-      this.#move(range.startMs);
-      this.#startCountIn();
-    } else this.#move(range.startMs);
+    if (newSpeed && countIn) this.#countInAt(range.startMs);
+    else this.#move(range.startMs);
+  }
+
+  /** Stops the music and counts in from here. */
+  #countInAt(ms: number): void {
+    this.#stopTicking();
+    this.#active?.pause();
+    this.#store.patch({ playing: false });
+    this.#move(ms);
+    this.#startCountIn();
   }
 
   async #startMedia(): Promise<void> {

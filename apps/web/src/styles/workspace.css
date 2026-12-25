@@ -745,9 +745,6 @@
   }
 
   @media (max-width: 87.4375rem) {
-    .transport-row {
-      grid-template-columns: minmax(0, 1fr) auto auto;
-    }
     .practice-toggle > span {
       position: absolute;
       width: 1px;
@@ -758,6 +755,12 @@
     .practice-toggle {
       width: 3.25rem;
       padding: 0;
+    }
+  }
+
+  @media (max-width: 79.9375rem) {
+    .transport-row {
+      grid-template-columns: minmax(0, 1fr) auto auto;
     }
     .source-segments {
       display: none;

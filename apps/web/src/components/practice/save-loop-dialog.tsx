@@ -48,7 +48,7 @@ export function SaveLoopDialog({ songId, range, saved, onClose }: SaveLoopDialog
           defaultValue={saved?.name ?? bars.replace(/^b/, "B")}
           maxLength={60}
           required
-          autoFocus
+          data-autofocus
           onFocus={(event) => event.target.select()}
           data-testid="loop-name"
         />

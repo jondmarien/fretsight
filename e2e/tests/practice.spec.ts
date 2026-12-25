@@ -90,8 +90,10 @@ test("a loop can be saved with a name, picked again, renamed and deleted", async
   await loopBars(page, 2, 3);
   await page.getByTestId("save-loop").click();
   await expect(page.getByTestId("loop-name")).toHaveValue("Bars 2 to 3");
-  await page.getByTestId("loop-name").fill("Hard change");
-  await page.getByTestId("loop-save").click();
+  // Typed as people do: the name is ready to be written over, and Enter saves it.
+  await expect(page.getByTestId("loop-name")).toBeFocused();
+  await page.keyboard.type("Hard change");
+  await page.keyboard.press("Enter");
   await expect(page.getByTestId("save-loop-dialog")).toHaveCount(0);
   await expect(page.getByTestId("save-loop")).toHaveText("Edit loop");
 
@@ -220,5 +222,8 @@ test("no button of the player lies on top of another, at any width of a laptop",
     const forward = await page.getByTestId("bar-forward").boundingBox();
     const slower = await page.getByTestId("slower").boundingBox();
     expect(forward!.x + forward!.width).toBeLessThanOrEqual(slower!.x);
+    const source = await page.locator(".transport-source").boundingBox();
+    const back = await page.getByTestId("bar-back").boundingBox();
+    expect(source!.x + source!.width).toBeLessThanOrEqual(back!.x);
   }
 });
