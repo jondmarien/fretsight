@@ -118,6 +118,20 @@ test("a link becomes a queued song that the worker gets as a bare video id", asy
   expect(lease.source).toEqual({ type: "youtube", videoId: VIDEO_ID });
 });
 
+test.each([
+  ["mike. - Topic", "mike."],
+  ["Demo Channel", null],
+  ["Various Artists - Topic", null],
+])("the channel %p gives the artist %p", async (author_name, artist) => {
+  const fetcher = () => Promise.resolve(Response.json({ title: "backwoods", author_name }));
+  await using harness = await createHarness({ deps: { fetcher } });
+  const owner = await harness.client("a@example.com");
+  const url = `https://youtu.be/${VIDEO_ID}`;
+  const response = await owner.json("POST", "/api/songs/youtube", { url });
+  expect(await response.json()).toMatchObject({ title: "backwoods", artist });
+  expect((await harness.worker.lease()).artist).toBe(artist);
+});
+
 test("with yt-dlp off a link waits for audio, and adding a file starts the analysis", async () => {
   await using harness = await createHarness({ config: { ytdlpEnabled: false } });
   const owner = await harness.client("a@example.com");

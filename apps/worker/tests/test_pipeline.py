@@ -2,6 +2,7 @@
 
 import json
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,7 @@ from fretsight_worker.types import (
     BeatGrid,
     RawChord,
     RawNote,
+    StageError,
     Stages,
     Stems,
 )
@@ -101,8 +103,8 @@ def analyze(
     pipeline: dict[str, Any] | None = None,
     **api_behaviour: object,
 ) -> JobState:
-    time = np.arange(SECONDS * SAMPLE_RATE) / SAMPLE_RATE
-    tone = np.zeros_like(time) if quiet else 0.3 * np.sin(2 * np.pi * 196 * time)
+    at = np.arange(SECONDS * SAMPLE_RATE) / SAMPLE_RATE
+    tone = np.zeros_like(at) if quiet else 0.3 * np.sin(2 * np.pi * 196 * at)
     upload = tmp_path / "upload.wav"
     write_wav(upload, np.stack([tone, tone], axis=1))
     with running_api() as (api, url):
@@ -236,6 +238,41 @@ def test_a_separate_job_only_makes_tracks(tmp_path: Path) -> None:
     assert len(state.tracks) == 4
     assert state.stages == ["ingest", "separate", "finish"]
     assert chosen.notes.heard == []
+
+
+def test_tracks_are_encoded_while_the_models_listen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    encoding = threading.Event()
+    encode = Media.encode
+
+    def announced(self: Media, *args: Any, **options: Any) -> None:
+        encoding.set()
+        encode(self, *args, **options)
+
+    class Waiting(FakeNotes):
+        def transcribe(self, guitar: Audio, report) -> list[RawNote]:
+            assert encoding.wait(10), "the encoding waits for the notes"
+            return super().transcribe(guitar, report)
+
+    monkeypatch.setattr(Media, "encode", announced)
+    assert len(analyze(tmp_path, stages(notes=Waiting())).tracks) == 4
+
+
+def test_a_failed_song_stops_its_encoding(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def endless(self: Media, *_: object, check, **__: object) -> None:
+        while True:
+            check()
+            time.sleep(0.01)
+
+    class Failing(Fake):
+        def transcribe(self, guitar: Audio, report) -> list[RawNote]:
+            raise StageError("analysis_failed", "no notes today")
+
+    monkeypatch.setattr(Media, "encode", endless)
+    state = analyze(tmp_path, stages(notes=Failing()))
+    assert state.failed.message == "no notes today"
+    assert not state.tracks
 
 
 def test_silence_is_refused_before_the_long_work(tmp_path: Path) -> None:
