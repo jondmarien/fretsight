@@ -1,0 +1,228 @@
+<!doctype html><meta charset="utf-8" /><title>stage</title>
+<style>
+  @font-face {
+    font-family: Besley;
+    src: url(/assets/besley-latin-wght-normal-IX-hlgPH.woff2);
+    font-weight: 400 900;
+  }
+  @font-face {
+    font-family: Atkinson;
+    src: url(/assets/atkinson-hyperlegible-next-latin-wght-normal-BcXVPD7q.woff2);
+    font-weight: 200 800;
+  }
+  :root {
+    --dark: oklch(.215 .014 165);
+    --room: oklch(.915 .014 155);
+    --ink: oklch(.25 .022 165);
+    --cream: oklch(.955 .016 95);
+    --soft: oklch(.765 .018 125);
+    --now: oklch(.755 .165 58);
+    --onnow: oklch(.23 .035 55);
+    --paper: oklch(.975 .014 88);
+    --pink: oklch(.25 .018 60);
+    --blue: oklch(.3 .085 258);
+    --sky: oklch(.83 .085 250);
+  }
+  * {
+    margin: 0;
+    box-sizing: border-box;
+  }
+  html {
+    overflow: clip;
+  }
+  body {
+    width: 1920px;
+    height: 1080px;
+    overflow: clip;
+    background: var(--dark);
+    font-family: Atkinson;
+    color: var(--cream);
+    -webkit-font-smoothing: antialiased;
+  }
+  #bg,
+  #strings,
+  #card,
+  #shade,
+  #cap,
+  #over,
+  #hero,
+  #end {
+    position: absolute;
+  }
+  #bg {
+    inset: 0;
+  }
+  #card {
+    overflow: clip;
+    opacity: 0.9999;
+  }
+  #shade {
+    background: oklch(0.3 0.02 165);
+    box-shadow: 0 26px 80px oklch(0.1 0.01 165/0.45);
+  }
+  #card iframe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border: 0;
+    transform-origin: 0 0;
+    background: var(--room);
+  }
+  #cap {
+    left: 60px;
+    top: 0;
+    font-family: Besley;
+    font-weight: 650;
+    letter-spacing: -0.018em;
+  }
+  #cap .ln {
+    overflow: hidden;
+    padding: 0.08em 0.06em 0.2em 0;
+    margin-bottom: -0.16em;
+  }
+  #cap .ln > span {
+    display: block;
+    white-space: nowrap;
+  }
+  #cap em {
+    font-style: normal;
+    color: var(--hl, var(--now));
+  }
+  #hero {
+    left: 110px;
+    top: 84px;
+    font-family: Besley;
+    font-weight: 650;
+    font-size: 158px;
+    line-height: 1.16;
+    letter-spacing: -0.022em;
+  }
+  #strings {
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+  }
+  #ptr {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 54px;
+    height: 54px;
+    filter: drop-shadow(0 4px 8px oklch(0.1 0 0/0.45));
+  }
+  #ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    border: 7px solid var(--now);
+  }
+  #file {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    background: var(--now);
+    color: var(--onnow);
+    font-size: 34px;
+    font-weight: 650;
+    border-radius: 16px;
+    padding: 18px 28px 18px 22px;
+    box-shadow: 0 18px 40px oklch(0.1 0 0/0.35);
+    white-space: nowrap;
+  }
+  #end {
+    inset: 0;
+  }
+  #end .mark {
+    position: absolute;
+    left: 180px;
+    top: 232px;
+    width: 172px;
+    height: 172px;
+  }
+  #end .name {
+    position: absolute;
+    left: 392px;
+    top: 188px;
+    font-family: Besley;
+    font-weight: 650;
+    font-size: 208px;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+  }
+  #end .what {
+    position: absolute;
+    left: 184px;
+    top: 492px;
+    font-family: Besley;
+    font-weight: 550;
+    font-size: 66px;
+    letter-spacing: -0.01em;
+  }
+  #end .how {
+    position: absolute;
+    left: 184px;
+    top: 612px;
+    font-size: 46px;
+    color: var(--soft);
+  }
+  #end .url {
+    position: absolute;
+    left: 180px;
+    top: 778px;
+    font-size: 54px;
+    font-weight: 650;
+    background: var(--now);
+    color: var(--onnow);
+    border-radius: 18px;
+    padding: 18px 34px;
+  }
+</style>
+<div id="bg"></div>
+<svg id="strings" viewBox="0 0 1920 1080"></svg>
+<div id="hero">
+  <div id="h1">Hear a song.</div>
+  <div id="h2">See how to play it.</div>
+</div>
+<div id="shade"></div>
+<div id="card"></div>
+<div id="cap"></div>
+<div id="end">
+  <img class="mark" src="/icon.svg" />
+  <div class="name">Fretsight</div>
+  <div class="what">Hear a song. See how to play it.</div>
+  <div class="how">Open source. Self-hosted. Runs on a normal CPU.</div>
+  <div class="url">github.com/jondmarien/fretsight</div>
+</div>
+<div id="over">
+  <div id="file">
+    <svg
+      width="36"
+      height="36"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.2"
+    >
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" /></svg
+    >Porch Light.wav
+  </div>
+  <div id="ring"></div>
+  <svg id="ptr" viewBox="0 0 24 24">
+    <path
+      d="M4 2l15.5 11.2-7 .9 4 7.4-3.1 1.6-3.9-7.5L4 20z"
+      fill="#17211d"
+      stroke="#fffaf0"
+      stroke-width="1.7"
+      stroke-linejoin="round"
+    />
+  </svg>
+</div>
+<script src="/__brag/stage.js"></script>
