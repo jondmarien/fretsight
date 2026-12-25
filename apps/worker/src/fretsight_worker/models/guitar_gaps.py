@@ -243,7 +243,8 @@ def peaks(output: Frames, threshold: float, reach: int) -> tuple[NDArray[np.bool
     than the frames do.
     """
     found = output > threshold
-    padded = np.pad(output, ((reach, reach), (0, 0)), constant_values=np.inf)
+    # Nothing is known outside the recording, which must not hide a note right at its start.
+    padded = np.pad(output, ((reach, reach), (0, 0)), constant_values=-np.inf)
     count = len(output)
     at = lambda shift: padded[reach + shift : reach + shift + count]  # noqa: E731
     for step in range(reach):
