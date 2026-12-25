@@ -8,6 +8,7 @@ import type { CoachSession } from "../../lib/coach/session.ts";
 import type { Selection } from "../../lib/edit/selection.ts";
 import { failureMessage } from "../../lib/messages.ts";
 import { timelineOf } from "../../lib/player/song-timeline.ts";
+import { useOwnShapes } from "../../lib/own-shapes.ts";
 import { usePlayer } from "../../lib/player/use-player.ts";
 import type { BarRange } from "../../lib/player/loop.ts";
 import { saveLyricsOn, savedLyricsOn } from "../../lib/score/lyrics.ts";
@@ -28,6 +29,7 @@ import { HelpDialog } from "./help-dialog.tsx";
 import { NowPanel } from "./now-panel.tsx";
 import { ProblemBanner } from "./problem-banner.tsx";
 import { ScorePanel } from "./score-panel.tsx";
+import { ShapesDialog } from "./shapes-dialog.tsx";
 import { ShareDialog } from "./share-dialog.tsx";
 import { Transport } from "./transport.tsx";
 import { TuningDialog } from "./tuning-dialog.tsx";
@@ -64,6 +66,7 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
   /** On narrow screens only one of the two fits. */
   const [pane, setPane] = useState<Pane>("tab");
   const view = useRef<ScoreView | null>(null);
+  const { ownShapes, setOwnShape } = useOwnShapes(detail.id);
   const closeDialog = useCallback(() => setDialog(null), []);
   /** `picked` is the bar that was being edited, which is probably what the question is about. */
   const [coachPanel, setCoachPanel] = useState<{ picked: BarRange | null } | null>(null);
@@ -102,8 +105,23 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
         rearranging: detail.job?.kind === "rearrange",
         selection,
         select,
+        ownShapes,
+        setOwnShape,
       },
-    [detail, song, shown, preview, timeline, player, queue, arrangement, editing, selection],
+    [
+      detail,
+      song,
+      shown,
+      preview,
+      timeline,
+      player,
+      queue,
+      arrangement,
+      editing,
+      selection,
+      ownShapes,
+      setOwnShape,
+    ],
   );
   // The coach takes the place of the chord chart, and editing needs the chart. So it is one or the other.
   const toggleEdit = (): void => {
@@ -160,7 +178,7 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
                 onClose={() => setCoachPanel(null)}
               />
             ) : (
-              <ChordChart />
+              <ChordChart onShapes={() => setDialog("shapes")} />
             )}
           </div>
           <div className="workspace-score">
@@ -218,6 +236,7 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
       {dialog === "share" ? <ShareDialog onClose={closeDialog} /> : null}
       {dialog === "export" ? <ExportDialog view={view} onClose={closeDialog} /> : null}
       {dialog === "help" ? <HelpDialog onClose={closeDialog} /> : null}
+      {dialog === "shapes" ? <ShapesDialog onClose={closeDialog} /> : null}
       {dialog === "details" ? <DetailsDialog onClose={closeDialog} /> : null}
     </WorkspaceProvider>
   );

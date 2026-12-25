@@ -1,7 +1,8 @@
 import type { ChordEvent } from "@fretsight/schema";
 import { type CSSProperties, useMemo } from "react";
 import { beatsUntil, chordTrack, nextChangeAfter, spanIndexAt } from "../../lib/chord-track.ts";
-import { shapeFor, shownSymbol, symbolWidth } from "../../lib/chords.ts";
+import { shownSymbol, symbolWidth } from "../../lib/chords.ts";
+import { shapeToHold } from "../../lib/own-shapes.ts";
 import { useNow } from "../../lib/player/use-player.ts";
 import { useStore } from "../../lib/use-store.ts";
 import { ChordDiagram } from "../ui/chord-diagram.tsx";
@@ -53,8 +54,8 @@ export function NowPanel() {
 }
 
 function Chord({ chord }: { chord: ChordEvent }) {
-  const { shown } = useWorkspace();
-  const shape = shapeFor(shown, chord);
+  const { shown, ownShapes } = useWorkspace();
+  const { shape, own } = shapeToHold(shown, ownShapes, chord);
   const symbol = shownSymbol(shown, chord.symbol);
   return (
     <>
@@ -64,7 +65,14 @@ function Chord({ chord }: { chord: ChordEvent }) {
       >
         <ChordName symbol={symbol} />
       </span>
-      {shape ? <ChordDiagram shape={shape} className="now-diagram" /> : null}
+      {shape && own ? (
+        <span className="now-shape" title="Chosen by you. The song uses another shape.">
+          <ChordDiagram shape={shape} className="now-diagram" />
+          <span className="own-shape">Your shape</span>
+        </span>
+      ) : shape ? (
+        <ChordDiagram shape={shape} className="now-diagram" />
+      ) : null}
     </>
   );
 }

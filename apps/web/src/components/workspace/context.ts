@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 import type { Preview } from "../coach/use-coach.ts";
 import type { EditQueue } from "../../lib/edit/edit-queue.ts";
 import type { Selection } from "../../lib/edit/selection.ts";
+import type { OwnShapes } from "../../lib/own-shapes.ts";
 import type { Player } from "../../lib/player/player.ts";
 import type { Timeline } from "../../lib/player/timeline.ts";
 
@@ -22,6 +23,9 @@ export interface Workspace {
   rearranging: boolean;
   selection: Selection | null;
   select: (selection: Selection | null) => void;
+  ownShapes: OwnShapes;
+  /** Null goes back to the shape of the song. */
+  setOwnShape: (symbol: string, shape: OwnShapes[string] | null) => void;
 }
 
 const WorkspaceContext = createContext<Workspace | null>(null);

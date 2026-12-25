@@ -12,7 +12,7 @@ import {
 import { ThemeButton } from "../ui/theme-button.tsx";
 import { useWorkspace } from "./context.ts";
 
-export type OpenDialog = "tuning" | "share" | "export" | "help" | "details";
+export type OpenDialog = "tuning" | "share" | "export" | "help" | "details" | "shapes";
 
 interface WorkspaceHeaderProps {
   onOpen: (dialog: OpenDialog) => void;
