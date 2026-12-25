@@ -62,6 +62,18 @@ def test_ghost_notes_are_removed() -> None:
     assert remove_ghosts([*real, *ghosts]) == real
 
 
+def test_a_faint_octave_high_up_does_not_drag_the_hand_there() -> None:
+    # From a real song: a D#m barre at fret 6, and the octave that moved all of it to fret 11.
+    barre = [raw(0, 51, confidence=0.62), raw(0, 66, confidence=0.49)]
+    assert remove_ghosts([*barre, raw(0, 78, confidence=0.42)]) == barre
+    # The same distance lower down is a normal doubled chord note, and a louder one is a melody.
+    for real in (
+        [raw(0, 58, confidence=0.55), raw(0, 70, confidence=0.42)],
+        [raw(0, 66, confidence=0.49), raw(0, 78, confidence=0.6)],
+    ):
+        assert remove_ghosts(real) == real
+
+
 def test_a_quiet_recording_keeps_its_notes() -> None:
     quiet = [raw(i * 250, 50 + i, confidence=0.2) for i in range(8)]
     assert len(remove_ghosts(quiet)) == 8

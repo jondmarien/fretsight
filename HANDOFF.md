@@ -27,13 +27,13 @@ Signing in with browser cookies is the usual answer, but it can get the Google a
 ## To look into: is the tab right?
 Jon likes the result but has not checked it note by note. Do these with Jon and the recording, not by guessing.
 - **Tuning: settled.** Jon played "backwoods" both ways: standard tuning without a capo is right, and a half step down sounds wrong. Chordify hears the same chords (F#, A#m, D#m, B). So `starting_setup` in `apps/worker/src/fretsight_worker/music/suggest.py` was right to prefer standard, although a half step down scores higher (73.7 against 67.4). Do not loosen it: that also brings back unneeded capos, which were tuned from 38% down to 23% on GuitarSet.
-- **Impossible jumps.** Bar 22 goes from fret 8 to 16 and 18 and back within a beat, and bars 34 and 35 jump to frets 9 to 13. *Guess:* wrong octaves, or another instrument left in the separated guitar.
+- **Impossible jumps: fixed.** Faint octave overtones were read as notes and pulled the whole hand up the neck. See `_HIGH_UP` in `apps/worker/src/fretsight_worker/music/quantize.py`. The highest fret in "backwoods" went from 18 to 9, with 8 of 1161 notes removed.
 - **Tempo.** 71 BPM. Chordify says 143, the same beat counted twice as fast. `ghost` has the same pattern at 77 BPM, so a rule that doubles one would likely double both. Left as it is.
 - **A second song,** `ghost`, came out as drop D with capo 1, has no fret above 5, and Jon played along with it without trouble.
 - **Sections.** The song is nearly all "Part A" with one line of "Part B".
 - Then run the same song with Astra on and compare.
 
-Any change to `music/` must be scored on GuitarSet before and after. Last result, 60 takes without Astra: notes F1 0.804, chord root 0.833, same string 0.537, standard without capo 0.767.
+Any change to `music/` must be scored on GuitarSet before and after. Last result, 60 takes without Astra: notes F1 0.808, chord root 0.833, same string 0.565, standard without capo 0.767.
 
 ## Never tried yet
 Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Modal.

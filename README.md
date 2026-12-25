@@ -226,8 +226,8 @@ Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780)
 | --- | --- | --- |
 | Right chord root | 83% | 93% (87% without, on the same ones) |
 | Major or minor right | 89% | 96% (92% without) |
-| Notes: pitch and timing (F1) | 0.80 | 0.80 |
-| Same string as the player, for the right notes | 54% | not compared |
+| Notes: pitch and timing (F1) | 0.81 | 0.80 |
+| Same string as the player, for the right notes | 56% | not compared |
 
 - **The string is a choice, not a mistake.** We prefer open positions. The players often sat around frets 6 to 10, so the same notes land elsewhere.
 - **Capos are guesses.** None of these recordings used one, and Fretsight still started 23% of them with a capo or another tuning, mostly in keys like Eb. One click changes it.
