@@ -22,7 +22,7 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 [![Platforms](https://img.shields.io/badge/runs_on-Windows_%C2%B7_Linux_%C2%B7_Apple_Silicon-2b6cb0)](#-quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
+[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [Backups](#-backups) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
 
 </div>
 
@@ -56,6 +56,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - [Finger placements and other shapes](#-finger-placements-and-other-shapes)
 - [YouTube links](#-youtube-links)
 - [Tuner](#-tuner)
+- [Backups](#-backups)
 - [Non-negotiables](#-non-negotiables)
 - [FAQ / troubleshooting](#-faq--troubleshooting)
 - [Status & roadmap](#-status--roadmap)
@@ -324,6 +325,68 @@ When YouTube refuses, Fretsight can try once more with the YouTube sign-in of th
 - If a string is far off, press its button first, so that it is not taken for its neighbour.
 - The sound stays in your browser. Nothing is recorded or sent.
 - Browsers only allow the microphone on `https` pages and on `localhost`.
+
+## 💾 Backups
+
+Everything is in one folder on one disk: accounts, songs, edits and audio. This makes a copy, also while Fretsight is running:
+
+```bash
+bun scripts/backup.ts
+```
+
+It lands in `backups`, in a folder of its own with the date. Name another place to put it there, for example on a USB drive: `bun scripts/backup.ts E:\fretsight`. Add `--no-audio` for a small one with only the tabs. Its songs ask for the recording again after a restore.
+
+To go back, stop Fretsight and name the backup:
+
+```bash
+bun scripts/restore.ts backups/fretsight-2026-12-25-073512
+```
+
+- **Nothing is deleted.** What was there before is moved to a folder called `before-restore-…` in `data`. Delete it when you no longer need it.
+- **Checked first.** A damaged or incomplete backup, or one from a newer version, is refused before anything changes. So is a restore while Fretsight is running.
+- **Keep your `.env` file too.** It is not in the backup. Without its `SECRETS_KEY`, saved OpenAI keys have to be entered again. Everything else works.
+- **Treat a backup like a password.** It holds everybody's songs and password hashes. It holds no sign-ins, so everybody signs in again after a restore.
+- **It brings back everything as it was,** also old passwords, and share links you have stopped since. Only what Astra has cost stays counted, because OpenAI bills it all the same.
+- **Nothing happens by itself.** Make a backup before an update, and keep one on another disk.
+
+<details>
+<summary><b>With Docker</b></summary>
+
+Make a backup, and copy it out of Docker:
+
+```bash
+docker compose exec app bun apps/api/src/cli.ts backup /data/backups
+```
+
+```bash
+docker compose cp app:/data/backups/. ./backups
+```
+
+To restore one, stop the app, put in the name of the backup, and start it again:
+
+```bash
+docker compose stop app
+```
+
+```bash
+docker compose run --rm app bun apps/api/src/cli.ts restore /data/backups/fretsight-2026-12-25-073512
+```
+
+```bash
+docker compose up -d
+```
+
+On a new computer, start Fretsight once with `docker compose up -d`. Then copy the backups in, and hand them to the app's user, before you restore as above:
+
+```bash
+docker compose cp ./backups/. app:/data/backups
+```
+
+```bash
+docker compose run --rm --user root --cap-add CHOWN --cap-add DAC_READ_SEARCH app chown -R bun:bun /data/backups
+```
+
+</details>
 
 ## 🔒 Non-negotiables
 
