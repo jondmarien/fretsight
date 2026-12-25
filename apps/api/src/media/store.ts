@@ -7,7 +7,7 @@ import { HttpError } from "../errors.ts";
 /** `src` is whatever a user sent and is only ever given to the worker. `m4a` is a worker's track. */
 export type MediaType = "src" | "m4a";
 
-const FILE_NAME = /^[0-9a-f]{32}\.(src|m4a)$/;
+export const FILE_NAME = /^[0-9a-f]{32}\.(src|m4a)$/;
 /** What Windows reports while someone still has the file open, for example a running download. */
 const FILE_BUSY = new Set(["EBUSY", "EPERM", "EACCES"]);
 const UNLINK_DELAYS_MS = [50, 150, 400];
