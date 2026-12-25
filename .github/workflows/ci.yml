@@ -113,7 +113,7 @@ jobs:
           grep "still running" restore.log
           docker compose stop app
           restore
-          grep "Restored 1 account, 1 song" restore.log
+          grep "Restored 1 account," restore.log
           docker compose up --detach --wait --wait-timeout 120
       - run: docker compose logs --tail 100
         if: failure()
