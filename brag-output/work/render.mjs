@@ -9,6 +9,22 @@ const FPS = 60,
   N = FPS * DUR,
   DATA = JSON.parse(readFileSync(HERE + "data.json"));
 
+/** Starts ffmpeg. `ended` fails when ffmpeg does, so that no half a video looks like a whole one. */
+function ffmpeg(args, input = "ignore") {
+  const child = spawn("ffmpeg", ["-v", "error", "-y", ...args], {
+    stdio: [input, "inherit", "inherit"],
+  });
+  const ended = new Promise((ok, fail) => {
+    child.on("error", fail);
+    child.on("close", (code, signal) =>
+      code === 0 ? ok() : fail(new Error(`ffmpeg failed (${signal ?? code}) for ${args.at(-1)}`)),
+    );
+  });
+  ended.catch(() => {}); // it is waited for later
+  child.stdin?.on("error", () => {}); // `ended` says why
+  return { stdin: child.stdin, ended };
+}
+
 async function stage() {
   const { browser, context } = await open();
   const id = await newSong(context);
@@ -72,41 +88,35 @@ if (mode === "still") {
     const a = A + Math.round(((Z - A) * w) / W),
       b = A + Math.round(((Z - A) * (w + 1)) / W),
       s = await stage();
-    if (a) await s.go(0, a - 1);
-    const ff = spawn(
-      "ffmpeg",
-      [
-        "-v",
-        "error",
-        "-y",
-        "-f",
-        "image2pipe",
-        "-c:v",
-        "png",
-        "-r",
-        String(FPS),
-        "-i",
-        "-",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-qp",
-        "0",
-        "-pix_fmt",
-        "yuv444p",
-        `${dir}/part${w}.mkv`,
-      ],
-      { stdio: ["pipe", "inherit", "inherit"] },
-    );
-    for (let f = a; f < b; f++) {
-      await s.go(f, f);
-      if (!ff.stdin.write(await s.shot())) await once(ff.stdin, "drain");
-      if ((f - a) % 150 === 0) console.log(`worker ${w}: ${f - a}/${b - a}`);
+    try {
+      if (a) await s.go(0, a - 1);
+      const encode = ["-c:v", "libx264", "-preset", "veryfast", "-qp", "0", "-pix_fmt", "yuv444p"];
+      const ff = ffmpeg(
+        [
+          "-f",
+          "image2pipe",
+          "-c:v",
+          "png",
+          "-r",
+          String(FPS),
+          "-i",
+          "-",
+          ...encode,
+          `${dir}/part${w}.mkv`,
+        ],
+        "pipe",
+      );
+      for (let f = a; f < b; f++) {
+        await s.go(f, f);
+        if (!ff.stdin.write(await s.shot()))
+          await Promise.race([once(ff.stdin, "drain"), ff.ended]);
+        if ((f - a) % 150 === 0) console.log(`worker ${w}: ${f - a}/${b - a}`);
+      }
+      ff.stdin.end();
+      await ff.ended;
+    } finally {
+      await s.browser.close();
     }
-    ff.stdin.end();
-    await once(ff, "close");
-    await s.browser.close();
   };
   // Songs are analysed one at a time, so start a little apart.
   await Promise.all(
@@ -119,10 +129,5 @@ if (mode === "still") {
     `${dir}/list.txt`,
     Array.from({ length: W }, (_, w) => `file part${w}.mkv`).join("\n"),
   );
-  const ff = spawn(
-    "ffmpeg",
-    ["-v", "error", "-y", "-f", "concat", "-i", `${dir}/list.txt`, "-c", "copy", out],
-    { stdio: "inherit" },
-  );
-  await once(ff, "close");
+  await ffmpeg(["-f", "concat", "-i", `${dir}/list.txt`, "-c", "copy", out]).ended;
 }

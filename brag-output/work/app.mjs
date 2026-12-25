@@ -2,10 +2,10 @@
 // Opens the running app (scratch server, fixture mode) for filming.
 import { createRequire } from "node:module";
 import { existsSync, readFileSync } from "node:fs";
-import { execSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 const { chromium } = createRequire("/opt/node22/lib/node_modules/")("playwright");
 export const BASE = "http://localhost:8799";
-export const HERE = new URL(".", import.meta.url).pathname;
+export const HERE = fileURLToPath(new URL(".", import.meta.url));
 const STATE = process.env.BRAG_STATE; // signed-in cookies, kept outside the repo
 
 const wav = () => {

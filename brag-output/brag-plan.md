@@ -58,5 +58,5 @@ The real app runs inside the video. Nothing in it is redrawn.
 ## Making it again
 
 Everything is in `work/`. `shim.js` gives the running app one clock that is moved by hand, `stage.js`
-is the timeline, `render.mjs` photographs each frame, and `audio.py` plays the tab. The app has to run
+is the timeline, `render.mjs` photographs each frame, `audio.py` plays the tab, and `finish.sh` puts the two together. The app has to run
 in fixture mode on port 8799 with a data folder of its own, never the real one.
