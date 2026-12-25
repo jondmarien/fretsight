@@ -18,6 +18,7 @@ import { type Db, type Tx, writeTransaction } from "../db/client.ts";
 import { job, song, stagedTrack, track } from "../db/schema.ts";
 import { HttpError } from "../errors.ts";
 import type { Logger } from "../log.ts";
+import { mediaExpiry } from "../media/expiry.ts";
 import type { MediaStore } from "../media/store.ts";
 import { findHiddenNotes, type HiddenNote, restoreHiddenNotes } from "../songs/hidden-notes.ts";
 import { newToken, secretsMatch, sha256 } from "../security.ts";
@@ -447,7 +448,8 @@ export class JobService {
       tx.insert(track).values({ songId: target.id, kind, file, createdAt: now() }).run();
     this.#touchSong(tx, target.id, {
       sourceFile: null,
-      mediaExpiresAt: staged.length > 0 ? now() + config.mediaTtlHours * 3_600_000 : null,
+      mediaExpiresAt:
+        staged.length > 0 ? mediaExpiry(tx, target.ownerId, now(), config.mediaTtlHours) : null,
     });
     return [...old.map((row) => row.file), ...(target.sourceFile ? [target.sourceFile] : [])];
   }

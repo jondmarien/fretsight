@@ -50,7 +50,7 @@ e2e          Playwright, run on the Bun runtime against API + web + fixture work
 ## Song lifecycle
 
 `queued -> processing -> ready`, or `failed`, or `needs_audio` (YouTube with yt-dlp off or blocked).
-Media expires after `MEDIA_TTL_HOURS` (default 168). The analysis stays; attaching audio again rebuilds the stems only.
+Media expires after `MEDIA_TTL_HOURS` (default 168), except for the admin and users the admin switched on: their songs have no expiry date. The analysis stays; attaching audio again rebuilds the stems only.
 
 ## Jobs
 

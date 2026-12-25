@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useRetrySong } from "../../lib/api/mutations.ts";
 import { configQuery, songKey } from "../../lib/api/queries.ts";
+import { keptFor } from "../../lib/format.ts";
 import type { Player } from "../../lib/player/player.ts";
 import { failureMessage, songErrorMessage } from "../../lib/messages.ts";
 import { useStore } from "../../lib/use-store.ts";
@@ -47,14 +48,13 @@ export function AudioNotice({ detail, player }: { detail: SongDetail; player: Pl
     );
 
   if (detail.tracks.length === 0) {
-    const days = config ? Math.round(config.mediaTtlHours / 24) : null;
     const canFetch = detail.youtube !== null && config?.ytdlpEnabled === true;
     return (
       <div className="notice" data-testid="audio-notice" data-reason="expired">
         <p className="min-w-0 flex-1 basis-72">
           <strong>The audio is gone, the tab is not.</strong> This server keeps recordings for{" "}
-          {days === null ? "a limited time" : days === 1 ? "one day" : `${days} days`}. Add the same
-          recording again to play along. Your edits stay.
+          {keptFor(config?.mediaTtlHours)}. Add the same recording again to play along. Your edits
+          stay.
         </p>
         <AttachAudio songId={detail.id}>Add the file again</AttachAudio>
         {canFetch ? (

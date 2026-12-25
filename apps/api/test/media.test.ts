@@ -1,11 +1,15 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { unlink, utimes } from "node:fs/promises";
 import { join } from "node:path";
+import type { UserView } from "@fretsight/schema";
 import { createHarness, demoSong, type Harness, readySong } from "./harness.ts";
 
 let harness: Harness;
+let admin: Awaited<ReturnType<Harness["client"]>>;
 beforeEach(async () => {
   harness = await createHarness();
+  // The first account is the admin, whose audio never expires.
+  admin = await harness.client("admin@example.com");
 });
 afterEach(() => harness[Symbol.asyncDispose]());
 
@@ -183,6 +187,79 @@ test("audio expires but the analysis stays, and new audio brings the tracks back
   await harness.worker.track(lease, "original", "again");
   await harness.worker.complete(lease, null);
   expect((await owner.song(id)).tracks).toHaveLength(1);
+});
+
+describe("kept audio", () => {
+  const beyond = () => harness.advance(harness.config.mediaTtlHours * HOUR + 1000);
+  const setKept = async (email: string, keepAudio: boolean): Promise<UserView> => {
+    const users = (await (await admin.send("GET", "/api/users")).json()) as UserView[];
+    const id = users.find((user) => user.email === email)?.id;
+    const response = await admin.json("PATCH", `/api/users/${id}`, { keepAudio });
+    expect(response.status).toBe(200);
+    return (await response.json()) as UserView;
+  };
+
+  test("the admin's never expires", async () => {
+    const { id } = await admin.upload();
+    expect((await admin.song(id)).mediaExpiresAt).toBeNull();
+    await harness.worker.finishAnalysis();
+    beyond();
+    await harness.sweep();
+    const song = await admin.song(id);
+    expect([song.mediaExpiresAt, song.tracks.length]).toEqual([null, 2]);
+  });
+
+  test("the switch counts for songs there are and for new ones, and only for that person", async () => {
+    const kept = await readySong(harness, "kept@example.com");
+    const other = await readySong(harness, "other@example.com");
+    expect(await setKept("kept@example.com", true)).toMatchObject({
+      email: "kept@example.com",
+      admin: false,
+      keepAudio: true,
+      sharedAstra: false,
+    });
+    const later = await kept.owner.upload();
+    await harness.worker.finishAnalysis();
+    beyond();
+    await harness.sweep();
+    expect((await kept.owner.song(kept.id)).tracks).toHaveLength(2);
+    expect((await kept.owner.song(later.id)).tracks).toHaveLength(2);
+    expect((await other.owner.song(other.id)).tracks).toEqual([]);
+  });
+
+  test("switching it off gives old songs the full time again, not a deletion at once", async () => {
+    const { owner, id } = await readySong(harness, "kept@example.com");
+    await setKept("kept@example.com", true);
+    beyond();
+    await setKept("kept@example.com", false);
+    await harness.sweep();
+    expect((await owner.song(id)).tracks).toHaveLength(2);
+    beyond();
+    await harness.sweep();
+    expect((await owner.song(id)).tracks).toEqual([]);
+  });
+
+  test("a song without audio gets no expiry date from the switch", async () => {
+    const { owner, id } = await readySong(harness, "kept@example.com");
+    beyond();
+    await harness.sweep();
+    await setKept("kept@example.com", true);
+    await setKept("kept@example.com", false);
+    expect((await owner.song(id)).mediaExpiresAt).toBeNull();
+  });
+
+  test("nobody but the admin can switch it, and the admin's own stays on", async () => {
+    const member = await harness.client("member@example.com");
+    const users = (await (await admin.send("GET", "/api/users")).json()) as UserView[];
+    const [adminId, memberId] = users.map((user) => user.id);
+    const change = { keepAudio: true };
+    expect((await member.json("PATCH", `/api/users/${memberId}`, change)).status).toBe(403);
+    await member.json("POST", "/api/auth/update-user", change);
+    const off = await admin.json("PATCH", `/api/users/${adminId}`, { keepAudio: false });
+    expect(off.status).toBe(400);
+    const after = (await (await admin.send("GET", "/api/users")).json()) as UserView[];
+    expect(after.map((user) => user.keepAudio)).toEqual([true, false]);
+  });
 });
 
 test("audio of a song that is still waiting for a worker does not expire", async () => {

@@ -17,6 +17,7 @@ import {
   type SongSummary,
   SongSummarySchema,
   type SourceKind,
+  type UserChange,
   type UserView,
   UserViewSchema,
 } from "@fretsight/schema";
@@ -51,7 +52,7 @@ export interface Api {
   changeAstra(settings: AstraSettings): Promise<AstraStatus>;
   askCoach(songId: string, request: CoachRequest, signal: AbortSignal): Promise<CoachReply>;
   users(): Promise<UserView[]>;
-  shareAstra(userId: string, sharedAstra: boolean): Promise<UserView>;
+  changeUser(userId: string, change: UserChange): Promise<UserView>;
 }
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -126,8 +127,8 @@ export function createApi(
     askCoach: async (songId, request, signal) =>
       parse(CoachReplySchema, await call("POST", songPath(songId, "/coach"), request, signal)),
     users: () => read(z.array(UserViewSchema), "GET", "/api/users"),
-    shareAstra: (userId, sharedAstra) =>
-      read(UserViewSchema, "PATCH", `/api/users/${encodeURIComponent(userId)}`, { sharedAstra }),
+    changeUser: (userId, change) =>
+      read(UserViewSchema, "PATCH", `/api/users/${encodeURIComponent(userId)}`, change),
   };
 }
 

@@ -4,6 +4,7 @@ import {
   CoachReplySchema,
   CoachRequestSchema,
   SaveAstraKeySchema,
+  UserChangeSchema,
   UserViewSchema,
 } from "@fretsight/schema";
 import { createRoute, z } from "@hono/zod-openapi";
@@ -67,7 +68,7 @@ const userRoute = createRoute({
   method: "patch",
   path: "/{id}",
   middleware: limitBody(SMALL_JSON),
-  request: { params: IdParam, body: jsonBody(z.strictObject({ sharedAstra: z.boolean() })) },
+  request: { params: IdParam, body: jsonBody(UserChangeSchema) },
   responses: { 200: json(UserViewSchema, "The changed user."), ...errors },
 });
 
@@ -82,8 +83,13 @@ export function userRoutes(accounts: AstraAccounts) {
   return router
     .openapi(usersRoute, (c) => c.json(accounts.users(), 200))
     .openapi(userRoute, (c) => {
-      const { sharedAstra } = c.req.valid("json");
-      return c.json(accounts.setShared(c.req.valid("param").id, sharedAstra), 200);
+      const { id } = c.req.valid("param");
+      const change = c.req.valid("json");
+      const changed =
+        "keepAudio" in change
+          ? accounts.setKeepAudio(id, change.keepAudio)
+          : accounts.setShared(id, change.sharedAstra);
+      return c.json(changed, 200);
     });
 }
 

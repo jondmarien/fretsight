@@ -153,7 +153,7 @@ export const ServerConfigSchema = z.object({
  *   DELETE /api/astra/key             AstraStatus
  *   PATCH  /api/astra                 AstraSettings -> AstraStatus
  *   GET    /api/users                 UserView[], admin only
- *   PATCH  /api/users/{id}            { sharedAstra } -> UserView, admin only
+ *   PATCH  /api/users/{id}            UserChange -> UserView, admin only
  *   POST   /api/songs/{id}/coach      CoachRequest -> CoachReply
  */
 export const AstraStatusSchema = z.object({
@@ -183,7 +183,14 @@ export const UserViewSchema = z.object({
   email: z.string(),
   admin: z.boolean(),
   sharedAstra: z.boolean(),
+  /** The audio of this user's songs never expires. */
+  keepAudio: z.boolean(),
 });
+/** One switch at a time. */
+export const UserChangeSchema = z.union([
+  z.strictObject({ sharedAstra: z.boolean() }),
+  z.strictObject({ keepAudio: z.boolean() }),
+]);
 
 export const CoachRequestSchema = z.strictObject({
   revision: z.int().min(0),
@@ -224,5 +231,6 @@ export type AstraStatus = z.infer<typeof AstraStatusSchema>;
 export type SaveAstraKey = z.infer<typeof SaveAstraKeySchema>;
 export type AstraSettings = z.infer<typeof AstraSettingsSchema>;
 export type UserView = z.infer<typeof UserViewSchema>;
+export type UserChange = z.infer<typeof UserChangeSchema>;
 export type CoachRequest = z.infer<typeof CoachRequestSchema>;
 export type CoachReply = z.infer<typeof CoachReplySchema>;

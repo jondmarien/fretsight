@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { sql } from "drizzle-orm";
 import { openDatabase } from "../src/db/client.ts";
 import { runMigrations } from "../src/db/migrate.ts";
 import * as schema from "../src/db/schema.ts";
@@ -58,6 +59,49 @@ test("a new database can be opened by several programs at the same moment", asyn
     await expectSuccess(runs);
   });
 }, 60_000);
+
+test("an upgrade keeps the audio of the admin from now on, and nobody else's", async () => {
+  await withFolder(async (folder) => {
+    const { db, close } = openDatabase(":memory:");
+    try {
+      // The migrations as they were before audio could be kept.
+      const current = join(import.meta.dir, "..", "drizzle");
+      const before = join(folder, "drizzle");
+      await cp(current, before, { recursive: true });
+      const journal = join(before, "meta", "_journal.json");
+      const { entries, ...rest } = (await Bun.file(journal).json()) as {
+        entries: { tag: string }[];
+      };
+      const old = entries.slice(
+        0,
+        entries.findIndex(({ tag }) => tag === "0003_keep_audio"),
+      );
+      expect(old).toHaveLength(3);
+      await Bun.write(journal, JSON.stringify({ ...rest, entries: old }));
+      runMigrations(db, before);
+      for (const role of ["admin", "member"]) {
+        db.run(sql`INSERT INTO invite VALUES (${role}, ${role}, 0, 0)`);
+        db.run(sql`INSERT INTO user (id, name, email, created_at, updated_at, role, invite_id)
+          VALUES (${role}, ${role}, ${role}, 0, 0, ${role}, ${role})`);
+        db.run(sql`INSERT INTO song (id, owner_id, title, status, source, media_expires_at,
+          created_at, updated_at) VALUES (${role}, ${role}, ${role}, 'ready', 'upload', 5, 0, 0)`);
+      }
+
+      runMigrations(db, current);
+      const songs = db.select().from(schema.song).all();
+      expect(songs.map(({ id, mediaExpiresAt }) => [id, mediaExpiresAt])).toEqual([
+        ["admin", null],
+        ["member", 5],
+      ]);
+      expect(db.select().from(schema.user).all()).toMatchObject([
+        { keepAudio: false },
+        { keepAudio: false },
+      ]);
+    } finally {
+      close();
+    }
+  });
+});
 
 test("a migration that rebuilds a table does not delete the rows that point at it", async () => {
   await withFolder(async (folder) => {

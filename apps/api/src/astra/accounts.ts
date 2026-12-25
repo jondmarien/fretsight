@@ -2,9 +2,10 @@ import type { AstraStatus, UserView } from "@fretsight/schema";
 import { asc, eq } from "drizzle-orm";
 import type { SessionUser } from "../auth.ts";
 import type { Config } from "../config.ts";
-import type { Db } from "../db/client.ts";
+import { type Db, writeTransaction } from "../db/client.ts";
 import { astraSettings, user } from "../db/schema.ts";
 import { HttpError, notFound } from "../errors.ts";
+import { setKeepAudio } from "../media/expiry.ts";
 import { type AstraErrorCode, astraHttpError } from "./errors.ts";
 import type { KeyVault } from "./key-vault.ts";
 import { type Ledger, monthStart } from "./ledger.ts";
@@ -38,7 +39,7 @@ interface AccountsDeps {
   vault: KeyVault;
   ledger: Ledger;
   client: OpenAiClient;
-  config: Pick<Config, "openaiApiKey" | "astraMonthlyBudgetUsd">;
+  config: Pick<Config, "openaiApiKey" | "astraMonthlyBudgetUsd" | "mediaTtlHours">;
   now: () => number;
 }
 
@@ -153,6 +154,17 @@ export class AstraAccounts {
     return userView(find() ?? row);
   }
 
+  setKeepAudio(userId: string, keepAudio: boolean): UserView {
+    const { db, config, now } = this.deps;
+    const find = () => this.#userRows().where(eq(user.id, userId)).get();
+    const row = find();
+    if (!row) throw notFound();
+    if (row.role === "admin" && !keepAudio)
+      throw new HttpError(400, "invalid_request", "The admin's audio is always kept.");
+    writeTransaction(db, (tx) => setKeepAudio(tx, userId, keepAudio, now(), config.mediaTtlHours));
+    return userView(find() ?? row);
+  }
+
   #payment(userId: string): Payment | "astra_unavailable" | "astra_key_rejected" {
     const { vault, config } = this.deps;
     const settings = this.#settings(userId);
@@ -194,6 +206,7 @@ export class AstraAccounts {
         name: user.name,
         email: user.email,
         role: user.role,
+        keepAudio: user.keepAudio,
         shared: astraSettings.shared,
       })
       .from(user)
@@ -223,6 +236,7 @@ const userView = (row: {
   name: string;
   email: string;
   role: SessionUser["role"];
+  keepAudio: boolean;
   shared: boolean | null;
 }): UserView => ({
   id: row.id,
@@ -230,4 +244,5 @@ const userView = (row: {
   email: row.email,
   admin: row.role === "admin",
   sharedAstra: row.role === "admin" || row.shared === true,
+  keepAudio: row.role === "admin" || row.keepAudio,
 });

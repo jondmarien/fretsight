@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AstraFacts } from "../../../components/settings/astra-facts.tsx";
 import { AstraKey } from "../../../components/settings/astra-key.tsx";
 import { AstraLimit } from "../../../components/settings/astra-limit.tsx";
+import { KeepAudioUsers } from "../../../components/settings/keep-audio-users.tsx";
 import { ServerKeyUsers } from "../../../components/settings/server-key-users.tsx";
 import { ErrorScreen, Problem } from "../../../components/ui/screens.tsx";
 import { astraQuery } from "../../../lib/api/queries.ts";
@@ -44,6 +45,7 @@ function SettingsPage() {
             </section>
             <AstraLimit status={status} />
             {user?.isAdmin ? <ServerKeyUsers hasServerKey={status.source !== "none"} /> : null}
+            {user?.isAdmin ? <KeepAudioUsers /> : null}
           </div>
           <AstraFacts />
         </div>
