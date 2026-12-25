@@ -2,6 +2,7 @@ import type { ArrangementId, CoachReply, CoachRequest } from "@fretsight/schema"
 import { RequestError } from "../api/errors.ts";
 import type { SavedSong } from "../edit/edit-queue.ts";
 import { createStore, type ReadableStore, type Store } from "../store.ts";
+import { proposeChange, spanOf } from "./proposal.ts";
 import type { CoachScope } from "./scope.ts";
 
 export type CoachProposal = NonNullable<CoachReply["proposal"]>;
@@ -141,13 +142,30 @@ export class CoachSession {
 /** The latest full exchanges, oldest first. Questions without an answer would only confuse. */
 export function historyOf(turns: readonly CoachTurn[]): CoachRequest["history"] {
   return turns
-    .flatMap(({ question, reply }): CoachRequest["history"] =>
-      reply
+    .flatMap((turn): CoachRequest["history"] =>
+      turn.reply
         ? [
-            { role: "player", text: question.text.slice(0, MAX_HISTORY_TEXT) },
-            { role: "coach", text: reply.text.slice(0, MAX_HISTORY_TEXT) },
+            { role: "player", text: turn.question.text.slice(0, MAX_HISTORY_TEXT) },
+            {
+              role: "coach",
+              text: turn.reply.text.slice(0, MAX_HISTORY_TEXT),
+              ...proposalOf(turn),
+            },
           ]
         : [],
     )
     .slice(-MAX_HISTORY);
+}
+
+/** So that "make that even easier" is about something the coach can find. */
+function proposalOf({
+  question,
+  reply,
+  asked,
+  decision,
+}: CoachTurn): Pick<CoachRequest["history"][number], "proposal"> {
+  if (!asked || !reply?.proposal) return {};
+  const change = proposeChange(asked.song, reply.proposal.edits, question.arrangement);
+  const span = change && spanOf(change.bars);
+  return span ? { proposal: { ...span, decision: decision ?? "open" } } : {};
 }

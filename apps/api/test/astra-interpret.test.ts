@@ -216,6 +216,20 @@ test("at most 45 percent of the notes can be false", () => {
   expect(() => read(all, reply({ falseNotes: ids(10) }))).toThrow("too many");
 });
 
+test("a tip must not name a beat that only we can count to", () => {
+  const good = [
+    "Accent beats 2 and 4.",
+    "Hold the G for 3 beats.",
+    "Mute the low E in the chorus.",
+  ];
+  const bad = ["Move to F at beat 16.", "Keep the bass steady from beats 4 to 37."];
+  const song = evidence({ beats: 16 });
+  const kept = [...good, ...bad].filter(
+    (tip) => read(song, reply({ tips: [tip] })).tips.length > 0,
+  );
+  expect(kept).toEqual(good);
+});
+
 test("tips with links are dropped, and long texts are shortened", () => {
   const { tips, tuningHint, sections } = read(
     sample,

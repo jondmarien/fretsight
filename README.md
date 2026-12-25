@@ -18,7 +18,7 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 [![React 19](https://img.shields.io/badge/UI-React_19-61dafb?logo=react&logoColor=black)](https://react.dev)
 [![Hono 5](https://img.shields.io/badge/API-Hono_5-e36002?logo=hono&logoColor=white)](https://hono.dev)
 [![alphaTab](https://img.shields.io/badge/tabs-alphaTab_1.9-4a5568)](https://alphatab.net)
-[![Coach: Wren, on GPT-6.3 Astra](https://img.shields.io/badge/coach-GPT--6.3_Astra-111111)](#-wren-the-musician-in-the-room)
+[![Coach: Wren, on GPT-6.3 Astra and GPT-6.2 Sol](https://img.shields.io/badge/coach-GPT--6.3_Astra_+_GPT--6.2_Sol-111111)](#-wren-the-musician-in-the-room)
 [![Platforms](https://img.shields.io/badge/runs_on-Windows_%C2%B7_Linux_%C2%B7_Apple_Silicon-2b6cb0)](#-quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
@@ -102,7 +102,7 @@ flowchart TB
         FRET --> ARR["Original + simplified versions"]
     end
     SONG[("📄 Song JSON<br/><b>single source of truth</b>")]
-    ASTRA["🧠 Wren, optional, on GPT-6.3 Astra<br/>checks the chords · coaches you<br/><i>gets text, never audio</i>"]
+    ASTRA["🧠 Wren, optional, on GPT-6.3 Astra and GPT-6.2 Sol<br/>checks the chords · coaches you<br/><i>gets text, never audio</i>"]
     WEB["🎸 Web app: React + alphaTab<br/>play along · edit · practise"]
     SHARE["🔗 Share link<br/>tabs and chords only"]
     IN --> API
@@ -121,7 +121,7 @@ The same picture in plain ASCII:
                  │
                  ▼
         ┌──── API (Bun) ────┐ ◄──────► SQLite + media (audio expires)
-        │                   │ ◄- - - -► GPT-6.3 Astra (optional, text only)
+        │                   │ ◄- - - -► OpenAI (optional, text only)
         │   jobs over HTTP  │
         ▼                   │
   ┌── worker (Python) ─────────────────────────────────────────────┐
@@ -218,10 +218,10 @@ alphaTex, the format alphaTab reads, is always generated from this document and 
 
 ## 🧠 Wren, the musician in the room
 
-Wren is the coach in Fretsight. It is OpenAI's model GPT-6.3 Astra, given the notes and chords of your song. With an OpenAI key, it does two jobs:
+Wren is the coach in Fretsight. It runs on OpenAI's models, which get the notes and chords of your song. With an OpenAI key, it does two jobs:
 
-1. **It checks every song.** It reads what the models heard and fixes chords, removes notes that were not played, and names sections.
-2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?"
+1. **It checks every song.** It reads what the models heard and fixes chords, removes notes that were not played, and names sections. (GPT-6.3 Astra)
+2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?" (GPT-6.2 Sol)
 
 **It never gets your audio.** We tested it on real recordings, and listening was not its strength: alone, it named 19% of chord roots correctly. Reading the notes and chords our models measured, it did as well without the recording as with it. So it gets text only.
 
@@ -231,7 +231,9 @@ Wren is the coach in Fretsight. It is OpenAI's model GPT-6.3 Astra, given the no
 | The server's `OPENAI_API_KEY` | The admin, and people the admin switches on | `ASTRA_MONTHLY_BUDGET_USD`, 5 by default |
 | None | Nothing. Everything else still works | |
 
-A coach answer costs about 3 cents, or up to about 16 when it writes many bars anew, and a 4-minute song about 20 cents (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
+A coach answer costs about 1 cent, or up to about 6 when it writes many bars anew, and a 4-minute song about 20 cents (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
+
+Each job has the model that did it best for its price in [our test](docs/research/2026-12-25-models.md).
 
 **It sticks to music.** Ask it for a Python script and it says no, whoever's key pays. An AI can still be talked round now and then, so the monthly caps are what really protects your money.
 
@@ -247,15 +249,16 @@ Most assistants tell you how a part could be easier. This one writes it:
 
 ## 🎯 How accurate is it?
 
-Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Wren, 10 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80.
+Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Wren, 15 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80.
 
 | What | Without Wren, 60 recordings | With Wren, 22 of them |
 | --- | --- | --- |
-| Right chord root | 83% | 93% (87% without, on the same ones) |
-| Major or minor right | 89% | 96% (92% without) |
-| Notes: pitch and timing (F1) | 0.86 | not measured again yet |
+| Right chord root | 83% | 84% (83% without, on the same ones) |
+| Major or minor right | 89% | 92% (91% without) |
+| Notes: pitch and timing (F1) | 0.86 | 0.85 (0.84 without) |
 | Same string as the player, for the right notes | 62% | not compared |
 
+- **Wren adds little to these.** It helped more with our earlier note model: 93% of chord roots instead of 87%, on other recordings. What this table does not show is that it also names the sections and gives you tips.
 - **The string is a choice, not a mistake.** We prefer open positions. The players often sat around frets 6 to 10, so the same notes land elsewhere.
 - **Capos are guesses.** None of these recordings used one, and Fretsight still started 27% of them with a capo or another tuning, mostly in keys like Eb. One click changes it.
 

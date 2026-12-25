@@ -1,0 +1,52 @@
+{
+ "ans": {
+  "onTopic": true,
+  "text": "I’ve simplified bars 41–44 into a steady quarter-note fingerpicking pattern. The chords and melody stay recognisable, but the quick sixteenth notes are gone.\n\nWith your capo at fret 2, use the D, Em, C and C shapes.\n\nPlay the bass and highest string together on beat 1, then pick three relaxed notes. Use your thumb for bass strings, index for string 3, middle for string 2 and ring for string 1.\n\nStart at 60 BPM and gradually work back up to 96 BPM. Let each note ring naturally.",
+  "summary": "Simplify bars 41–44 with steady quarter-note fingerpicking",
+  "bars": [
+   {
+    "bar": 41,
+    "beats": [
+     "0+4 4:0p 1:2a",
+     "4+4 3:2i",
+     "8+4 4:0p 2:3m",
+     "12+4 3:2i"
+    ]
+   },
+   {
+    "bar": 42,
+    "beats": [
+     "0+4 6:0p 1:0a",
+     "4+4 3:0i",
+     "8+4 4:2p 2:0m",
+     "12+4 3:0i"
+    ]
+   },
+   {
+    "bar": 43,
+    "beats": [
+     "0+4 5:3p 1:0a",
+     "4+4 3:0i",
+     "8+4 4:2p 2:1m",
+     "12+4 3:0i"
+    ]
+   },
+   {
+    "bar": 44,
+    "beats": [
+     "0+4 5:3p 1:0a",
+     "4+4 3:0i",
+     "8+4 4:2p 2:1m",
+     "12+4 3:0i"
+    ]
+   }
+  ],
+  "chords": []
+ },
+ "problems": [],
+ "edits": 1,
+ "shown": {
+  "start": 0,
+  "end": 85
+ }
+}

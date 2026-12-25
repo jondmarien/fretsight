@@ -62,6 +62,7 @@ export class AstraAccounts {
     return {
       userId,
       ...payment,
+      person: this.deps.vault.codeFor(userId),
       // Read again each time, so that a cap lowered during a call holds for its second try.
       get cap() {
         return capOf();
@@ -110,7 +111,7 @@ export class AstraAccounts {
       throw new HttpError(
         424,
         "astra_key_rejected",
-        "This key works, but its OpenAI project has no access to GPT-6.3 Astra.",
+        "This key works, but its OpenAI project may not use both GPT-6.3 Astra and GPT-6.2 Sol.",
       );
     if (result === "unreachable")
       throw new HttpError(

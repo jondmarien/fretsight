@@ -8,7 +8,7 @@ import { type AstraRequest, OpenAiClient } from "../src/astra/openai.ts";
 import { toNanos } from "../src/astra/prices.ts";
 import { astraCall, song } from "../src/db/schema.ts";
 import { evidence, note, reply } from "./astra-samples.ts";
-import { answer, FakeOpenAi, refusal, USAGE_USD } from "./fake-openai.ts";
+import { answer, COACH_USAGE_USD, FakeOpenAi, refusal, USAGE_USD } from "./fake-openai.ts";
 import { type Client, createHarness, demoSong, type Harness, readySong } from "./harness.ts";
 
 // Attempts to spend more than allowed, somebody else's money, or money nobody wants spent any more.
@@ -103,7 +103,7 @@ test("setting the clock back does not bring any money back", () => {
 });
 
 test("many people at once cannot pass the server's budget together", async () => {
-  harness.config.astraMonthlyBudgetUsd = 0.7;
+  harness.config.astraMonthlyBudgetUsd = 0.25;
   const people = await Promise.all(
     ["b", "c", "d", "e", "f"].map(async (name) => {
       const client = await harness.client(`${name}@example.com`);
@@ -127,7 +127,7 @@ test("many people at once cannot pass the server's budget together", async () =>
   const replies = await Promise.all(people.map((client, i) => ask(client, songs[i] ?? "")));
   const codes = new Set(replies.map(({ status }) => status));
   expect(codes).toEqual(new Set([200, 402]));
-  expect(worst).toBeLessThanOrEqual(0.7);
+  expect(worst).toBeLessThanOrEqual(0.25);
 });
 
 test("when the admin takes the server's key away, a song under way stops using it", async () => {
@@ -150,19 +150,22 @@ test("a key deleted during a question is not used for the correction", async () 
   });
   // The first answer is paid for and still worth reading.
   const response = await ask(owner, id);
-  expect(await response.json()).toMatchObject({ proposal: null, costUsd: USAGE_USD });
+  expect(await response.json()).toMatchObject({ proposal: null, costUsd: COACH_USAGE_USD });
   expect(openai.sent).toHaveLength(1);
 });
 
 test("a cap lowered during a question holds for its second try", async () => {
   const { owner, id } = await readySong(harness, "ben@example.com");
   await owner.json("PUT", "/api/astra/key", { key: OWN_KEY });
+  // $0.35 is gone already, so the lowest cap there is has room for one try, but not for two.
+  openai.next(answer("nothing useful", { input_tokens: 0, output_tokens: 35_000 }));
+  await ask(owner, id, null);
   openai.next(async () => {
     await owner.json("PATCH", "/api/astra", { capUsd: 0.5 });
     return refusal(503, "server_is_overloaded", { "retry-after": "0" });
   });
   expect((await ask(owner, id, null)).status).toBe(402);
-  expect(openai.sent).toHaveLength(1);
+  expect(openai.sent).toHaveLength(2);
   const status = (await (await owner.send("GET", "/api/astra")).json()) as AstraStatus;
   expect(status.spentUsd).toBeLessThanOrEqual(0.5);
 });
@@ -227,6 +230,8 @@ test("an answer that starts and then stalls is given up in time and counted in f
   try {
     const client = new OpenAiClient((_, init) => fetch(server.url, init));
     const request: AstraRequest = {
+      model: "gpt-6.3-astra",
+      effort: "low",
       messages: [{ role: "user", content: "x" }],
       format: { name: "x", schema: {} },
       maxOutputTokens: 10,

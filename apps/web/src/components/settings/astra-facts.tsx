@@ -10,6 +10,7 @@ export function AstraFacts() {
           <dt>What is sent to OpenAI</dt>
           <dd>
             The title and artist of the song, the notes and chords we found, and your questions.
+            Also a code that stands for you, so that OpenAI can tell people who share a key apart.
             Never the audio, and never your name or email.
           </dd>
         </div>

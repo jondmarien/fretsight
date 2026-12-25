@@ -14,6 +14,7 @@ import { MAX_TIPS, STYLES } from "./prompt.ts";
 /** Our note model is right far more often than this. An answer that says otherwise is nonsense. */
 const MAX_FALSE_SHARE = 0.45;
 const MAX_TIP_LENGTH = 240;
+const LARGEST_BEAT_IN_A_BAR = 6;
 const MAX_REASON_LENGTH = 160;
 const MAX_NAME_LENGTH = 60;
 
@@ -97,6 +98,12 @@ function shown(text: string, length: number): string[] {
   return line === null ? [] : [shorten(line, length)];
 }
 
+/** Beats counted through the whole song mean nothing to a player. "On beats 2 and 4" does. */
+const namesABeat = (tip: string): boolean =>
+  [...tip.matchAll(/\bbeats?\s+(\d+(?:\D{1,5}\d+)*)/gi)].some(([, numbers = ""]) =>
+    numbers.split(/\D+/).some((number) => Number(number) > LARGEST_BEAT_IN_A_BAR),
+  );
+
 /** Checks one reply against the passage it is about. Throws `ReplyError` if anything is off. */
 export function readPassage(
   text: string,
@@ -144,7 +151,7 @@ export function readPassage(
     tuningHint:
       tuning && reason !== undefined ? { tuningId: tuning.id, capo: tuning.capo, reason } : null,
     style: reply.style,
-    tips: reply.tips.flatMap((tip) => shown(tip, MAX_TIP_LENGTH)),
+    tips: reply.tips.flatMap((tip) => (namesABeat(tip) ? [] : shown(tip, MAX_TIP_LENGTH))),
     weight: own.length,
   };
 }

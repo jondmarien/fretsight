@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
 
 const ALGORITHM = "aes-256-gcm";
 const VERSION = "v1";
@@ -11,9 +11,18 @@ const TAG_BYTES = 16;
  */
 export class KeyVault {
   readonly #key: Buffer;
+  readonly #codeKey: Buffer;
 
   constructor(secretsKey: string) {
-    this.#key = Buffer.from(hkdfSync("sha256", secretsKey, "", "fretsight astra-key v1", 32));
+    const derive = (purpose: string) =>
+      Buffer.from(hkdfSync("sha256", secretsKey, "", `fretsight ${purpose} v1`, 32));
+    this.#key = derive("astra-key");
+    this.#codeKey = derive("person-code");
+  }
+
+  /** Always the same for one user, and without our secret nobody can tell whose it is. */
+  codeFor(userId: string): string {
+    return createHmac("sha256", this.#codeKey).update(userId).digest("base64url");
   }
 
   seal(userId: string, plaintext: string): string {

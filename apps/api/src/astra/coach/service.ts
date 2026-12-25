@@ -135,7 +135,7 @@ async function correct(
   };
   const maxOutputTokens = Math.min(
     first.maxOutputTokens,
-    outputTokensFor(session.left - inputCost(maxInputTokens(request))),
+    outputTokensFor(first.model, session.left - inputCost(first.model, maxInputTokens(request))),
   );
   if (maxOutputTokens < MIN_CORRECTION_TOKENS) return null;
   try {

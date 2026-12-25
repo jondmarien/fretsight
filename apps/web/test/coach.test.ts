@@ -246,6 +246,24 @@ describe("a conversation", () => {
     expect(history.at(-1)).toEqual({ role: "coach", text: "Answer 5" });
   });
 
+  test("history says which bars a proposal was about, and what the player decided", () => {
+    const song = demoSong();
+    const edits: Edit[] = [{ type: "setChord", chordId: song.chords[2]?.id ?? "", symbol: "Am" }];
+    const proposal = { summary: "Darker", revision: 7, edits };
+    const turn = {
+      question: question("Q"),
+      reply: { ...reply("A"), proposal },
+      asked: { song, revision: 7 },
+    } as CoachTurn;
+    const bar = song.chords[2]?.bar ?? 0;
+    const at = { startBar: bar, endBar: bar + 1 };
+    const last = (decision?: "accepted" | "discarded") =>
+      historyOf([{ ...turn, decision } as CoachTurn]).at(-1)?.proposal;
+    expect(last()).toEqual({ ...at, decision: "open" });
+    expect(last("accepted")).toEqual({ ...at, decision: "accepted" });
+    expect(last("discarded")).toEqual({ ...at, decision: "discarded" });
+  });
+
   test("history never passes the length the server accepts", () => {
     const long = { question: question("Q"), reply: reply("x".repeat(9000)) } as CoachTurn;
     expect(historyOf([long]).at(-1)?.text).toHaveLength(3000);
