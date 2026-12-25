@@ -70,6 +70,7 @@ test.each(LINKS)("Astra cannot be made to show the link %p to a player", async (
 
   openai.next(
     answer({
+      onTopic: true,
       text: `Play slowly.\nMore at ${link}, it is free.`,
       summary: `See ${link}`,
       bars: [{ bar: 2, beats: ["0+4 6:3"] }],
@@ -120,7 +121,7 @@ test("musical words with dots are not mistaken for links", async () => {
   });
   const { owner, id } = await readySong(harness);
   const text = "Mute it (N.C.) in bar 3. Then D/F#, e.g. at 2.5 beats.Slowly... 👨‍👩‍👧";
-  openai.next(answer({ text, summary: null, bars: [], chords: [] }));
+  openai.next(answer({ onTopic: true, text, summary: null, bars: [], chords: [] }));
   const question = {
     revision: 1,
     arrangement: "original",
@@ -134,7 +135,7 @@ test("musical words with dots are not mistaken for links", async () => {
 
 const propose = (changes: Partial<CoachAnswer>, song = demoSong()) =>
   buildProposal(
-    { text: "x", summary: null, bars: [], chords: [], ...changes },
+    { onTopic: true, text: "x", summary: null, bars: [], chords: [], ...changes },
     {
       song,
       arrangement: "original",

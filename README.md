@@ -233,6 +233,8 @@ With an OpenAI key, GPT-6.3 Astra does two jobs:
 
 A coach answer costs about 3 cents, or up to about 16 when it writes many bars anew, and a 4-minute song about 20 cents (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
 
+**It sticks to music.** Ask it for a Python script and it says no, whoever's key pays. An AI can still be talked round now and then, so the monthly caps are what really protects your money.
+
 ### The coach edits the tab, not just the chat
 
 Most assistants tell you how a part could be easier. This one writes it:

@@ -29,6 +29,8 @@ const MIN_CORRECTION_TOKENS = 600;
 /** The browser sends the text back as history, which holds this much per turn. */
 const MAX_TEXT = 3000;
 const MAX_SUMMARY = 200;
+const OFF_TOPIC =
+  "I can only help with this song, guitar and music. Ask me about a chord, a hard bar, or how to practise a part.";
 const NO_VALID_CHANGE =
   "I also tried to write this into the tab, but the change did not pass the app's checks, so there is nothing to apply.";
 
@@ -99,13 +101,15 @@ export class Coach {
     const reply = await session.ask(first);
     const answer = readCoachReply(reply.text);
     if (!answer) throw new AstraError("astra_failed");
+    // Whatever it wrote all the same is dropped, so nobody gets other work done on this key.
+    if (!answer.onTopic) return { text: OFF_TOPIC, proposal: null };
     const checked = check(answer);
     if (checked.problems.length === 0) return finish(answer, checked);
 
     const second = await correct(session, first, reply, checked.problems);
     if (second) {
       const recheck = check(second);
-      if (recheck.problems.length === 0) return finish(second, recheck);
+      if (second.onTopic && recheck.problems.length === 0) return finish(second, recheck);
     }
     log.info("astra proposal refused", { problems: checked.problems.length });
     const text = textOf(answer, MAX_TEXT - NO_VALID_CHANGE.length - 2);

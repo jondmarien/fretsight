@@ -39,7 +39,8 @@ const question = {
   history: [],
 };
 const ask = (client: Client, id: string) => client.json("POST", `/api/songs/${id}/coach`, question);
-const coaching = () => answer({ text: "Hello.", summary: null, bars: [], chords: [] });
+const coaching = () =>
+  answer({ onTopic: true, text: "Hello.", summary: null, bars: [], chords: [] });
 
 const users = async (): Promise<UserView[]> =>
   (await admin.send("GET", "/api/users")).json() as Promise<UserView[]>;

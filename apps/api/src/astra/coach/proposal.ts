@@ -18,12 +18,15 @@ const MAX_EDITS = 100;
 const MAX_BARS_PER_EDIT = 64;
 const MAX_PROBLEMS = 12;
 
-const ReplySchema = z.strictObject({
-  text: z.string().trim().min(1),
-  summary: z.string().nullable(),
-  bars: z.array(z.strictObject({ bar: z.int(), beats: z.array(z.string()) })),
-  chords: z.array(z.strictObject({ bar: z.int(), start: z.number(), symbol: z.string() })),
-});
+const ReplySchema = z
+  .strictObject({
+    onTopic: z.boolean(),
+    text: z.string().trim(),
+    summary: z.string().nullable(),
+    bars: z.array(z.strictObject({ bar: z.int(), beats: z.array(z.string()) })),
+    chords: z.array(z.strictObject({ bar: z.int(), start: z.number(), symbol: z.string() })),
+  })
+  .refine(({ onTopic, text }) => !onTopic || text !== "");
 export type CoachAnswer = z.infer<typeof ReplySchema>;
 
 /** Null when it is not the JSON we asked for. */
