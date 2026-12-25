@@ -2,7 +2,8 @@ import { type Bar, barTicks, type ChordEvent, type Section } from "@fretsight/sc
 import { timeOf } from "@fretsight/score";
 import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chordTrack, spanIndexAt } from "../../lib/chord-track.ts";
-import { shapeFor, shownSymbol, symbolWidth } from "../../lib/chords.ts";
+import { shownSymbol, symbolWidth } from "../../lib/chords.ts";
+import { shapeToHold } from "../../lib/own-shapes.ts";
 import type { BarRange } from "../../lib/player/loop.ts";
 import { barIndexAt } from "../../lib/player/timeline.ts";
 import { useNow } from "../../lib/player/use-player.ts";
@@ -22,8 +23,8 @@ const sameRange = (range: BarRange | null, section: Section): boolean =>
   range !== null && range.startBar === section.startBar && range.endBar === section.endBar;
 
 /** The whole song as a chord chart, four bars to a line, following the recording. */
-export function ChordChart() {
-  const { player, shown: song, timeline, editing, selection, select } = useWorkspace();
+export function ChordChart({ onShapes }: { onShapes: () => void }) {
+  const { player, shown: song, timeline, editing, selection, select, ownShapes } = useWorkspace();
   const loop = useStore(player.state, (state) => state.loop);
   const spans = useMemo(() => chordTrack(song), [song]);
   const chordsByBar = useMemo(() => Map.groupBy(song.chords, (chord) => chord.bar), [song.chords]);
@@ -34,9 +35,9 @@ export function ChordChart() {
   const shapes = useMemo(
     () =>
       withShapes
-        ? new Map(song.chords.map((chord) => [chord.id, shapeFor(song, chord)]))
+        ? new Map(song.chords.map((chord) => [chord.id, shapeToHold(song, ownShapes, chord)]))
         : null,
-    [withShapes, song],
+    [withShapes, song, ownShapes],
   );
 
   useEffect(() => {
@@ -74,6 +75,9 @@ export function ChordChart() {
           data-testid="chord-shapes"
         >
           Finger placements
+        </button>
+        <button type="button" className="btn" onClick={onShapes} data-testid="other-shapes">
+          Other shapes
         </button>
       </div>
       {sectionsOf(song.sections, song.bars.length).map((section) => {
@@ -150,7 +154,7 @@ interface BarCellProps {
   capo: number;
   chords: ChordEvent[] | undefined;
   /** By chord id. Null while only the names are shown. */
-  shapes: ReadonlyMap<string, ChordEvent["shape"]> | null;
+  shapes: ReadonlyMap<string, ReturnType<typeof shapeToHold>> | null;
   active: boolean;
   activeChord: string | null;
   looped: boolean;
@@ -163,8 +167,13 @@ const BarCell = memo(function BarCell(props: BarCellProps) {
   const { bar, capo, chords, shapes, active, activeChord, looped, selectedChord } = props;
   const { onChord, onBar } = props;
   const drawn = (chord: ChordEvent) => {
-    const shape = shapes?.get(chord.id);
-    return shape ? <ChordDiagram shape={shape} className="chart-diagram" /> : null;
+    const { shape, own } = shapes?.get(chord.id) ?? {};
+    return shape ? (
+      <>
+        <ChordDiagram shape={shape} className="chart-diagram" />
+        {own ? <span className="own-shape">Your shape</span> : null}
+      </>
+    ) : null;
   };
   return (
     <li
