@@ -136,3 +136,9 @@ def test_credentials_are_not_passed_on(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "WORKER_TOKEN" not in result.stdout
     assert "SOME_API_KEY" not in result.stdout
     assert "HTTPS_PROXY" in result.stdout
+
+
+def test_temporary_files_stay_in_the_folder_of_the_job(tmp_path: Path) -> None:
+    script = "import tempfile; print(tempfile.gettempdir())"
+    result = run([PYTHON, "-I", "-c", script], timeout=30, cwd=tmp_path)
+    assert Path(result.stdout.strip()).samefile(tmp_path)

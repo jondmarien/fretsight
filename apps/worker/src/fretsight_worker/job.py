@@ -34,7 +34,7 @@ class Job:
     def check(self) -> None:
         self.progress.check()
 
-    def ingest(self, report: Report, *, ytdlp_enabled: bool) -> Audio:
+    def ingest(self, report: Report, *, ytdlp_enabled: bool, browser: str | None = None) -> Audio:
         """Fetch the song from wherever it is and decode it."""
         source = self.lease.source
         if source is None:
@@ -48,7 +48,11 @@ class Job:
             folder = self.folder / "youtube"
             folder.mkdir()
             raw = youtube.download(
-                source.videoId, folder, max_ms=self.lease.maxDurationMs, check=self.check
+                source.videoId,
+                folder,
+                max_ms=self.lease.maxDurationMs,
+                check=self.check,
+                browser=browser,
             )
         else:
             raw = self.folder / "upload"

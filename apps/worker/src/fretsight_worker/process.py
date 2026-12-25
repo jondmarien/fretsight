@@ -112,9 +112,15 @@ class _Collector:
         return bytes(self._data).decode("utf-8", errors="replace")
 
 
-def _child_env() -> dict[str, str]:
-    """Our own credentials are of no use to ffmpeg or yt-dlp, so they never see them."""
+def _child_env(cwd: Path | None) -> dict[str, str]:
+    """Our own credentials are of no use to ffmpeg or yt-dlp, so they never see them.
+
+    Temporary files go into the folder of the job, which is always deleted. A killed yt-dlp cannot
+    clean up itself, and one of its files is a copy of the browser's cookies.
+    """
     env = {name: value for name, value in os.environ.items() if not _SECRET_NAME.search(name)}
+    if cwd:
+        env |= dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(cwd))
     return env | {"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
 
 
@@ -127,7 +133,7 @@ def _start(command: list[str], cwd: Path | None) -> subprocess.Popen[bytes]:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         cwd=cwd,
-        env=_child_env(),
+        env=_child_env(cwd),
         creationflags=creationflags,
         start_new_session=sys.platform != "win32",
     )
