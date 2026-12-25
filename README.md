@@ -1,12 +1,21 @@
 <div align="center">
 
-<a href="brag-output/brag.mp4?raw=true"><img alt="A 45 second tour of Fretsight: guitar strings turn into a tab, the app plays a song in time, takes the guitar out of the mix, and the coach writes an easier chorus" src="docs/readme/demo.webp" width="880" /></a>
-
-**[Download it with sound](brag-output/brag.mp4?raw=true)** (45 seconds, 10 MB). The guitar you hear is the tab on screen.
-
 # 🎸 Fretsight
 
 ### Hear a song. *See how to play it.*
+
+<a href="brag-output-2026-12-25-020000/brag.mp4?raw=true"><img alt="Fretsight turns a recording into guitar tab, previews the coach’s easier chorus, shows alternate chord shapes and tuning options, and tunes an A string." src="brag-output-2026-12-25-020000/demo.webp" width="880" /></a>
+
+**[Download the demo with sound](brag-output-2026-12-25-020000/brag.mp4?raw=true)** (50 seconds, 9 MB) · [Original tour](brag-output/brag.mp4?raw=true) (45 seconds, 9.8 MB)
+
+Listen for the chorus at 0:27. You’ll hear the same bar twice, first as written and then with the coach’s easier picking pattern.
+
+<details>
+<summary>View the demo poster</summary>
+
+<a href="brag-output-2026-12-25-020000/brag.jpg"><img alt="Fretsight poster with the words “Hear a song. See how to play it.” above a bar of guitar tab." src="brag-output-2026-12-25-020000/brag.jpg" width="880" /></a>
+
+</details>
 
 Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time, with the lyrics if you like. Then ask the built-in coach to make it easier. Self-hosted, and it runs on a normal CPU.
 
