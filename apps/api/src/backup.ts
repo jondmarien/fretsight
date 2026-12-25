@@ -4,10 +4,20 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, open, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { and, inArray, isNotNull, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/bun-sqlite";
 import { z } from "zod";
-import { type Db, openDatabase } from "./db/client.ts";
+import { type Db, openDatabase, writeTransaction } from "./db/client.ts";
 import { newestMigration, runMigrations } from "./db/migrate.ts";
-import { job, session, song, stagedTrack, track, user, verification } from "./db/schema.ts";
+import {
+  astraCall,
+  job,
+  session,
+  song,
+  stagedTrack,
+  track,
+  user,
+  verification,
+} from "./db/schema.ts";
 import { FILE_NAME } from "./media/store.ts";
 
 /**
@@ -64,30 +74,15 @@ export async function createBackup(options: BackupOptions): Promise<Summary> {
   // It holds password hashes and everybody's songs, so nobody else on this computer may look inside.
   await mkdir(join(unfinished, MEDIA), { recursive: true, mode: 0o700 });
   try {
-    // The database first: audio that is added later is not in it, and audio that goes is noticed below.
-    const copy = join(unfinished, DATABASE);
-    const live = openDatabase(join(dataDir, DATABASE));
-    try {
-      live.db.run(sql`VACUUM INTO ${copy}`);
-    } finally {
-      live.close();
-    }
+    const files = await copyData(dataDir, unfinished, audio);
+    const media = [...files].map(([file, { sha256 }]) => ({ name: file, sha256 }));
+    const bytes = [...files.values()].reduce((sum, file) => sum + file.bytes, 0);
 
+    const copy = join(unfinished, DATABASE);
     const { db, close } = openDatabase(copy);
-    const media: Manifest["media"] = [];
     let summary: Summary;
-    let bytes = 0;
     try {
-      runMigrations(db);
-      if (audio)
-        for (const file of referencedFiles(db)) {
-          const from = join(dataDir, MEDIA, file);
-          const copied = await copyAndHash(from, join(unfinished, MEDIA, file));
-          if (!copied) continue;
-          media.push({ name: file, sha256: copied.sha256 });
-          bytes += copied.bytes;
-        }
-      forgetOtherFiles(db, new Set(media.map((file) => file.name)));
+      forgetOtherFiles(db, new Set(files.keys()));
       // A stolen backup must not be a way into the accounts, nor bring back devices signed out since.
       db.delete(session).run();
       db.delete(verification).run();
@@ -108,9 +103,66 @@ export async function createBackup(options: BackupOptions): Promise<Summary> {
   }
 }
 
+interface Copied {
+  sha256: string;
+  bytes: number;
+}
+
+/**
+ * Copies the database, and then the audio it names. Copying takes a while, and a song that is finished
+ * meanwhile swaps its recording for new files. So when a file is gone, the database is copied again, to
+ * get what came instead. A file that is still missing then is really lost.
+ */
+async function copyData(
+  dataDir: string,
+  into: string,
+  audio: boolean,
+): Promise<Map<string, Copied>> {
+  const copied = new Map<string, Copied>();
+  const lost = new Set<string>();
+  for (;;) {
+    const named = await copyDatabase(dataDir, into);
+    if (!audio) return copied;
+    for (const file of copied.keys())
+      if (!named.includes(file)) {
+        await rm(join(into, MEDIA, file));
+        copied.delete(file);
+      }
+    const lostBefore = lost.size;
+    for (const file of named) {
+      if (copied.has(file) || lost.has(file)) continue;
+      const result = await copyAndHash(join(dataDir, MEDIA, file), join(into, MEDIA, file));
+      if (result) copied.set(file, result);
+      else lost.add(file);
+    }
+    if (lost.size === lostBefore) return copied;
+  }
+}
+
+/** Returns the names of all audio files in it. */
+async function copyDatabase(dataDir: string, into: string): Promise<string[]> {
+  const copy = join(into, DATABASE);
+  await rm(copy, { force: true });
+  const live = openDatabase(join(dataDir, DATABASE));
+  try {
+    live.db.run(sql`VACUUM INTO ${copy}`);
+  } finally {
+    live.close();
+  }
+  const { db, close } = openDatabase(copy);
+  try {
+    runMigrations(db);
+    return referencedFiles(db);
+  } finally {
+    close();
+  }
+}
+
 export interface Restored extends Summary {
   /** Where the data that was there before is now. Null when there was none. */
   replaced: string | null;
+  /** False when the database that was there could not be read, so its Astra spending is forgotten. */
+  spendingKept: boolean;
   createdAt: number;
 }
 
@@ -139,9 +191,17 @@ export async function restoreBackup(options: {
     const counts = prepareDatabase(join(staged, DATABASE), manifest, now);
     // Again, because copying can take minutes.
     assertNotInUse(dataDir);
+    const spendingKept = keepSpending(join(dataDir, DATABASE), join(staged, DATABASE));
     const replaced = await swap(dataDir, staged, now);
-    const { createdAt, media } = manifest;
-    return { folder: dataDir, ...counts, files: media.length, bytes, replaced, createdAt };
+    return {
+      folder: dataDir,
+      ...counts,
+      files: manifest.media.length,
+      bytes,
+      replaced,
+      spendingKept,
+      createdAt: manifest.createdAt,
+    };
   } finally {
     await discard(staged);
   }
@@ -186,6 +246,58 @@ function prepareDatabase(
     return count(db);
   } finally {
     close();
+  }
+}
+
+/**
+ * Money spent since the backup stays spent. Without this, a restore would give the month's budget back,
+ * and the bill could go over it. Returns false when the database there is too damaged to read.
+ */
+function keepSpending(current: string, restored: string): boolean {
+  if (!existsSync(current)) return true;
+  const calls = readSpending(current);
+  if (!calls) return false;
+  const { db, close } = openDatabase(restored);
+  try {
+    const users = new Set(
+      db
+        .select({ id: user.id })
+        .from(user)
+        .all()
+        .map(({ id }) => id),
+    );
+    writeTransaction(db, (tx) => {
+      for (const { userId, ...call } of calls)
+        tx.insert(astraCall)
+          .values({ ...call, userId: userId !== null && users.has(userId) ? userId : null })
+          .onConflictDoUpdate({
+            target: astraCall.id,
+            // Whichever of the two saw the end of the call knows what it cost.
+            set: {
+              reserved: sql`max(${astraCall.reserved}, excluded.reserved)`,
+              cost: sql`coalesce(excluded.cost, ${astraCall.cost})`,
+              settledAt: sql`coalesce(excluded.settled_at, ${astraCall.settledAt})`,
+            },
+          })
+          .run();
+    });
+    return true;
+  } finally {
+    close();
+  }
+}
+
+function readSpending(file: string): (typeof astraCall.$inferSelect)[] | null {
+  const sqlite = new Database(file, { readonly: true });
+  try {
+    return drizzle({ client: sqlite }).select().from(astraCall).all();
+  } catch (error) {
+    // Drizzle wraps what SQLite says.
+    const cause = error instanceof Error && error.cause ? error.cause : error;
+    if (cause instanceof SQLiteError) return null;
+    throw error;
+  } finally {
+    sqlite.close();
   }
 }
 
@@ -261,11 +373,8 @@ async function swap(dataDir: string, staged: string, now: number): Promise<strin
   return present.length > 0 ? aside : null;
 }
 
-/** Null when the file is gone, because its song was deleted a moment ago. */
-async function copyAndHash(
-  from: string,
-  to: string,
-): Promise<{ sha256: string; bytes: number } | null> {
+/** Null when the file is gone. */
+async function copyAndHash(from: string, to: string): Promise<Copied | null> {
   const source = await open(from).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return null;
     throw error;

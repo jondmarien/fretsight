@@ -355,7 +355,7 @@ bun scripts/restore.ts backups/fretsight-2026-12-25-073512
 - **Checked first.** A damaged or incomplete backup, or one from a newer version, is refused before anything changes. So is a restore while Fretsight is running.
 - **Keep your `.env` file too.** It is not in the backup. Without its `SECRETS_KEY`, saved OpenAI keys have to be entered again. Everything else works.
 - **Treat a backup like a password.** It holds everybody's songs and password hashes. It holds no sign-ins, so everybody signs in again after a restore.
-- **It brings back everything as it was,** also old passwords, and share links you have stopped since.
+- **It brings back everything as it was,** also old passwords, and share links you have stopped since. Only what Astra has cost stays counted, because OpenAI bills it all the same.
 - **Nothing happens by itself.** Make a backup before an update, and keep one on another disk.
 
 <details>
@@ -368,21 +368,31 @@ docker compose exec app bun apps/api/src/cli.ts backup /data/backups
 ```
 
 ```bash
-docker compose cp app:/data/backups ./backups
+docker compose cp app:/data/backups/. ./backups
 ```
 
-To restore one, stop the app, put in the name of the backup, and start it again. On Linux, run `chmod -R a+rX backups` first, so that the app may read it.
+To restore one, stop the app, put in the name of the backup, and start it again:
 
 ```bash
 docker compose stop app
 ```
 
 ```bash
-docker compose run --rm -v "${PWD}/backups:/backups:ro" app bun apps/api/src/cli.ts restore /backups/fretsight-2026-12-25-073512
+docker compose run --rm app bun apps/api/src/cli.ts restore /data/backups/fretsight-2026-12-25-073512
 ```
 
 ```bash
 docker compose up -d
+```
+
+On a new computer, start Fretsight once with `docker compose up -d`. Then copy the backups in, and hand them to the app's user, before you restore as above:
+
+```bash
+docker compose cp ./backups/. app:/data/backups
+```
+
+```bash
+docker compose run --rm --user root --cap-add CHOWN --cap-add DAC_READ_SEARCH app chown -R bun:bun /data/backups
 ```
 
 </details>

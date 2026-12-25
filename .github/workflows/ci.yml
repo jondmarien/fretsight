@@ -107,17 +107,23 @@ jobs:
       - name: Back up, and restore into a stopped app
         run: |
           made="$(docker compose exec -T app bun apps/api/src/cli.ts backup /data/backups)"
-          docker compose cp app:/data/backups ./backups
-          chmod -R a+rX backups
+          docker compose cp app:/data/backups/. ./backups
           restore() {
-            docker compose run --rm -T -v "$PWD/backups:/backups:ro" app \
-              bun apps/api/src/cli.ts restore "/backups/$(basename "$made")" 2>&1 | tee restore.log
+            docker compose run --rm -T app bun apps/api/src/cli.ts restore "$made" 2>&1 | tee restore.log
           }
           if restore; then echo "It restored under a running app"; exit 1; fi
           grep "still running" restore.log
           docker compose stop app
           restore
           grep "Restored 1 account," restore.log
+          # Back in from outside, as on a new computer, without opening the files to anybody else.
+          docker compose run --rm -T app rm -r /data/backups
+          docker compose cp ./backups/. app:/data/backups
+          docker compose run --rm -T --user root --cap-add CHOWN --cap-add DAC_READ_SEARCH app \
+            chown -R bun:bun /data/backups
+          restore
+          grep "Restored 1 account," restore.log
+          test "$(stat -c %a "./backups/$(basename "$made")")" = 700
           docker compose up --detach --wait --wait-timeout 120
       - run: docker compose logs --tail 100
         if: failure()

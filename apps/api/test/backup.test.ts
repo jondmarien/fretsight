@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmod, mkdtemp, readdir, rm, stat, unlink } from "node:fs/promises";
+import { chmod, mkdtemp, open, readdir, rm, stat, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -185,6 +185,98 @@ test("audio that vanished does not stop a backup", async () => {
   await restore(made.folder);
   const { db } = await start();
   expect(db.select().from(schema.track).all()).toHaveLength(1);
+});
+
+// A pipe holds the copying up at a known place, and Windows has none.
+test.skipIf(process.platform === "win32")(
+  "a song that is finished during a backup is in it, with its tab and its audio",
+  async () => {
+    const { owner } = await readySong(await start(), ADMIN);
+    const { file } = app!.db.select().from(schema.track).all()[0]!;
+    const pipe = join(dataDir, "media", file);
+    await unlink(pipe);
+    expect(Bun.spawnSync(["mkfifo", pipe]).success).toBe(true);
+    const { id } = await owner.upload("Only take");
+
+    const making = backup();
+    const writer = await open(pipe, "w");
+    // The backup has its copy of the database now. This deletes the recording that is named in it.
+    await app!.worker.finishAnalysis();
+    await writer.writeFile("0123456789");
+    await writer.close();
+    const made = await making;
+    expect(made).toMatchObject({ songs: 2, files: 4 });
+    expect(await readdir(join(made.folder, "media"))).toHaveLength(4);
+    expect((await readdir(made.folder)).toSorted()).toEqual([
+      "backup.json",
+      "fretsight.db",
+      "media",
+    ]);
+    await stop();
+    await restore(made.folder);
+
+    const after = await start();
+    const cookie = await signIn(after, ADMIN);
+    const song = (await (await as(after, cookie, `/api/songs/${id}`)).json()) as object;
+    expect(song).toMatchObject({ status: "ready", audioRemoved: false });
+    expect(await (await as(after, cookie, `/api/songs/${id}/tracks/original`)).text()).toBe(
+      "0123456789",
+    );
+  },
+);
+
+describe("what Astra has cost survives a restore, because OpenAI bills it all the same", () => {
+  const call = (id: string, userId: string | null, cost: number | null) =>
+    app!.db
+      .insert(schema.astraCall)
+      .values({ id, userId, payer: "server", purpose: "coach", reserved: 9, cost, createdAt: 1 })
+      .run();
+  const calls = () =>
+    app!.db
+      .select({
+        id: schema.astraCall.id,
+        user: schema.astraCall.userId,
+        cost: schema.astraCall.cost,
+      })
+      .from(schema.astraCall)
+      .orderBy(schema.astraCall.id)
+      .all();
+
+  test("calls made and finished since the backup are kept", async () => {
+    await (await start()).client(ADMIN);
+    const { id: admin } = app!.db.select().from(schema.user).get()!;
+    call("a-open", admin, null);
+    const made = await backup();
+    app!.db.update(schema.astraCall).set({ cost: 3, settledAt: 2 }).run();
+    call("b-later", admin, 4);
+    // This account is not in the backup. The server paid for it all the same.
+    await app!.client(MEMBER);
+    const member = app!.db
+      .select()
+      .from(schema.user)
+      .all()
+      .find(({ id }) => id !== admin)!;
+    call("c-member", member.id, 5);
+    await stop();
+    expect((await restore(made.folder)).spendingKept).toBe(true);
+    await start();
+    expect(calls()).toEqual([
+      { id: "a-open", user: admin, cost: 3 },
+      { id: "b-later", user: admin, cost: 4 },
+      { id: "c-member", user: null, cost: 5 },
+    ]);
+  });
+
+  test("a damaged database does not stop the restore, which then says so", async () => {
+    await (await start()).client(ADMIN);
+    call("a", null, 1);
+    const made = await backup();
+    await stop();
+    await Bun.write(join(dataDir, "fretsight.db"), "not a database".repeat(100));
+    expect((await restore(made.folder)).spendingKept).toBe(false);
+    await start();
+    expect(calls()).toEqual([{ id: "a", user: null, cost: 1 }]);
+  });
 });
 
 describe("a restore that cannot work changes nothing", () => {
