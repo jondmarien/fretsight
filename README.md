@@ -30,10 +30,10 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 
 - 🎼 **Chords and tabs together.** The chord before, the current one and the next one, a chord grid that follows the music, and a tab in three versions: the original transcription, a simpler fingerpicking part, and a strumming part.
 - 🤚 **Chords your hand likes.** Show the finger placement of every chord in the song. If one is too hard, pick another shape of the same chord. It is marked as yours, and the song stays as it is.
-- 🎤 **Lyrics in time.** The words stand between the lines of the tab, each under the beat it is sung on.
-- 🎧 **Real play-along.** Switch between the original, the version without vocals, and the version without guitar, without losing your place. Slow it down, loop a section, set the volume, add a count-in or a metronome.
+- 🎤 **Lyrics in time.** The words stand between the lines of the tab, each line under the beat it is sung on, and the word being sung is marked.
+- 🎧 **Real play-along.** Switch between the original, the version without vocals, and the version without guitar, without losing your place. Slow it down, or type the tempo you want: the page always shows what you hear and how far it is from the song, like `72 BPM (−24)`. Loop a section, set the volume, add a count-in or a metronome.
 - 🎚️ **Any six-string tuning.** Standard, Drop D, DADGAD, open tunings, or your own. Change the tuning or capo and the tab is fingered again to fit. The built-in tuner gets your guitar there.
-- 💬 **A coach that knows the song.** Ask for an easier chorus or a Travis picking version, preview it in the tab, and keep it or not.
+- 💬 **A coach that rewrites the tab for you.** Say "make this easier" or "turn these bars into Travis picking". It writes new notes into the tab, shows and plays them as a preview, and you keep them or not.
 - ✏️ **Everything is editable.** Fix a chord, move a note to another string, nudge the sync. Share a read-only link that shows the music and never the audio.
 
 > **Treat the tab as a strong first draft, not the truth.** Even when every note is known, published methods pick the same string and fret as the real player only [58 to 72% of the time](https://arxiv.org/abs/2506.14223). That is why the editor and the simplified versions matter as much as the transcription.
@@ -216,7 +216,7 @@ alphaTex, the format alphaTab reads, is always generated from this document and 
 With an OpenAI key, GPT-6.3 Astra does two jobs:
 
 1. **It checks every song.** It reads what the models heard and fixes chords, removes notes that were not played, and names sections.
-2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?" A change is always a preview first, and it must be playable by one hand before you even see it.
+2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?"
 
 **It never gets your audio.** We tested it on real recordings, and listening was not its strength: alone, it named 19% of chord roots correctly. Reading the notes and chords our models measured, it did as well without the recording as with it. So it gets text only.
 
@@ -226,7 +226,17 @@ With an OpenAI key, GPT-6.3 Astra does two jobs:
 | The server's `OPENAI_API_KEY` | The admin, and people the admin switches on | `ASTRA_MONTHLY_BUDGET_USD`, 5 by default |
 | None | Nothing. Everything else still works | |
 
-A coach answer costs about 3 cents, and a 4-minute song about 20 cents (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
+A coach answer costs about 3 cents, or up to about 16 when it writes many bars anew, and a 4-minute song about 20 cents (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
+
+### The coach edits the tab, not just the chat
+
+Most assistants tell you how a part could be easier. This one writes it:
+
+1. **Ask in your own words,** about the whole song, a section or a few bars. "Make Part A easier to play."
+2. **It writes new notes for those bars.** For example, it moves a part to the first four frets with more open strings and fewer notes at once, and keeps the chords and the main melody. It also says what it changed and how to practise it.
+3. **The server checks the new notes** before you see them. A part that one hand cannot play is refused.
+4. **Preview in the tab** shows them on the page, with **Before**, **After** and **Hear it**. Nothing is saved yet.
+5. **Accept or discard.** Accepted notes are part of your tab like any others: edit them, undo them, export them.
 
 ## 🎯 How accurate is it?
 
@@ -263,10 +273,13 @@ When is a CPU not enough? When several people queue songs at once, or you want a
 
 ## 🎤 Lyrics
 
-Press **Lyrics** above the tab to see the words between the lines of music, each under the beat it is sung on. They come from [LRCLIB](https://lrclib.net), a free collection that people write together, so not every song is there.
+Press **Lyrics** above the tab to see the words between the lines of music, each line under the beat it is sung on. They come from [LRCLIB](https://lrclib.net), a free collection that people write together, so not every song is there.
 
+- **Word by word.** The word being sung is marked. LRCLIB calls some songs "Word Synced", and for those it knows the time of every word. For the others it only knows when a line starts, and the words within it are an estimate.
 - **Nothing is asked until you turn it on.** Then your server sends LRCLIB the title, the artist and the name of the YouTube channel. Your browser does not talk to it.
-- **Only words that fit.** The recording must have the same length, within two seconds, and the same artist. Without an artist, there must be only one song like it. If nothing is found, check the title and artist under **Edit**.
+- **Words that fit come first.** The recording must have the same length, within two seconds, and the same artist. Without an artist, there must be only one song like it.
+- **Otherwise, another version by the same artist.** A line above the tab then says so. The words are right, but their timing is stretched to your recording and can be 5 to 15 seconds off.
+- **If nothing is found,** a line above the tab says that too. Check the title and artist under **Edit**. The server log says what each search came to.
 - **Not stored, and not shared.** They are looked up again each time, and shared pages never show them.
 
 ## 🤚 Finger placements and other shapes
@@ -359,6 +372,12 @@ Not for the ML pipeline. Demucs ties Intel Macs to a very old PyTorch. Fixture m
 <summary><b>Can I paste a Spotify, Apple Music or Tidal link?</b></summary>
 
 No, and that is on purpose. Their audio is DRM-protected. Use a file or a mic recording.
+</details>
+
+<details>
+<summary><b>The tab is too hard for me. Can it be made easier?</b></summary>
+
+Yes, in three ways. **Simplified** above the tab has an easier fingerpicking and a strumming version of every song, without a key. **Other shapes** swaps a hard chord for an easier one. And the [coach](#the-coach-edits-the-tab-not-just-the-chat) rewrites the bars you name the way you ask for, which needs an OpenAI key.
 </details>
 
 <details>

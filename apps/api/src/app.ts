@@ -170,6 +170,7 @@ export function createApp(deps: AppDeps) {
       fetcher,
       youtubeLimiter: new RateLimiter(20, MINUTE, now),
       lyricsLimiter: new RateLimiter(20, MINUTE, now),
+      log,
       ...(deps.uploadTimeouts ? { uploadTimeouts: deps.uploadTimeouts } : {}),
     }),
   );

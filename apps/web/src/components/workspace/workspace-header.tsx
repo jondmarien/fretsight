@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { tempoAt } from "../../lib/player/tempo.ts";
 import { capoText } from "../../lib/tuning.ts";
+import { useStore } from "../../lib/use-store.ts";
 import {
   BackIcon,
   CoachIcon,
@@ -27,11 +29,13 @@ const DECIDE_FIRST = "Accept or discard the preview first";
 
 export function WorkspaceHeader(props: WorkspaceHeaderProps) {
   const { onOpen, onToggleEdit, coachOpen, coachHasNews, onToggleCoach } = props;
-  const { song, editing, preview } = useWorkspace();
+  const { player, song, editing, preview } = useWorkspace();
+  const rate = useStore(player.state, (state) => state.rate);
+  const { bpm, change } = tempoAt(song.tempoBpm, rate);
   const isPreviewing = preview !== null;
   const facts = [
     song.key ? `${song.key.tonic} ${song.key.mode}` : null,
-    `${Math.round(song.tempoBpm)} BPM`,
+    `${bpm} BPM${change && ` (${change})`}`,
   ].filter(Boolean);
 
   return (

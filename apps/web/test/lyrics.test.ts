@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { demoSong } from "./demo-song.ts";
-import { barShareAt, lyricLineAt, placeLyrics } from "../src/lib/score/lyrics.ts";
+import { barShareAt, lyricLineAt, lyricWordAt, placeLyrics } from "../src/lib/score/lyrics.ts";
 
 /** Two rows of music, 10 seconds and 1000 pixels each. */
 const rows = [
@@ -20,9 +20,9 @@ test("a line starts under its beat and has room until the next one", () => {
     { atMs: 12_000, text: "four" },
   ];
   expect(placeLyrics(lines, rows, spotOf)).toEqual([
-    { line: 0, text: "one two", left: 100, top: 100, width: 300 },
-    { line: 1, text: "three", left: 400, top: 100, width: 200 },
-    { line: 3, text: "four", left: 200, top: 300, width: 800 },
+    { line: 0, text: "one two", firstWord: 0, left: 100, top: 100, width: 300 },
+    { line: 1, text: "three", firstWord: 0, left: 400, top: 100, width: 200 },
+    { line: 3, text: "four", firstWord: 0, left: 200, top: 300, width: 800 },
   ]);
 });
 
@@ -31,10 +31,17 @@ test("a line over the end of a row goes on in the next one, in the same proporti
     { atMs: 9000, text: "a b c d" },
     { atMs: 11_000, text: "e" },
   ];
-  expect(placeLyrics(lines, rows, spotOf).map(({ text, left, top }) => [text, left, top])).toEqual([
-    ["a b", 900, 100],
-    ["c d", 0, 300],
-    ["e", 100, 300],
+  expect(
+    placeLyrics(lines, rows, spotOf).map(({ text, firstWord, left, top }) => [
+      text,
+      firstWord,
+      left,
+      top,
+    ]),
+  ).toEqual([
+    ["a b", 0, 900, 100],
+    ["c d", 2, 0, 300],
+    ["e", 0, 100, 300],
   ]);
 });
 
@@ -71,4 +78,60 @@ test("a moment is found by the measured beats, not by an even split of the bar",
   expect(barShareAt(uneven, 1400)?.share).toBeCloseTo(0.375, 2);
   expect(barShareAt({ bars: [bar], syncOffsetMs: 100 }, 900)?.share).toBe(0.25);
   expect(barShareAt({ bars: [], syncOffsetMs: 0 }, 900)).toBeNull();
+});
+
+test("a line right after a short one moves over instead of lying on top of it", () => {
+  const lines = [
+    { atMs: 1000, text: "Hello" },
+    { atMs: 1100, text: "again" },
+    { atMs: 5000, text: "later" },
+  ];
+  const [first, second, third] = placeLyrics(lines, rows, spotOf);
+  expect(first?.left).toBe(100);
+  expect(second?.left).toBeCloseTo(150.4);
+  expect(second!.left + second!.width).toBeCloseTo(500);
+  expect(third?.left).toBe(500);
+  // Larger words need more room.
+  expect(placeLyrics(lines, rows, spotOf, 2)[1]?.left).toBeCloseTo(200.8);
+});
+
+test("the words of a line are marked one after the other, long ones for longer", () => {
+  const lines = [
+    { atMs: 1000, text: "a wonderful b" },
+    { atMs: 2400, text: "c" },
+  ];
+  const at = (ms: number) => lyricWordAt(lines, lyricLineAt(lines, ms), ms);
+  expect([0, 1000, 1199, 1200, 2199, 2200, 2399, 2400].map(at)).toEqual([-1, 0, 0, 1, 1, 2, 2, 0]);
+});
+
+test("measured word times are used where there are any", () => {
+  const lines = [{ atMs: 1000, text: "a b c", wordsMs: [1000, 1100, 6000] }];
+  const at = (ms: number) => lyricWordAt(lines, lyricLineAt(lines, ms), ms);
+  expect([1000, 1099, 1100, 5999, 6000, 6699, 6700].map(at)).toEqual([0, 0, 1, 1, 2, 2, -1]);
+});
+
+test("a word stands in the row it is sung in, however the line is spread over the page", () => {
+  const lines = [
+    { atMs: 9000, text: "a b c d", wordsMs: [9000, 9100, 9200, 10_500] },
+    { atMs: 11_000, text: "e" },
+  ];
+  expect(
+    placeLyrics(lines, rows, spotOf).map(({ text, firstWord, top }) => [text, firstWord, top]),
+  ).toEqual([
+    ["a b c", 0, 100],
+    ["d", 3, 300],
+    ["e", 0, 300],
+  ]);
+});
+
+test("words at the end of a row stay on the page", () => {
+  const lines = [
+    { atMs: 9300, text: "unforgettable" },
+    { atMs: 9600, text: "go" },
+  ];
+  const [first, second] = placeLyrics(lines, rows, spotOf);
+  expect(second!.left + second!.width).toBeLessThanOrEqual(1000);
+  expect(second!.width).toBeGreaterThan(20);
+  expect(first!.left + first!.width).toBeLessThanOrEqual(second!.left);
+  expect(first!.width).toBeGreaterThan(110);
 });

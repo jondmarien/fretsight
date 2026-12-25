@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fetchLyrics, parseLrc, pickRecord } from "../src/lyrics.ts";
+import { fetchLyrics, parseLrc, parseWordSync, pickRecord } from "../src/lyrics.ts";
 import { createHarness, VIDEO_ID } from "./harness.ts";
 
 const record = (trackName: string, artistName: string, duration = 200) => ({
@@ -91,7 +91,10 @@ test("asks LRCLIB for the plain name, and for the channel when that finds nothin
     },
     video("Porch Light [Lyric Video] | HD", "Ann - Topic"),
   );
-  expect(lyrics).toEqual({ lines: [{ atMs: 1500, text: "Ann sings" }] });
+  expect(lyrics).toEqual({
+    lines: [{ atMs: 1500, text: "Ann sings" }],
+    otherVersion: null,
+  });
   for (const { url } of asked)
     expect(url.origin + url.pathname).toBe("https://lrclib.net/api/search");
   expect(asked.map(({ url }) => [...url.searchParams])).toEqual([
@@ -119,14 +122,19 @@ test("only the owner can ask, and a broken LRCLIB says so", async () => {
   const path = `/api/songs/${id}/lyrics`;
 
   // Its length is not known before it has been listened to.
-  expect(await (await owner.send("GET", path)).json()).toEqual({ lines: [] });
+  expect(await (await owner.send("GET", path)).json()).toEqual({ lines: [], otherVersion: null });
   expect((await other.send("GET", path)).status).toBe(404);
   expect(calls).toBe(0);
 
   harness.db.$client.run("update song set duration_ms = 200000");
   expect(await (await owner.send("GET", path)).json()).toEqual({
     lines: [{ atMs: 1500, text: "Ann sings" }],
+    otherVersion: null,
   });
+  expect(harness.logs.join()).toContain('"lyrics found"');
+  answer = () => Response.json([]);
+  expect(await (await owner.send("GET", path)).json()).toEqual({ lines: [], otherVersion: null });
+  expect(harness.logs.join()).toContain('"no lyrics found"');
 
   for (const broken of [
     () => new Response("busy", { status: 429 }),
@@ -134,8 +142,116 @@ test("only the owner can ask, and a broken LRCLIB says so", async () => {
     () => Response.json([{ nonsense: true }]),
   ]) {
     answer = broken;
+    harness.logs.length = 0;
     const response = await owner.send("GET", path);
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({ error: { code: "lyrics_unavailable" } });
+    expect(harness.logs.join()).toContain('"lyrics lookup failed"');
   }
+});
+
+const WORD_SYNC = `version: '1.0'
+lines:
+- text: Oh, some thing's on
+  start_ms: 1000
+  end_ms: 3000
+  words:
+  - text: 'Oh, '
+    start_ms: 1000
+  - text: some
+    start_ms: 1500
+  - text: 'thing''s '
+    start_ms: 1800
+  - text: on
+    start_ms: 2400
+- text: ''
+  start_ms: 3000
+- text: no times here
+  start_ms: 4000
+`;
+
+test("reads the time of every word, also of words in several parts", () => {
+  expect(parseWordSync(WORD_SYNC)).toEqual([
+    { atMs: 1000, text: "Oh, something's on", wordsMs: [1000, 1500, 2400] },
+    { atMs: 3000, text: "" },
+    { atMs: 4000, text: "no times here" },
+  ]);
+  for (const broken of ["", "lines: 5", "lines: [{ text: 1 }]", "{{{"])
+    expect(parseWordSync(broken)).toBeNull();
+  const word = "{ text: a, start_ms: 1 }";
+  const huge = `lines: [{ text: a, start_ms: 1, words: [${Array(201).fill(word).join(",")}] }]`;
+  expect(parseWordSync(huge)).toBeNull();
+});
+
+/** LRCLIB finds only records that have every word of the question. */
+const lrclib = (records: ReturnType<typeof record>[]) => (url: string | URL | Request) => {
+  const wanted = new URL(url instanceof Request ? url.url : url).searchParams
+    .get("q")!
+    .toLowerCase()
+    .split(" ");
+  return Promise.resolve(
+    Response.json(
+      records.filter(({ artistName, trackName }) =>
+        wanted.every((word) => `${artistName} ${trackName}`.toLowerCase().includes(word)),
+      ),
+    ),
+  );
+};
+
+test("a word-synced record of the same recording is preferred", async () => {
+  const synced = { ...record("Porch Light", "Ann", 201), hasWordSync: true, lyricsfile: WORD_SYNC };
+  const fetcher = lrclib([record("Porch Light", "Ann", 200), synced]);
+  const { lines } = await fetchLyrics(fetcher, { ...song, artist: "Ann" });
+  expect(lines[0]?.wordsMs).toEqual([1000, 1500, 2400]);
+});
+
+test("without this recording, the words come from the closest version by the same artist", async () => {
+  const mine = { ...song, title: "Porch Light (Study Version)", artist: "Ann" };
+  const others = [record("Porch Light", "Ann", 180), record("Porch Light - Acoustic", "Ann", 220)];
+  const found = await fetchLyrics(lrclib([...others, record("Porch Light", "Bob", 205)]), mine);
+  expect(found.otherVersion).toEqual({ title: "Porch Light - Acoustic", durationMs: 220_000 });
+  // 1.5 seconds into 220 is as far as 1.366 into 200.4.
+  expect(found.lines).toEqual([{ atMs: 1366, text: "Ann sings" }]);
+
+  // The same recording under its plain name still counts as the same.
+  const same = await fetchLyrics(lrclib([...others, record("Porch Light", "Ann", 200)]), mine);
+  expect(same.otherVersion).toBeNull();
+
+  // The artist can be in the title of a video.
+  const clip = video("Ann - Porch Light (Live)", "Some Channel");
+  expect((await fetchLyrics(lrclib(others), clip)).otherVersion?.durationMs).toBe(220_000);
+
+  for (const wrong of [
+    record("Porch Light", "Bob", 180),
+    record("Porch", "Ann", 180),
+    record("Porch Light", "Ann", 600),
+  ])
+    expect(await fetchLyrics(lrclib([wrong]), mine)).toEqual({ lines: [], otherVersion: null });
+});
+
+test("timed words of another take do not win over the take itself", async () => {
+  const live = { ...song, title: "Porch Light (Live)", artist: "Ann" };
+  const acoustic = {
+    ...record("Porch Light (Acoustic)", "Ann", 201),
+    hasWordSync: true,
+    lyricsfile: WORD_SYNC,
+  };
+  const both = await fetchLyrics(
+    lrclib([acoustic, record("Porch Light (Live)", "Ann", 200)]),
+    live,
+  );
+  expect(both.otherVersion).toBeNull();
+  expect(both.lines[0]?.text).toBe("Ann sings");
+  const other = await fetchLyrics(lrclib([acoustic]), live);
+  expect(other.otherVersion?.title).toBe("Porch Light (Acoustic)");
+});
+
+test("a song that is called live something is not taken for a live version", async () => {
+  const studio = lrclib([record("Live Forever", "Oasis", 190)]);
+  for (const asked of [
+    video("Oasis - Live Forever (Live)", "Some Channel"),
+    { ...song, title: "Oasis - Live Forever (Live)", artist: "Oasis" },
+    { ...song, title: "Live Forever - Remastered", artist: "Oasis" },
+  ])
+    expect((await fetchLyrics(studio, asked)).otherVersion?.title).toBe("Live Forever");
 });

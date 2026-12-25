@@ -63,9 +63,10 @@ test("puts the words between the lines of music, only when asked", async ({ song
     { atMs: 0, text: "made up words" },
     { atMs: 4_000, text: "to sing along" },
   ];
+  let otherVersion: { title: string; durationMs: number } | null = null;
   await page.route(/\/api\/songs\/[\w-]+\/lyrics$/, (route) => {
     asked++;
-    return route.fulfill({ json: { lines } });
+    return route.fulfill({ json: { lines, otherVersion } });
   });
   await page.reload();
   await scoreReady(page);
@@ -78,9 +79,14 @@ test("puts the words between the lines of music, only when asked", async ({ song
   await expect(words).toContainText("made up words");
   await expect.poll(async () => (await sheet.boundingBox())!.height).toBeGreaterThan(height);
   await expect(words.locator("[data-now]").first()).toContainText("made");
+  await expect(words.locator("mark")).toHaveText("made");
 
-  // The choice is kept, and a song without words says so.
+  // The choice is kept. Words of another version say so, and so does a song without any.
+  otherVersion = { title: "Porch Light - Live", durationMs: 65_000 };
+  await page.reload();
+  await expect(page.getByTestId("lyrics-note")).toContainText("“Porch Light - Live” (1:05)");
   lines = [];
+  otherVersion = null;
   await page.reload();
   await expect(page.getByTestId("lyrics-note")).toBeVisible();
   await page.getByTestId("lyrics-toggle").click();

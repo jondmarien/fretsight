@@ -54,7 +54,14 @@ export function ScorePanel({ scale, view, lyrics }: ScorePanelProps) {
         setStatus("ready");
         setBox(boxFor(created, pickedIn(latest.current.workspace)));
         setMarks(marksFor(created, latest.current.workspace.preview));
-        setWords(wordsFor(created, latest.current.lyrics, latest.current.workspace.shown));
+        setWords(
+          wordsFor(
+            created,
+            latest.current.lyrics,
+            latest.current.workspace.shown,
+            latest.current.scale,
+          ),
+        );
       },
       onError: () => setStatus("failed"),
     });
@@ -86,8 +93,8 @@ export function ScorePanel({ scale, view, lyrics }: ScorePanelProps) {
   const hasLyrics = lyrics.length > 0;
   useEffect(() => view.current?.setLyricRoom(hasLyrics), [hasLyrics, player, view]);
   useEffect(() => {
-    setWords(view.current ? wordsFor(view.current, lyrics, song) : []);
-  }, [lyrics, song, view]);
+    setWords(view.current ? wordsFor(view.current, lyrics, song, latest.current.scale) : []);
+  }, [latest, lyrics, song, view]);
 
   useEffect(() => view.current?.setPlaying(playing), [player, playing, view]);
   useEffect(() => view.current?.setRate(rate), [player, rate, view]);
@@ -179,11 +186,17 @@ const wordsFor = (
   view: ScoreView,
   lyrics: readonly LyricLine[],
   song: Workspace["shown"],
+  scale: number,
 ): LyricPiece[] =>
-  placeLyrics(lyrics, view.lyricRows(), (ms) => {
-    const at = barShareAt(song, ms);
-    return at && view.spotOf(at.bar, at.share);
-  });
+  placeLyrics(
+    lyrics,
+    view.lyricRows(),
+    (ms) => {
+      const at = barShareAt(song, ms);
+      return at && view.spotOf(at.bar, at.share);
+    },
+    scale,
+  );
 function onPick(workspace: Workspace, pick: ScorePick): void {
   const { shown: song, arrangement, editing, player, select } = workspace;
   const beat = beatAt(song, arrangement, pick);

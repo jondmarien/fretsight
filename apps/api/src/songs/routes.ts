@@ -11,6 +11,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { Config } from "../config.ts";
 import { HttpError } from "../errors.ts";
+import type { Logger } from "../log.ts";
 import { fetchLyrics } from "../lyrics.ts";
 import { DEFAULT_TIMEOUTS, type MediaStore } from "../media/store.ts";
 import {
@@ -129,12 +130,13 @@ interface SongRoutesDeps {
   fetcher: FetchLike;
   youtubeLimiter: RateLimiter;
   lyricsLimiter: RateLimiter;
+  log: Logger;
   uploadTimeouts?: typeof DEFAULT_TIMEOUTS;
 }
 
 /** Expects the signed-in user in `c.var.user`. */
 export function songRoutes(deps: SongRoutesDeps) {
-  const { songs, shares, store, config, fetcher, youtubeLimiter, lyricsLimiter } = deps;
+  const { songs, shares, store, config, fetcher, youtubeLimiter, lyricsLimiter, log } = deps;
   const uploads = new Map<string, number>();
 
   /** Stores the request body. `accept` gets the number of files this user is already sending. */
@@ -165,7 +167,7 @@ export function songRoutes(deps: SongRoutesDeps) {
     .openapi(lyricsRoute, async (c) => {
       const song = songs.get(c.var.user.id, c.req.valid("param").id);
       lyricsLimiter.take(c.var.user.id);
-      return c.json(await fetchLyrics(fetcher, song), 200);
+      return c.json(await fetchLyrics(fetcher, song, log), 200);
     })
     .openapi(youtubeRoute, async (c) => {
       const videoId = extractVideoId(c.req.valid("json").url);

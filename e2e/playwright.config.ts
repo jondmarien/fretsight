@@ -8,7 +8,7 @@ const executablePath = process.env.CI || !existsSync(preinstalled) ? undefined :
 
 export default defineConfig({
   testDir: "tests",
-  timeout: 45_000,
+  timeout: 90_000,
   expect: { timeout: 15_000 },
   // The fixture worker handles one song at a time.
   workers: 2,

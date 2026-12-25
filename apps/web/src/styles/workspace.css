@@ -69,6 +69,9 @@
     grid-template-rows: auto minmax(0, 1fr);
     gap: 0.625rem;
   }
+  .workspace-score:has(.lyrics-note) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
   .view-bar,
   .view-bar-tab {
     display: flex;
@@ -205,6 +208,12 @@
   .chart {
     display: grid;
     min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  /* Without the buttons above it: the chart follows the song and would take them along. */
+  .chart-scroll {
+    display: grid;
     align-content: start;
     gap: 1rem;
     overflow: auto;
@@ -300,6 +309,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+    padding-left: 2px;
   }
   :is(.chart-shapes, .shape-chords, .shape-list) > [aria-pressed="true"] {
     background: var(--now);
@@ -384,6 +394,13 @@
     color: #2b251e;
     font-weight: 700;
   }
+  /* Drawn around the word, so that nothing moves from one word to the next. */
+  .lyrics mark {
+    border-radius: 2px;
+    background: var(--now);
+    box-shadow: 0 0 0 2px var(--now);
+    color: var(--on-now);
+  }
   .lyrics-toggle {
     margin-left: auto;
   }
@@ -392,7 +409,7 @@
     color: var(--on-now);
   }
   .lyrics-note {
-    padding: 0.5rem 1rem;
+    padding: 0 1rem;
     color: var(--ink-soft);
     font-size: var(--text-sm);
   }
@@ -471,14 +488,35 @@
     align-items: center;
   }
   .speed-value {
-    min-width: 4.25rem;
-    min-height: 3.25rem;
-    border-radius: var(--radius-md);
-    font-size: var(--text-xl);
-    font-weight: 700;
+    display: grid;
+    min-width: 5.5rem;
+    justify-items: center;
     font-variant-numeric: tabular-nums;
   }
-  .speed-value:hover {
+  .speed-value > label {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.25rem;
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+  }
+  .speed-value input {
+    width: 3.5ch;
+    height: 1.75rem;
+    border-bottom: 1px dashed var(--line-strong);
+    color: var(--ink);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    text-align: center;
+  }
+  .speed-value > button {
+    min-height: 1.5rem;
+    padding: 0 0.5rem;
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+  }
+  .speed-value > button:hover {
     background: var(--inset);
   }
   .source-segments {
@@ -783,6 +821,15 @@
     }
   }
 
+  /* Room beside the switch between tab and chords, so the chart keeps its height. */
+  @media (min-width: 40rem) and (max-width: 63.9375rem) {
+    .chart-shapes {
+      align-self: start;
+      justify-self: end;
+      margin-top: -3.5rem;
+    }
+  }
+
   @media (max-width: 39.9375rem) {
     .workspace-header {
       padding: 0.25rem 0.5rem 0.25rem 0;
@@ -912,6 +959,10 @@
     .speed-value {
       min-width: 3.75rem;
     }
+    /* The line under the title says both. */
+    :is(.tempo-unit, .tempo-change) {
+      display: none;
+    }
     .source-select,
     .source-none {
       order: 3;
@@ -947,6 +998,9 @@
     }
     .speed-value {
       min-width: 3.25rem;
+    }
+    .speed-value input {
+      width: 3ch;
       font-size: var(--text-lg);
     }
     .practice-toggle {

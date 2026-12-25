@@ -6,6 +6,7 @@ import { sessionQuery } from "../../lib/auth.ts";
 import { barOf } from "../../lib/edit/positions.ts";
 import type { CoachSession } from "../../lib/coach/session.ts";
 import type { Selection } from "../../lib/edit/selection.ts";
+import { formatTime } from "../../lib/format.ts";
 import { failureMessage } from "../../lib/messages.ts";
 import { timelineOf } from "../../lib/player/song-timeline.ts";
 import { useOwnShapes } from "../../lib/own-shapes.ts";
@@ -63,6 +64,7 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
   const [lyricsOn, setLyricsOn] = useState(() => savedLyricsOn(userId));
   const lyrics = useQuery({ ...lyricsQuery(detail), enabled: lyricsOn });
   const lines = (lyricsOn && lyrics.data?.lines) || NO_LINES;
+  const otherVersion = lyrics.data?.otherVersion;
   /** On narrow screens only one of the two fits. */
   const [pane, setPane] = useState<Pane>("tab");
   const view = useRef<ScoreView | null>(null);
@@ -215,11 +217,20 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
                 />
               </div>
             </div>
-            {lyricsOn && !lyrics.isFetching && lines.length === 0 ? (
+            {lyricsOn && otherVersion ? (
               <p className="lyrics-note" role="status" data-testid="lyrics-note">
-                {lyrics.error
-                  ? failureMessage(lyrics.error)
-                  : "No lyrics found for this song. They are looked up by title, artist and length. You can change the first two under Edit."}
+                These words are from another version, “{otherVersion.title}” (
+                {formatTime(otherVersion.durationMs)}). Their timing is rough and can be many
+                seconds off.
+              </p>
+            ) : null}
+            {lyricsOn && lines.length === 0 ? (
+              <p className="lyrics-note" role="status" data-testid="lyrics-note">
+                {lyrics.isFetching
+                  ? "Looking for the lyrics…"
+                  : lyrics.error
+                    ? failureMessage(lyrics.error)
+                    : "No lyrics found for this song. They are looked up by title, artist and length. You can change the first two under Edit."}
               </p>
             ) : null}
             <ScorePanel scale={scale} view={view} lyrics={lines} />

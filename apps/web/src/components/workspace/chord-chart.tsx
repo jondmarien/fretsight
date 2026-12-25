@@ -44,7 +44,8 @@ export function ChordChart({ onShapes }: { onShapes: () => void }) {
     // Only this list scrolls, never the page, and only when the bar is out of sight.
     const bar = container.current?.querySelector(`[data-bar="${activeBar}"]`);
     if (player.state.get().playing) bar?.scrollIntoView({ block: "nearest" });
-  }, [activeBar, player]);
+    // Diagrams make every bar higher, which moves the current one out of sight.
+  }, [activeBar, player, withShapes]);
 
   const onChord = useCallback(
     (chord: ChordEvent) => {
@@ -57,7 +58,6 @@ export function ChordChart({ onShapes }: { onShapes: () => void }) {
 
   return (
     <div
-      ref={container}
       className="chart"
       data-testid="chord-chart"
       data-editing={editing || undefined}
@@ -80,48 +80,50 @@ export function ChordChart({ onShapes }: { onShapes: () => void }) {
           Other shapes
         </button>
       </div>
-      {sectionsOf(song.sections, song.bars.length).map((section) => {
-        const looping = sameRange(loop, section);
-        return (
-          <section key={section.id} aria-label={section.name}>
-            <header className="chart-section">
-              <h3>{section.name}</h3>
-              <button
-                type="button"
-                className="chart-loop"
-                aria-pressed={looping}
-                aria-label={`Loop ${section.name}`}
-                title={`Loop ${section.name}`}
-                data-testid="loop-section"
-                onClick={() =>
-                  player.setLoop(
-                    looping ? null : { startBar: section.startBar, endBar: section.endBar },
-                  )
-                }
-              >
-                <LoopIcon size={18} />
-              </button>
-            </header>
-            <ol className="chart-bars">
-              {song.bars.slice(section.startBar, section.endBar).map((bar) => (
-                <BarCell
-                  key={bar.index}
-                  bar={bar}
-                  capo={song.capo}
-                  chords={chordsByBar.get(bar.index)}
-                  shapes={shapes}
-                  active={bar.index === activeBar}
-                  activeChord={bar.index === activeBar ? activeChord : null}
-                  looped={inRange(loop, bar.index)}
-                  selectedChord={selection?.type === "chord" ? selection.chordId : null}
-                  onChord={onChord}
-                  onBar={onBar}
-                />
-              ))}
-            </ol>
-          </section>
-        );
-      })}
+      <div ref={container} className="chart-scroll">
+        {sectionsOf(song.sections, song.bars.length).map((section) => {
+          const looping = sameRange(loop, section);
+          return (
+            <section key={section.id} aria-label={section.name}>
+              <header className="chart-section">
+                <h3>{section.name}</h3>
+                <button
+                  type="button"
+                  className="chart-loop"
+                  aria-pressed={looping}
+                  aria-label={`Loop ${section.name}`}
+                  title={`Loop ${section.name}`}
+                  data-testid="loop-section"
+                  onClick={() =>
+                    player.setLoop(
+                      looping ? null : { startBar: section.startBar, endBar: section.endBar },
+                    )
+                  }
+                >
+                  <LoopIcon size={18} />
+                </button>
+              </header>
+              <ol className="chart-bars">
+                {song.bars.slice(section.startBar, section.endBar).map((bar) => (
+                  <BarCell
+                    key={bar.index}
+                    bar={bar}
+                    capo={song.capo}
+                    chords={chordsByBar.get(bar.index)}
+                    shapes={shapes}
+                    active={bar.index === activeBar}
+                    activeChord={bar.index === activeBar ? activeChord : null}
+                    looped={inRange(loop, bar.index)}
+                    selectedChord={selection?.type === "chord" ? selection.chordId : null}
+                    onChord={onChord}
+                    onBar={onBar}
+                  />
+                ))}
+              </ol>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -57,8 +57,11 @@ export async function upload(
   await page.waitForURL(/\/songs\//);
 }
 
+/** The worker takes one song at a time, so on a slow computer a new one waits for the other tests'. */
 export async function scoreReady(page: Page): Promise<void> {
-  await expect(page.getByTestId("score-sheet").locator("svg").first()).toBeVisible();
+  await expect(page.getByTestId("score-sheet").locator("svg").first()).toBeVisible({
+    timeout: 45_000,
+  });
 }
 
 interface WorkerFixtures {
