@@ -44,6 +44,16 @@ def test_a_moment_between_two_frames_is_found() -> None:
     assert not peaks(silence().onset, 0.3, 2)[0].any()
 
 
+@pytest.mark.parametrize("at", [0, 0.4, 1, 1.6, 2, 197, 198, 199])
+def test_a_note_at_the_very_start_or_end_is_found(at: float) -> None:
+    heard = silence()
+    attack(heard.onset, at)
+    heard.frame[int(at) :, KEY] = 0.8
+    [note] = find_notes(heard)
+    assert note.start == pytest.approx(at / 100, abs=0.006)
+    assert note.end >= note.start
+
+
 def test_a_note_lasts_until_it_fades() -> None:
     heard = silence()
     attack(heard.onset, 50)
