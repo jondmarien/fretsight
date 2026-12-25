@@ -59,6 +59,7 @@ function EmptyLibrary() {
         Add your first song
       </Link>
       <p className="text-soft">A four-minute song takes a few minutes to work out.</p>
+      <PracticeLink />
     </main>
   );
 }

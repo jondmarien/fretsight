@@ -227,3 +227,14 @@ test("no button of the player lies on top of another, at any width of a laptop",
     expect(source!.x + source!.width).toBeLessThanOrEqual(back!.x);
   }
 });
+
+test("the log can still be found when the last song is deleted", async ({ player: page }) => {
+  const day = new Date().toISOString().slice(0, 10);
+  const log = { days: [{ day, ms: 600_000 }], songs: [{ songId: null, title: null, ms: 600_000 }] };
+  await page.route(/\/api\/songs$/, (route) => route.fulfill({ json: [] }));
+  await page.route(/\/api\/practice\?/, (route) => route.fulfill({ json: log }));
+  await page.goto("/");
+  await expect(page.getByTestId("library-empty")).toBeVisible();
+  await page.getByTestId("practice-link").getByRole("link").click();
+  await expect(page.getByTestId("practice-song")).toContainText("Deleted songs");
+});

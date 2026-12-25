@@ -277,9 +277,11 @@ export const practicePlace = sqliteTable("practice_place", {
   updatedAt: integer("updated_at").notNull(),
 });
 
+/** One row for each report, about two a minute, so that one that is sent twice counts once. */
 export const practiceTime = sqliteTable(
   "practice_time",
   {
+    /** Chosen by the browser. */
     id: text("id").primaryKey(),
     userId: text("user_id")
       .notNull()
@@ -291,8 +293,7 @@ export const practiceTime = sqliteTable(
     ms: integer("ms").notNull(),
   },
   (table) => [
-    // SQLite sees every null as different, so several deleted songs can have the same day.
-    uniqueIndex("practice_time_day_idx").on(table.userId, table.day, table.songId),
+    index("practice_time_user_idx").on(table.userId, table.day),
     index("practice_time_song_idx").on(table.songId),
   ],
 );

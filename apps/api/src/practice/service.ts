@@ -112,11 +112,8 @@ export class PracticeService {
       const ms = Math.min(played.ms, DAY_MS - (today ?? 0));
       if (ms <= 0) return;
       tx.insert(practiceTime)
-        .values({ id: crypto.randomUUID(), userId: ownerId, day: played.day, songId, ms })
-        .onConflictDoUpdate({
-          target: [practiceTime.userId, practiceTime.day, practiceTime.songId],
-          set: { ms: sql`${practiceTime.ms} + ${ms}` },
-        })
+        .values({ id: played.id, userId: ownerId, day: played.day, songId, ms })
+        .onConflictDoNothing()
         .run();
     });
   }

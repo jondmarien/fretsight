@@ -10,6 +10,8 @@ import {
   type TransportEvent,
   TransportListeners,
 } from "../src/lib/player/transport.ts";
+import { YT_STATE } from "../src/lib/player/youtube-api.ts";
+import { YouTubeTransport } from "../src/lib/player/youtube-transport.ts";
 import { FakeMedia, VirtualTime } from "./fake-media.ts";
 
 const DURATION_S = 20;
@@ -410,6 +412,44 @@ describe("speed trainer", () => {
     await time.advance(100);
     expect(round()).toBe(1);
     expect(clicks).toEqual(planned);
+  });
+
+  test("the end of a video does not send the next round to the start of the song", async () => {
+    // The real transport, because it is the one that forgets its place when a video ends.
+    let at = 0;
+    const seeks: number[] = [];
+    const video = {
+      playVideo: () => {},
+      pauseVideo: () => {},
+      seekTo: (seconds: number) => {
+        seeks.push(seconds);
+        at = seconds;
+      },
+      setPlaybackRate: () => {},
+      getAvailablePlaybackRates: () => [0.5, 0.75, 1, 1.25],
+      setVolume: () => {},
+      getCurrentTime: () => at,
+      getDuration: () => DURATION_S,
+      destroy: () => {},
+    };
+    const youtube = new YouTubeTransport(video, () => time.nowMs);
+    await player.setSource("youtube");
+    player.mountYouTube(youtube);
+    player.setCountIn(true);
+    player.setLoop({ startBar: 9, endBar: 10 });
+    player.startTrainer({ ...plan, rounds: 1 });
+    void player.play();
+    await time.advance(2100);
+    youtube.onStateChange(YT_STATE.playing);
+    at = 19.99;
+    youtube.sample();
+    while (state().counting === null) await time.advance(1);
+    at = DURATION_S;
+    youtube.onStateChange(YT_STATE.ended);
+    seeks.length = 0;
+    await time.advance(2500);
+    expect(state()).toMatchObject({ counting: null, trainer: { round: 1 } });
+    expect(seeks).toEqual([18]);
   });
 
   test("starting it, or choosing another range, while the song plays counts in as well", async () => {

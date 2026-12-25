@@ -7,10 +7,14 @@ import { placeOf, worthResuming } from "./place.ts";
 /** Playing less than this is only listening to how a song goes. */
 const MIN_PLAYED_MS = 5000;
 const REPORT_EVERY_MS = 30_000;
+/** How often we look whether the music moves. */
+const LOOK_EVERY_MS = 1000;
 /** Between two rounds the music can stop for a moment, which is not a pause. */
 const PAUSE_MS = 1000;
 /** Timers in the background run once a minute. A longer gap means that the computer slept. */
 const LONGEST_GAP_MS = 65_000;
+
+type Played = NonNullable<PracticeReport["played"]>;
 
 export interface PracticeDeps {
   /** `leaving` = the page may be gone before the answer comes. */
@@ -37,10 +41,14 @@ export class PracticeSession {
   /** From the player before this one. */
   #last: PracticePlace | null = null;
   #playedMs = 0;
-  /** Not sent yet, by day. */
-  readonly #waiting = new Map<string, number>();
-  /** Since when it plays, or null. */
-  #since: number | null = null;
+  /** Not in a report yet, by day. */
+  readonly #fresh = new Map<string, number>();
+  /** Reports the server has not confirmed, oldest first. They never change, so sending one again is safe. */
+  #waiting: Played[] = [];
+  #sending = false;
+  /** When we last looked, and where the music was, or null while it does not play. */
+  #lastLook: { at: number; positionMs: number } | null = null;
+  #lastReport = 0;
   #sentPlace = "";
   #timer: ReturnType<typeof setInterval> | undefined;
   #pause: ReturnType<typeof setTimeout> | undefined;
@@ -95,48 +103,57 @@ export class PracticeSession {
 
   /** Sends what is new, if anything. */
   report(leaving = false): void {
-    this.#count();
+    this.#look();
+    this.#lastReport = this.#deps.now();
+    if (this.#playedMs < MIN_PLAYED_MS) return;
+    for (const [day, total] of this.#fresh)
+      for (let left = total; left > 0; left -= MAX_REPORT_MS)
+        this.#waiting.push({ id: crypto.randomUUID(), day, ms: Math.min(left, MAX_REPORT_MS) });
+    this.#fresh.clear();
     this.#send(leaving);
   }
 
   #send(leaving: boolean): void {
+    if (this.#sending && !leaving) return;
     const place = this.#player ? placeOf(this.#player) : this.#last;
-    if (!place || this.#playedMs < MIN_PLAYED_MS) return;
-    const [day, waiting] = this.#waiting.entries().next().value ?? [];
+    // There may be time for only one before the page is gone. The older ones have been sent before.
+    const played = (leaving ? this.#waiting.at(-1) : this.#waiting[0]) ?? null;
     const placeKey = JSON.stringify(place);
-    if (day === undefined && placeKey === this.#sentPlace) return;
+    if (!place || (!played && placeKey === this.#sentPlace)) return;
 
-    const ms = Math.min(waiting ?? 0, MAX_REPORT_MS);
-    if (day !== undefined) this.#wait(day, -ms);
-    // After a time without connection there can be more than fits into one report.
-    const hasMore = this.#waiting.size > 0;
     const before = this.#sentPlace;
     this.#sentPlace = placeKey;
-    const played = day === undefined ? null : { day, ms };
-    this.#deps.send({ place, played }, leaving).then(
-      () => hasMore && this.#send(leaving),
-      (error: unknown) => {
-        if (error instanceof RequestError && FINAL.has(error.status)) return;
-        if (day !== undefined) this.#wait(day, ms);
-        if (this.#sentPlace === placeKey) this.#sentPlace = before;
-      },
-    );
+    this.#sending = true;
+    const settle = (): void => {
+      this.#sending = false;
+      if (!played) return;
+      this.#waiting = this.#waiting.filter(({ id }) => id !== played.id);
+      if (this.#waiting.length > 0) this.#send(leaving);
+    };
+    this.#deps.send({ place, played }, leaving).then(settle, (error: unknown) => {
+      if (error instanceof RequestError && FINAL.has(error.status)) return settle();
+      this.#sending = false;
+      if (this.#sentPlace === placeKey) this.#sentPlace = before;
+    });
   }
 
   #follow(): void {
-    const { playing, counting } = this.#player?.state.get() ?? {};
-    const active = playing === true || typeof counting === "number";
+    const active = this.#isActive();
     if (active && this.#pause) {
       clearTimeout(this.#pause);
       this.#pause = undefined;
     }
-    if (active && this.#since === null) {
+    if (active && !this.#lastLook) {
       this.dismiss();
-      this.#since = this.#deps.now();
-      this.#timer ??= setInterval(() => this.report(), REPORT_EVERY_MS);
-    } else if (!active && this.#since !== null) {
-      this.#count();
-      this.#since = null;
+      this.#lastLook = { at: this.#deps.now(), positionMs: this.#player?.positionMs ?? 0 };
+      this.#lastReport ||= this.#deps.now();
+      this.#timer ??= setInterval(() => {
+        this.#look();
+        if (this.#deps.now() - this.#lastReport >= REPORT_EVERY_MS) this.report();
+      }, LOOK_EVERY_MS);
+    } else if (!active && this.#lastLook) {
+      this.#look();
+      this.#lastLook = null;
       this.#pause = setTimeout(() => {
         this.#stop();
         this.report();
@@ -144,29 +161,38 @@ export class PracticeSession {
     }
   }
 
+  /** A count-in is practice too. */
+  #isActive(): boolean {
+    const { playing, counting } = this.#player?.state.get() ?? {};
+    return playing === true || typeof counting === "number";
+  }
+
   #stop(): void {
-    this.#count();
-    this.#since = null;
+    this.#look();
+    this.#lastLook = null;
+    this.#lastReport = 0;
     clearTimeout(this.#pause);
     clearInterval(this.#timer);
     this.#pause = undefined;
     this.#timer = undefined;
   }
 
-  /** Books the time since the last look. */
-  #count(): void {
-    if (this.#since === null) return;
+  /**
+   * Books the time since the last look, if the music has moved. After Play it can take seconds until a
+   * recording has loaded, and nobody practises to silence.
+   */
+  #look(): void {
+    if (!this.#lastLook || !this.#player) return;
+    const { at, positionMs: before } = this.#lastLook;
+    const { positionMs } = this.#player;
     const now = this.#deps.now();
-    const ms = Math.round(Math.min(now - this.#since, LONGEST_GAP_MS));
-    this.#since = now;
+    this.#lastLook = { at: now, positionMs };
+    const isSilent = positionMs === before && this.#player.state.get().counting === null;
+    const ms = Math.round(Math.min(now - at, LONGEST_GAP_MS));
+    if (isSilent || ms <= 0) return;
     this.#playedMs += ms;
-    this.#wait(this.#deps.today(), ms);
-  }
-
-  #wait(day: string, ms: number): void {
-    const total = (this.#waiting.get(day) ?? 0) + ms;
-    if (total > 0) this.#waiting.set(day, total);
-    else this.#waiting.delete(day);
+    const day = this.#deps.today();
+    this.#fresh.set(day, (this.#fresh.get(day) ?? 0) + ms);
   }
 }
 

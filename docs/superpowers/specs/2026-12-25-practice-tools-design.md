@@ -65,13 +65,13 @@ Page `/practice`, linked from the song list once there is something to show: "42
 
 - Minutes of each of the last 28 days, as bars and as a table for screen readers.
 - Time for each song over the same 28 days, longest first. A deleted song keeps its time as "Deleted songs".
-- It counts while the recording or a count-in plays, by the clock, not by the length of the music. A computer that slept adds a minute at most. Days are those of the player's own time zone.
+- It counts while the recording moves or a count-in plays, not while a recording loads, by the clock, not by the length of the music. A computer that slept adds a minute at most. Days are those of the player's own time zone.
 
 ## API
 | Request | Answer |
 | --- | --- |
 | `GET /api/songs/{id}/practice` | `{ loops, place }`, `place` null when never played |
-| `POST /api/songs/{id}/practice` `{ place, played: { day, ms } }`, `played` null when only the place moved | 204 |
+| `POST /api/songs/{id}/practice` `{ place, played: { id, day, ms } }`, `played` null when only the place moved | 204 |
 | `POST /api/songs/{id}/practice/loops` `{ name, startBar, endBar }` | 201, the loop |
 | `PATCH /api/songs/{id}/practice/loops/{loopId}` `{ name }` | the loop |
 | `DELETE /api/songs/{id}/practice/loops/{loopId}` | 204 |
@@ -84,7 +84,7 @@ Page `/practice`, linked from the song list once there is something to show: "42
 ## Tables
 - `practice_loop`: id, song (deleted with it), name, start bar, end bar, created.
 - `practice_place`: song (key, deleted with it), position, speed, loop start, loop end, updated. A song has one owner, so this is one for each person.
-- `practice_time`: user, day, song (set to null when it is deleted), milliseconds. Unique by user, day and song.
+- `practice_time`: the id of the report, user, day, song (set to null when it is deleted), milliseconds. One row for each report, about two a minute.
 
 ## Parts
 | File | Job |
@@ -98,7 +98,7 @@ Page `/practice`, linked from the song list once there is something to show: "42
 | `apps/web/src/components/practice/*` | Dialogs, notice, page |
 
 ## When things go wrong
-- **A report does not arrive:** its time waits for the next one, day by day and in pieces the server accepts. What the server refuses for good is dropped, so that it cannot block the rest. Nothing is shown, because nobody practises to look at that.
+- **A report does not arrive:** its time waits for the next one, day by day and in pieces the server accepts. Each has an id and never changes, so one that arrived without us knowing counts once. What the server refuses for good is dropped, so that it cannot block the rest. Nothing is shown, because nobody practises to look at that.
 - **You leave the song:** the last report goes out before the player is taken down.
 - **The page closes:** a last report goes out with `keepalive`. A crash loses at most 30 seconds.
 - **Saving a loop fails:** the dialog stays open with the reason.

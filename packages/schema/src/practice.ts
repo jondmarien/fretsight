@@ -47,7 +47,12 @@ export const PracticeReportSchema = z.strictObject({
   place: PracticePlaceSchema,
   /** Time since the last report, on the player's own calendar day. Null when only the place moved. */
   played: z
-    .strictObject({ day: PracticeDaySchema, ms: z.int().min(1).max(MAX_REPORT_MS) })
+    .strictObject({
+      /** The same when a report is sent again, because nobody knows whether the first one arrived. */
+      id: z.uuid(),
+      day: PracticeDaySchema,
+      ms: z.int().min(1).max(MAX_REPORT_MS),
+    })
     .nullable(),
 });
 

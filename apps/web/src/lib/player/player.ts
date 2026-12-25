@@ -427,8 +427,11 @@ export class Player {
 
   #onEnded(): void {
     const { loop, counting } = this.#store.get();
-    // The next round is being counted in already.
-    if (counting !== null) return;
+    if (counting !== null) {
+      // The next round is being counted in already. A video that ends forgets where that begins.
+      this.#active?.seek(this.#parkedMs);
+      return;
+    }
     const range = loop && rangeTimes(this.#timeline.bars, loop);
     this.#silence();
     if (range) {

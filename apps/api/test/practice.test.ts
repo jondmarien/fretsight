@@ -36,8 +36,16 @@ const saved = async (...args: Parameters<typeof save>): Promise<SavedLoop> => {
   expect(response.status).toBe(201);
   return (await response.json()) as SavedLoop;
 };
-const report = (ms: number, { day = TODAY, place = PLACE, songId = id, client = owner } = {}) =>
-  client.json("POST", pathOf(songId), { place, played: { day, ms } });
+const report = (
+  ms: number,
+  {
+    day = TODAY,
+    place = PLACE,
+    songId = id,
+    client = owner,
+    reportId = `${crypto.randomUUID()}`,
+  } = {},
+) => client.json("POST", pathOf(songId), { place, played: { id: reportId, day, ms } });
 const log = async (today = TODAY, client = owner): Promise<PracticeLog> =>
   PracticeLogSchema.parse(await (await client.send("GET", `/api/practice?today=${today}`)).json());
 
@@ -77,7 +85,10 @@ test("there is a limit to the loops of one song", async () => {
 test("a report moves the place and adds to the day", async () => {
   expect((await report(30_000)).status).toBe(204);
   const later = { positionMs: 0, rate: 1, loop: null };
-  await owner.json("POST", pathOf(), { place: later, played: { day: TODAY, ms: 12_000 } });
+  await owner.json("POST", pathOf(), {
+    place: later,
+    played: { id: crypto.randomUUID(), day: TODAY, ms: 12_000 },
+  });
   // Only moved, not played.
   await owner.json("POST", pathOf(), { place: later, played: null });
   expect((await practice()).place).toEqual(later);
@@ -86,6 +97,14 @@ test("a report moves the place and adds to the day", async () => {
     days: [{ day: TODAY, ms: 42_000 }],
     songs: [{ songId: id, title, ms: 42_000 }],
   });
+});
+
+test("a report that is sent again, because its answer got lost, counts once", async () => {
+  const reportId = crypto.randomUUID();
+  for (let i = 0; i < 3; i++) expect((await report(30_000, { reportId })).status).toBe(204);
+  await report(5000);
+  expect((await log()).days).toEqual([{ day: TODAY, ms: 35_000 }]);
+  expect((await report(1000, { reportId: "not-an-id" })).status).toBe(400);
 });
 
 test("somebody far east or west has another day, but nobody is two days away", async () => {

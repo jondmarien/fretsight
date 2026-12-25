@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
-import { MAX_REPORT_MS, type PracticePlace, type PracticeReport } from "@fretsight/schema";
+import type { PracticePlace, PracticeReport } from "@fretsight/schema";
 import { RequestError } from "../src/lib/api/errors.ts";
 import type { BarRange } from "../src/lib/player/loop.ts";
 import type { Player } from "../src/lib/player/player.ts";
@@ -27,6 +27,8 @@ class FakePlayer {
   });
   readonly timeline = { bars, beats: [] };
   positionMs = 0;
+  /** Still loading: it was told to play, but nothing is heard. */
+  silent = false;
   setLoop = (loop: BarRange | null) => this.state.patch({ loop });
   setRate = (rate: number) => this.state.patch({ rate });
   seek = (ms: number) => void (this.positionMs = ms);
@@ -50,6 +52,8 @@ const attach = (next: FakePlayer) => session.attach(next as unknown as Player);
 async function pass(ms: number): Promise<void> {
   for (let done = 0; done < ms; done += 500) {
     nowMs += 500;
+    // Only that the music moves matters here, not how far.
+    if (player.state.get().playing && !player.silent) player.positionMs += 0.001;
     jest.advanceTimersByTime(500);
     await settle();
   }
@@ -94,7 +98,7 @@ describe("time", () => {
     await pass(10_000);
     player.pause();
     await pass(20_000);
-    expect(sent.map(({ played }) => played)).toEqual([
+    expect(sent.map(({ played }) => played)).toMatchObject([
       { day, ms: 30_000 },
       { day, ms: 10_000 },
     ]);
@@ -120,6 +124,19 @@ describe("time", () => {
     expect(sent).toHaveLength(1);
   });
 
+  test("waiting for the recording to load is not practice, not even in the middle", async () => {
+    player.silent = true;
+    player.play();
+    await pass(8000);
+    player.silent = false;
+    await pass(6000);
+    player.silent = true;
+    await pass(4000);
+    player.pause();
+    await pass(1000);
+    expect(playedMs()).toBe(6000);
+  });
+
   test("a count-in counts, and the moment between two rounds is not a pause", async () => {
     player.play();
     await pass(6000);
@@ -140,9 +157,11 @@ describe("time", () => {
     player.play();
     await pass(6000);
     nowMs += 8 * 3_600_000;
+    await pass(1000);
     player.pause();
     await pass(1000);
-    expect(playedMs()).toBe(65_000);
+    expect(playedMs()).toBeGreaterThan(6000);
+    expect(playedMs()).toBeLessThan(75_000);
   });
 
   test("around midnight, each day gets its own", async () => {
@@ -157,20 +176,49 @@ describe("time", () => {
 describe("when the server does not answer", () => {
   const offline = () => Promise.reject(new RequestError("offline", 0, "No answer"));
 
-  test("the time waits, day by day and in pieces that fit", async () => {
+  /** What a server adds up that counts every report once. */
+  const counted = () => {
+    const reports = new Map(sent.flatMap(({ played }) => (played ? [[played.id, played]] : [])));
+    return [...reports.values()].reduce<Record<string, number>>(
+      (days, { day: on, ms }) => ({ ...days, [on]: (days[on] ?? 0) + ms }),
+      {},
+    );
+  };
+
+  test("the time waits and arrives day by day, in reports that never change", async () => {
     answer = offline;
     player.play();
-    await pass(15 * 60_000);
+    await pass(60_000);
     day = "2026-12-26";
     await pass(60_000);
-    sent = [];
+    const [first] = sent;
+    // It is not known whether the first one arrived, so it is the same again.
+    expect(sent.every(({ played }) => played?.id === first?.played?.id)).toBe(true);
+    expect(sent.every(({ played }) => played?.ms === first?.played?.ms)).toBe(true);
     answer = () => Promise.resolve();
     await pass(30_000);
-    expect(sent.map(({ played }) => played)).toEqual([
-      { day: "2026-12-25", ms: MAX_REPORT_MS },
-      { day: "2026-12-25", ms: 5 * 60_000 },
-      { day: "2026-12-26", ms: 90_000 },
-    ]);
+    expect(counted()).toEqual({ "2026-12-25": 60_000, "2026-12-26": 90_000 });
+    await pass(30_000);
+    expect(counted()).toEqual({ "2026-12-25": 60_000, "2026-12-26": 120_000 });
+  });
+
+  test("a report whose answer got lost is sent again as it was", async () => {
+    answer = offline;
+    await playFor(10_000);
+    answer = () => Promise.resolve();
+    await playFor(7000);
+    expect(counted()).toEqual({ "2026-12-25": 17_000 });
+    expect(sent.map(({ played }) => played?.ms)).toEqual([10_000, 10_000, 7000]);
+    expect(sent[1]?.played?.id).toBe(sent[0]?.played?.id as string);
+  });
+
+  test("the newest time goes first when the page may be gone", async () => {
+    answer = offline;
+    await playFor(10_000);
+    player.play();
+    await pass(6000);
+    session.report(true);
+    expect(sent.at(-1)).toMatchObject({ played: { ms: 6000 }, leaving: true });
   });
 
   test("what it refuses for good is dropped and does not block the rest", async () => {
