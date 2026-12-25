@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmod, mkdtemp, open, readdir, rm, stat, unlink } from "node:fs/promises";
+import { chmod, mkdtemp, open, readdir, readlink, rm, stat, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -35,6 +35,14 @@ afterEach(async () => {
   await stop();
   await rm(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
+
+/** What this process still has open in the data folder. Windows would refuse to move such a file. */
+async function openFiles(): Promise<string[]> {
+  if (process.platform !== "linux") return [];
+  const all = await readdir("/proc/self/fd");
+  const paths = await Promise.all(all.map((fd) => readlink(`/proc/self/fd/${fd}`).catch(() => "")));
+  return paths.filter((path) => path.startsWith(dataDir));
+}
 
 const backup = (options: { audio?: boolean; now?: number } = {}) =>
   createBackup({
@@ -259,6 +267,7 @@ describe("what Astra has cost survives a restore, because OpenAI bills it all th
     call("c-member", member.id, 5);
     await stop();
     expect((await restore(made.folder)).spendingKept).toBe(true);
+    expect(await openFiles()).toEqual([]);
     await start();
     expect(calls()).toEqual([
       { id: "a-open", user: admin, cost: 3 },

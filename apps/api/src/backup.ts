@@ -297,7 +297,8 @@ function readSpending(file: string): (typeof astraCall.$inferSelect)[] | null {
     if (cause instanceof SQLiteError) return null;
     throw error;
   } finally {
-    sqlite.close();
+    // Without `true` the file stays open for a while, and Windows does not move an open file.
+    sqlite.close(true);
   }
 }
 
