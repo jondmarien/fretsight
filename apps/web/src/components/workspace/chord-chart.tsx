@@ -33,9 +33,7 @@ export function ChordChart() {
   const [withShapes, setWithShapes] = useState(() => savedFlag(SHAPES_KEY));
   const shapes = useMemo(
     () =>
-      withShapes
-        ? new Map(song.chords.map((chord) => [chord.id, shapeFor(song, chord)]))
-        : null,
+      withShapes ? new Map(song.chords.map((chord) => [chord.id, shapeFor(song, chord)])) : null,
     [withShapes, song],
   );
 
