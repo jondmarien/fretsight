@@ -1,15 +1,19 @@
 import { type Bar, barTicks, type ChordEvent, type Section } from "@fretsight/schema";
 import { timeOf } from "@fretsight/score";
-import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chordTrack, spanIndexAt } from "../../lib/chord-track.ts";
-import { shownSymbol, symbolWidth } from "../../lib/chords.ts";
+import { shapeFor, shownSymbol, symbolWidth } from "../../lib/chords.ts";
 import type { BarRange } from "../../lib/player/loop.ts";
 import { barIndexAt } from "../../lib/player/timeline.ts";
 import { useNow } from "../../lib/player/use-player.ts";
+import { savedFlag, saveFlag } from "../../lib/saved-flag.ts";
 import { useStore } from "../../lib/use-store.ts";
+import { ChordDiagram } from "../ui/chord-diagram.tsx";
 import { ChordName } from "../ui/chord-name.tsx";
 import { LoopIcon } from "../ui/icons.tsx";
 import { useWorkspace } from "./context.ts";
+
+const SHAPES_KEY = "fretsight-chord-shapes";
 
 const inRange = (range: BarRange | null, bar: number): boolean =>
   range !== null && bar >= range.startBar && bar < range.endBar;
@@ -26,6 +30,14 @@ export function ChordChart() {
   const activeBar = useNow(player, (ms) => barIndexAt(timeline.bars, ms));
   const activeChord = useNow(player, (ms) => spans[spanIndexAt(spans, ms)]?.chord.id ?? null);
   const container = useRef<HTMLDivElement>(null);
+  const [withShapes, setWithShapes] = useState(() => savedFlag(SHAPES_KEY));
+  const shapes = useMemo(
+    () =>
+      withShapes
+        ? new Map(song.chords.map((chord) => [chord.id, shapeFor(song, chord)]))
+        : null,
+    [withShapes, song],
+  );
 
   useEffect(() => {
     // Only this list scrolls, never the page, and only when the bar is out of sight.
@@ -48,7 +60,22 @@ export function ChordChart() {
       className="chart"
       data-testid="chord-chart"
       data-editing={editing || undefined}
+      data-shapes={withShapes || undefined}
     >
+      <div className="chart-shapes">
+        <button
+          type="button"
+          className="btn"
+          aria-pressed={withShapes}
+          onClick={() => {
+            setWithShapes(!withShapes);
+            saveFlag(SHAPES_KEY, !withShapes);
+          }}
+          data-testid="chord-shapes"
+        >
+          Finger placements
+        </button>
+      </div>
       {sectionsOf(song.sections, song.bars.length).map((section) => {
         const looping = sameRange(loop, section);
         return (
@@ -78,6 +105,7 @@ export function ChordChart() {
                   bar={bar}
                   capo={song.capo}
                   chords={chordsByBar.get(bar.index)}
+                  shapes={shapes}
                   active={bar.index === activeBar}
                   activeChord={bar.index === activeBar ? activeChord : null}
                   looped={inRange(loop, bar.index)}
@@ -121,6 +149,8 @@ interface BarCellProps {
   bar: Bar;
   capo: number;
   chords: ChordEvent[] | undefined;
+  /** By chord id. Null while only the names are shown. */
+  shapes: ReadonlyMap<string, ChordEvent["shape"]> | null;
   active: boolean;
   activeChord: string | null;
   looped: boolean;
@@ -130,7 +160,12 @@ interface BarCellProps {
 }
 
 const BarCell = memo(function BarCell(props: BarCellProps) {
-  const { bar, capo, chords, active, activeChord, looped, selectedChord, onChord, onBar } = props;
+  const { bar, capo, chords, shapes, active, activeChord, looped, selectedChord } = props;
+  const { onChord, onBar } = props;
+  const drawn = (chord: ChordEvent) => {
+    const shape = shapes?.get(chord.id);
+    return shape ? <ChordDiagram shape={shape} className="chart-diagram" /> : null;
+  };
   return (
     <li
       className="chart-bar"
@@ -159,6 +194,7 @@ const BarCell = memo(function BarCell(props: BarCellProps) {
             onClick={() => onChord(chord)}
           >
             <ChordName symbol={shownSymbol({ capo }, chord.symbol)} />
+            {drawn(chord)}
           </button>
         ))
       ) : (
