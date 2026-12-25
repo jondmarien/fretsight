@@ -136,20 +136,51 @@ try {
       }
       save(id);
     }
+    c.height = 467;
+    box(0, 0, 1920, 467, "#111b16");
+    type("Hear a song.", 96, 198, 143, "#f6f3e7");
+    type("Fretsight", 1824, 156, 64, gold, "Besley", 720, "right");
+    save("hook");
     c.height = 904;
     box(0, 0, 1920, 904, "#111b16");
-    type("Open source. Self-hosted.", 180, 572, 68, "#f6f3e7", "Atkinson", 520);
-    box(180, 676, 1140, 130, "#fc9329", 20);
-    type("github.com/jondmarien/fretsight", 222, 762, 66, "#271b11", "Atkinson", 730);
+    type("Hear a song. See how to play it.", 180, 505, 79, "#f6f3e7");
+    type("Open source. Self-hosted.", 180, 616, 60, "#c4cec0", "Atkinson", 520);
+    box(180, 693, 1140, 130, "#fc9329", 20);
+    type("github.com/jondmarien/fretsight", 222, 779, 66, "#271b11", "Atkinson", 730);
     save("outro");
+    c.width = 960;
+    c.height = 1080;
+    for (const [id, lines, bg, fg, accent] of [
+      ["shapes", ["Same chord.", "New shape."], "#111b16", paper, gold],
+      ["tuning", ["Choose a", "tuning", "and capo."], "#f28e2d", "#2a1c10", "#2a1c10"],
+      ["tuner", ["Check each", "string with", "the tuner."], "#111b16", paper, gold],
+      ["phone", ["Take it", "with you."], "#dce8de", ink, rust],
+    ]) {
+      box(0, 0, 960, 1080, bg);
+      lines.forEach((line, i) =>
+        type(
+          line,
+          80,
+          570 + (i - (lines.length - 1) / 2) * 135,
+          110,
+          i === lines.length - 1 ? accent : fg,
+        ),
+      );
+      save(id);
+    }
+    c.width = 1920;
     c.height = 226;
     for (const [id, a, b, bg, fg, hi] of [
-      ["file", "Drop in ", "a recording.", "#101b17", "#f6f3e7", gold],
+      ["file", "A link, a file, ", "or your mic.", "#101b17", "#f6f3e7", gold],
+      ["analysis", "Fretsight ", "writes the tab.", "#101b17", "#f6f3e7", gold],
       ["score", "Get the ", "chords and tab.", "#101b17", "#f6f3e7", gold],
       ["chord", "See the ", "next chord coming.", "#101b17", "#f6f3e7", gold],
       ["mute", "Mute ", "the guitar.", "#101b17", "#f6f3e7", gold],
       ["play", "Play along ", "with the band.", "#f28e2d", "#211910", "#211910"],
-      ["ask", "Too fast? ", "Ask the coach.", "#102e51", "#f6f3e7", "#acd3ff"],
+      ["prompts", "Ask the coach ", "about your song.", "#102e51", "#f6f3e7", "#acd3ff"],
+      ["ask", "Too fast? ", "Simplify the chorus.", "#102e51", "#f6f3e7", "#acd3ff"],
+      ["preview", "Preview ", "the coach’s changes.", "#102e51", "#f6f3e7", "#acd3ff"],
+      ["accept", "Keep the edit ", "or discard it.", "#102e51", "#f6f3e7", "#acd3ff"],
     ]) {
       box(0, 0, 1920, 226, bg);
       const x = type(a, 60, 163, 98, fg);
