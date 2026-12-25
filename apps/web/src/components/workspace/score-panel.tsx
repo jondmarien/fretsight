@@ -2,7 +2,7 @@ import type { ArrangementId, LyricLine } from "@fretsight/schema";
 import { beatAt, noteAt, timeOf, toAlphaTex, toFlatSyncPoints } from "@fretsight/score";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { firstChangedBar } from "../../lib/score/first-change.ts";
-import { barShareAt, type LyricPiece, placeLyrics } from "../../lib/score/lyrics.ts";
+import { barShareAt, fitLyrics, type LyricPiece, placeLyrics } from "../../lib/score/lyrics.ts";
 import { type Box, type ScorePick, ScoreView } from "../../lib/score/score-view.ts";
 import { boxFor } from "../../lib/score/selection-box.ts";
 import { useLatest } from "../../lib/use-latest.ts";
@@ -81,17 +81,27 @@ export function ScorePanel({ scale, view, lyrics }: ScorePanelProps) {
 
   useEffect(() => {
     const before = drawn.current;
-    const from =
-      before?.arrangement === arrangement ? firstChangedBar(before.song, song, arrangement) : 0;
+    const isEdit = before?.arrangement === arrangement;
+    const from = isEdit ? firstChangedBar(before.song, song, arrangement) : 0;
     drawn.current = { song, arrangement };
     if (from === null) view.current?.setSyncPoints(syncPoints);
     // Written without the offset, so that nudging the sync can never look like new music.
     else
-      view.current?.show(toAlphaTex({ ...song, syncOffsetMs: 0 }, [arrangement]), syncPoints, from);
+      view.current?.show(
+        toAlphaTex({ ...song, syncOffsetMs: 0 }, [arrangement]),
+        syncPoints,
+        from,
+        isEdit,
+      );
   }, [player, song, arrangement, syncPoints, view]);
 
-  const hasLyrics = lyrics.length > 0;
-  useEffect(() => view.current?.setLyricRoom(hasLyrics), [hasLyrics, player, view]);
+  useEffect(() => {
+    // Without the offset, so that the music does not move about while somebody nudges the sync.
+    const barOf = (ms: number) => barShareAt({ bars, syncOffsetMs: 0 }, ms)?.bar ?? null;
+    view.current?.setLyrics(
+      lyrics.length > 0 ? (widths, rowWidth) => fitLyrics(lyrics, barOf, widths, rowWidth) : null,
+    );
+  }, [lyrics, bars, player, view]);
   useEffect(() => {
     setWords(view.current ? wordsFor(view.current, lyrics, song, latest.current.scale) : []);
   }, [latest, lyrics, song, view]);
