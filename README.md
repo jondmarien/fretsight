@@ -4,7 +4,7 @@
 
 ### Hear a song. *See how to play it.*
 
-Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time. Then ask the built-in coach to make it easier. Self-hosted, and it runs on a normal CPU.
+Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time, with the lyrics if you like. Then ask the built-in coach to make it easier. Self-hosted, and it runs on a normal CPU.
 
 [![CI](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml/badge.svg)](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml)
 [![Runtime: Bun 1.5](https://img.shields.io/badge/runtime-Bun_1.5-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
@@ -16,9 +16,9 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 [![Platforms](https://img.shields.io/badge/runs_on-Windows_%C2%B7_Linux_%C2%B7_Apple_Silicon-2b6cb0)](#-quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-<img alt="Fretsight playing a song: the current chord in large type, the next one beside it, and a cursor moving through the tab" src="docs/readme/playing.png" width="880" />
+<img alt="Fretsight playing a song: the current chord in large type between the one before and the next one, and a cursor moving through the tab with the lyrics under it" src="docs/readme/playing.png" width="880" />
 
-[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
+[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
 
 </div>
 
@@ -28,9 +28,11 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 
 Fretsight is a practice tool for guitarists, built for one person plus friends and family. You bring a song, and it gives you one screen with everything you need to play it:
 
-- 🎼 **Chords and tabs together.** A chord grid that follows the music, plus a tab in three versions: the original transcription, a simpler fingerpicking part, and a strumming part.
-- 🎧 **Real play-along.** Switch between the original, the version without vocals, and the version without guitar, without losing your place. Slow it down, loop a section, add a count-in or a metronome.
-- 🎚️ **Any six-string tuning.** Standard, Drop D, DADGAD, open tunings, or your own. Change the tuning or capo and the tab is fingered again to fit.
+- 🎼 **Chords and tabs together.** The chord before, the current one and the next one, a chord grid that follows the music, and a tab in three versions: the original transcription, a simpler fingerpicking part, and a strumming part.
+- 🤚 **Chords your hand likes.** Show the finger placement of every chord in the song. If one is too hard, pick another shape of the same chord. It is marked as yours, and the song stays as it is.
+- 🎤 **Lyrics in time.** The words stand between the lines of the tab, each under the beat it is sung on.
+- 🎧 **Real play-along.** Switch between the original, the version without vocals, and the version without guitar, without losing your place. Slow it down, loop a section, set the volume, add a count-in or a metronome.
+- 🎚️ **Any six-string tuning.** Standard, Drop D, DADGAD, open tunings, or your own. Change the tuning or capo and the tab is fingered again to fit. The built-in tuner gets your guitar there.
 - 💬 **A coach that knows the song.** Ask for an easier chorus or a Travis picking version, preview it in the tab, and keep it or not.
 - ✏️ **Everything is editable.** Fix a chord, move a note to another string, nudge the sync. Share a read-only link that shows the music and never the audio.
 
@@ -47,16 +49,17 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - [How accurate is it?](#-how-accurate-is-it)
 - [Hardware & models](#%EF%B8%8F-hardware--models)
 - [Lyrics](#-lyrics)
+- [Finger placements and other shapes](#-finger-placements-and-other-shapes)
 - [YouTube links](#-youtube-links)
-- [Non-negotiables](#-non-negotiables)
 - [Tuner](#-tuner)
+- [Non-negotiables](#-non-negotiables)
 - [FAQ / troubleshooting](#-faq--troubleshooting)
 - [Status & roadmap](#-status--roadmap)
 - [Docs](#-docs)
 
 ## 📸 Screenshots
 
-The song is the built-in demo. The coach's answer is a real one.
+The song is the built-in demo, and its lyrics are made up for these pictures. The coach's answer is one that Astra really gave, shown again in the current version.
 
 <p align="center">
   <img alt="The coach's easier chorus shown as a preview in the tab, with Before, After, Hear it, Discard and Accept" src="docs/readme/preview.png" width="820" />
@@ -68,7 +71,12 @@ The song is the built-in demo. The coach's answer is a real one.
 </p>
 
 <p align="center">
-  <img alt="The player on a phone" src="docs/readme/phone.png" width="280" />
+  <img alt="Other shapes for a G chord, with the one of the song on top and the chosen one marked" src="docs/readme/shapes.png" width="48%" />
+  <img alt="The tuner hears an A string that is 22 cents too low" src="docs/readme/tuner.png" width="48%" />
+</p>
+
+<p align="center">
+  <img alt="The player on a phone, with lyrics" src="docs/readme/phone.png" width="280" />
 </p>
 
 ## 🔭 How it works
@@ -79,7 +87,7 @@ The API owns the accounts, the database and the files. A separate Python worker 
 flowchart TB
     IN(["🎵 YouTube link · audio file · video file · mic"])
     API["🌐 API: Bun + Hono<br/>accounts · jobs · sharing"]
-    DB[("🗄️ SQLite + media on disk<br/>audio deleted after 7 days")]
+    DB[("🗄️ SQLite + media on disk<br/>audio deleted after 7 days<br/>unless the admin keeps it")]
     subgraph WORKER["🐍 Python worker: CPU, CUDA or Metal"]
         direction TB
         SEP["Separate<br/><i>Demucs</i>"] --> BEAT["Beats and bars<br/><i>Beat This!</i>"]
@@ -183,7 +191,7 @@ Fixture mode swaps the models for a fast fake that still produces a song, tabs a
 | [`apps/api`](apps/api) | Bun and Hono server: accounts, uploads, jobs, sharing |
 | [`apps/worker`](apps/worker) | Python worker: the whole audio pipeline |
 | [`packages/schema`](packages/schema) | The song format and API contracts. The Python models are generated from it |
-| [`packages/score`](packages/score) | Turns a song into alphaTex, applies edits, builds the public share view |
+| [`packages/score`](packages/score) | Turns a song into alphaTex, applies edits, finds chord shapes, builds the public share view |
 | [`e2e`](e2e) | Playwright browser tests |
 | [`fixtures`](fixtures) | A small demo song that every test suite shares |
 | [`docs`](docs) | Design, plan and research |
@@ -238,7 +246,7 @@ You can repeat this yourself: see [the research notes](docs/research/2026-12-24-
 
 ## 🖥️ Hardware & models
 
-A 4-minute song should take about **2 to 3 minutes on a 4-core CPU**. That is extrapolated: a real recording of just under a minute took 33 seconds, including loading the models.
+A 4-minute song should take about **2 to 3 minutes on a 4-core CPU**. That is extrapolated: a real recording of just under a minute took 33 seconds, including loading the models. With an NVIDIA RTX 3070 Ti, a real 4-minute song went from YouTube link to finished tab in 24 to 27 seconds.
 
 | Stage | Default | Weights licence | Alternatives |
 | --- | --- | --- | --- |
@@ -260,6 +268,12 @@ Press **Lyrics** above the tab to see the words between the lines of music, each
 - **Nothing is asked until you turn it on.** Then your server sends LRCLIB the title, the artist and the name of the YouTube channel. Your browser does not talk to it.
 - **Only words that fit.** The recording must have the same length, within two seconds, and the same artist. Without an artist, there must be only one song like it. If nothing is found, check the title and artist under **Edit**.
 - **Not stored, and not shared.** They are looked up again each time, and shared pages never show them.
+
+## 🤚 Finger placements and other shapes
+
+- **Finger placements,** above the chord grid, draws the diagram under every chord. On a phone, open **Chords** first.
+- **Other shapes** lists more ways to hold each chord of the song, from the nut up the neck. The shape of the song always comes first, and the others are labelled as not in the song.
+- A shape you choose is marked **Your shape** and counts for that chord in the whole song, in this browser. The tab, the sound and shared pages keep the notes of the song.
 
 ## 📺 YouTube links
 
@@ -363,7 +377,7 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 
 **First version.** Everything on this page is built, and CI tests it on Windows and Linux. It is young, so expect rough edges.
 
-Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback from a real YouTube embed, Firefox, Safari, and real phones.
+Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
 
 - [ ] **Desktop app.** One download that installs the rest itself. The plan is [here](docs/superpowers/plans/2026-12-24-web-mvp.md).
 - [ ] **Triplets, hammer-ons, slides and bends.** Rhythm is written in sixteenths, and playing techniques are not detected yet.

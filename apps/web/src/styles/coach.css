@@ -210,24 +210,30 @@
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
       gap: 0.5rem;
     }
+    /* One thin line for the chord before, as on a phone. */
+    .workspace[data-coach] .now-last {
+      min-height: 1.75rem;
+      padding: 0 0.875rem;
+      font-size: 1.25rem;
+      grid-column: 1 / -1;
+    }
+    .workspace[data-coach] .now-last :is(.now-diagram, .now-shape) {
+      display: none;
+    }
     .workspace[data-coach] .now-current {
+      --diagram: 5.25rem;
       min-height: 6rem;
       padding: 0.375rem 0.875rem;
       font-size: 4rem;
     }
-    .workspace[data-coach] .now-current .now-diagram {
-      height: 5.25rem;
-    }
     .workspace[data-coach] .now-next {
+      --diagram: 4.25rem;
       position: relative;
       min-height: 0;
       padding: 1.5rem 0.25rem 0;
       font-size: 2.5rem;
     }
-    .workspace[data-coach] .now-next .now-diagram {
-      height: 4.25rem;
-    }
-    .workspace[data-coach] .now-next-when {
+    .workspace[data-coach] .now-next > .now-next-when {
       position: absolute;
       top: 0;
       left: 0.25rem;
