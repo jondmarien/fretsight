@@ -21,6 +21,8 @@ import { AudioStorage } from "./media/storage.ts";
 import { storageRoutes } from "./media/storage-routes.ts";
 import { trackRoutes } from "./media/routes.ts";
 import type { DEFAULT_TIMEOUTS, MediaStore } from "./media/store.ts";
+import { practiceLogRoutes, songPracticeRoutes } from "./practice/routes.ts";
+import { PracticeService } from "./practice/service.ts";
 import { type AppEnv, createRouter, errors, json, limitBody } from "./router.ts";
 import {
   clientAddress,
@@ -92,6 +94,8 @@ export function createApp(deps: AppDeps) {
   const songs = new SongService({ db, store, jobs, applyEdits, config, now });
   const shares = new ShareService({ db, toSharedSong: deps.toSharedSong, now });
 
+  const practice = new PracticeService({ db, now });
+
   const client = new OpenAiClient(deps.openAiFetcher ?? fetch);
   const ledger = new Ledger(db, now);
   const vault = new KeyVault(config.secretsKey);
@@ -157,8 +161,12 @@ export function createApp(deps: AppDeps) {
   app.use("/api/storage/*", signedIn(auth));
   app.route("/api/storage", storageRoutes(new AudioStorage({ db, store, now })));
 
+  app.use("/api/practice/*", signedIn(auth));
+  app.route("/api/practice", practiceLogRoutes(practice));
+
   app.use("/api/songs/*", signedIn(auth));
   app.route("/api/songs", coachRoutes(coach));
+  app.route("/api/songs", songPracticeRoutes(practice));
   app.route("/api/songs", trackRoutes({ songs, store }));
   app.route(
     "/api/songs",

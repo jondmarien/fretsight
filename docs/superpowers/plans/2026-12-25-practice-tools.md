@@ -4,7 +4,7 @@
 
 **Goal:** Saved loops, a speed trainer, resume and a practice log.
 
-**Architecture:** The server stores loops, the last place and playing time in three tables. The player counts loop rounds and asks a pure function for the speed. A tracker beside the player reports time and place.
+**Architecture:** The server stores loops, the last place and playing time in three tables. The player counts loop rounds and asks a pure function for the speed. A session above the player reports time and place, and outlives a player that is made again.
 
 **Tech stack:** Bun, Hono with zod-openapi, Drizzle on SQLite, React, TanStack Query and Router, Playwright.
 
@@ -43,10 +43,11 @@ export function nextSpeed(plan: TrainerPlan, round: number): number | null;
 - [ ] Implement, commit.
 
 ### Task 4: Playing time and resume
-**Create:** `apps/web/src/lib/practice/tracker.ts`, `resume.ts`, `apps/web/test/practice.test.ts`
+**Create:** `apps/web/src/lib/practice/session.ts`, `place.ts`, `apps/web/test/practice.test.ts`
 **Change:** `apps/web/src/lib/api/client.ts`, `queries.ts`, `mutations.ts`
 
 - [ ] Tests: time counts only while playing, survives a failed report, is sent on pause, every 30 s and when the page is hidden. Nothing is sent below 5 s.
+- [ ] Tests: time waits for each day on its own while offline, and what the server refuses is dropped. The place of a player is read before it is destroyed, and a new player gets it.
 - [ ] Tests: which places are worth going back to, and the words for them.
 - [ ] Implement, commit.
 

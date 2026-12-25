@@ -42,32 +42,36 @@ It shows while a loop is on, as today. New in it:
 | End | Stays at the last speed and keeps looping | Goes on until you stop it |
 
 - Every percentage is also shown in BPM.
-- A round counts when the loop reaches its end. Pausing keeps the round. Jumping back by hand does not count.
+- Starting it goes to the start of the loop, so that round 1 is a whole one.
+- A round counts once when the loop is played to its end, also when that is the end of the recording. Pausing keeps the round. Jumping back by hand does not count.
 - Changing the speed by hand, or switching the loop off, ends the trainer. Another range starts it at round 1.
 - Stopping it keeps the speed that is playing.
 - With **Count-in** on, there is one bar of clicks at the new tempo whenever the speed changes.
-- YouTube only has a few speeds, so there it takes the nearest one. The dialog says so.
+- YouTube only has a few speeds, so there it takes the nearest one. The dialog says so, and the bar shows the speed that is really playing and the next one that differs. The count-in also waits for a real change.
+- Another source keeps the round. New audio files, such as stems that are finished, end the trainer.
 - The last settings are remembered in this browser.
 
 ### Resume
 A song opens at the bar where you stopped, with that loop and speed, but silent. A notice says so: "You are back at bar 12, looping bars 9 to 12 at 75%." **Start over** goes to the start, at full speed, without a loop. The notice goes away with a press on its cross or when you play.
 
-- Only after at least 5 seconds of playing in total since the page was opened. Just looking at a song changes nothing.
+- A place is saved only after 5 seconds of playing since this song was opened. Just looking at a song changes nothing.
+- It is sent only when something was played or moved since the last time. So an old tab that is closed later does not win over the phone.
+- New audio files keep the place, the loop and the speed.
 - Stopping within the first bar at full speed without a loop is the same as the start, so there is no notice. Stopping at the end means the start.
-- If you press play or jump before the answer is there, you stay where you are.
+- If you played, jumped, or set a loop or a speed before the answer is there, you stay where you are.
 
 ### Practice log
 Page `/practice`, linked from the song list once there is something to show: "42 minutes in the last 7 days".
 
 - Minutes of each of the last 28 days, as bars and as a table for screen readers.
 - Time for each song over the same 28 days, longest first. A deleted song keeps its time as "Deleted songs".
-- It counts while the recording plays, by the clock, not by the length of the music. Days are those of the player's own time zone.
+- It counts while the recording or a count-in plays, by the clock, not by the length of the music. A computer that slept adds a minute at most. Days are those of the player's own time zone.
 
 ## API
 | Request | Answer |
 | --- | --- |
 | `GET /api/songs/{id}/practice` | `{ loops, place }`, `place` null when never played |
-| `POST /api/songs/{id}/practice` `{ place, played: { day, ms } }` | 204 |
+| `POST /api/songs/{id}/practice` `{ place, played: { day, ms } }`, `played` null when only the place moved | 204 |
 | `POST /api/songs/{id}/practice/loops` `{ name, startBar, endBar }` | 201, the loop |
 | `PATCH /api/songs/{id}/practice/loops/{loopId}` `{ name }` | the loop |
 | `DELETE /api/songs/{id}/practice/loops/{loopId}` | 204 |
@@ -89,12 +93,13 @@ Page `/practice`, linked from the song list once there is something to show: "42
 | `apps/api/src/practice/{service,routes}.ts` | Storage, ownership, limits |
 | `apps/web/src/lib/player/trainer.ts` | Pure: which speed in which round |
 | `apps/web/src/lib/player/player.ts` | Counts rounds, changes speed |
-| `apps/web/src/lib/practice/tracker.ts` | Counts playing time, sends reports |
-| `apps/web/src/lib/practice/resume.ts` | Pure: what to go back to, and in which words |
+| `apps/web/src/lib/practice/session.ts` | One for each opened song, above the player: counts time, sends reports, goes back to the place |
+| `apps/web/src/lib/practice/place.ts` | Pure: which place is worth going back to, and in which words |
 | `apps/web/src/components/practice/*` | Dialogs, notice, page |
 
 ## When things go wrong
-- **A report does not arrive:** its time is added to the next one. Nothing is shown, because nobody practises to look at that.
+- **A report does not arrive:** its time waits for the next one, day by day and in pieces the server accepts. What the server refuses for good is dropped, so that it cannot block the rest. Nothing is shown, because nobody practises to look at that.
+- **You leave the song:** the last report goes out before the player is taken down.
 - **The page closes:** a last report goes out with `keepalive`. A crash loses at most 30 seconds.
 - **Saving a loop fails:** the dialog stays open with the reason.
 - **The song has fewer bars than before:** loops that no longer fit are not offered, and resume goes to the start.
@@ -103,6 +108,9 @@ Page `/practice`, linked from the song list once there is something to show: "42
 ## Tests
 - Unit: the speeds of each round, rounds in the player (also pause, seek, manual speed, YouTube speeds, count-in), playing time over pauses, failures and midnight, ownership and limits in the API, deleted songs, backup and restore.
 - Browser: save, pick, rename and delete a loop; a trainer that speeds up; resume after a reload and start over; the log after playing; phone width.
+
+## Same bars twice
+A saved loop can have the same bars as a section. The list then shows the saved loop, or it could not be renamed.
 
 ## Left out
 Goals, streaks and reminders. Several loops in a row. Tempo above 125%, the limit of the player. Trainer settings for each loop.
