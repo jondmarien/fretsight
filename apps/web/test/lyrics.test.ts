@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { demoSong } from "./demo-song.ts";
-import { barShareAt, lyricLineAt, lyricWordAt, placeLyrics } from "../src/lib/score/lyrics.ts";
+import {
+  barShareAt,
+  fitLyrics,
+  lyricLineAt,
+  lyricWordAt,
+  placeLyrics,
+} from "../src/lib/score/lyrics.ts";
 
 /** Two rows of music, 10 seconds and 1000 pixels each. */
 const rows = [
@@ -134,4 +140,52 @@ test("words at the end of a row stay on the page", () => {
   expect(second!.width).toBeGreaterThan(20);
   expect(first!.left + first!.width).toBeLessThanOrEqual(second!.left);
   expect(first!.width).toBeGreaterThan(110);
+});
+
+/** Bars of one second. */
+const barOf = (ms: number) => Math.floor(ms / 1000);
+const NINE_WORDS = "nine words that are sung in just one bar";
+
+test("rows stay as they are when the words fit under them", () => {
+  const lines = [
+    { atMs: 0, text: "one two" },
+    { atMs: 5000, text: "three" },
+  ];
+  expect(fitLyrics(lines, barOf, [250, 250, 250, 250, 250, 250], 1000)).toEqual({
+    textLines: 2,
+    rowStarts: [],
+  });
+  expect(fitLyrics([], barOf, [250], 1000)).toEqual({ textLines: 2, rowStarts: [] });
+});
+
+test("fewer bars go in a row when their words need more room", () => {
+  // Two lines of 20 letters, about 181 pixels, in every bar of 100.
+  const lines = [0, 1, 2, 3, 4, 5, 6].map((bar) => ({ atMs: bar * 1000, text: NINE_WORDS }));
+  const bars = [100, 100, 100, 100, 100, 100];
+  expect(fitLyrics(lines, barOf, bars, 600)).toEqual({ textLines: 2, rowStarts: [3] });
+  expect(fitLyrics(lines, barOf, bars, 400)).toEqual({ textLines: 2, rowStarts: [2, 4] });
+  // Bars full of notes still count.
+  expect(fitLyrics(lines, barOf, [500, 100, 100, 100, 100, 100], 600).rowStarts).toEqual([2, 5]);
+});
+
+test("words too many for a whole row get more lines", () => {
+  const lines = [
+    { atMs: 0, text: NINE_WORDS },
+    { atMs: 1000, text: "" },
+  ];
+  expect(fitLyrics(lines, barOf, [100, 100], 150).textLines).toBe(3);
+  // Nothing helps a word that is longer than the page.
+  const endless = [{ atMs: 0, text: "o".repeat(200) }];
+  expect(fitLyrics(endless, barOf, [100, 100], 150)).toEqual({ textLines: 5, rowStarts: [1] });
+});
+
+test("crowded lines share a row without overlapping", () => {
+  const lines = [0, 8700, 9300].map((atMs) => ({ atMs, text: NINE_WORDS }));
+  const pieces = placeLyrics([...lines, { atMs: 9900, text: "" }], rows, spotOf);
+  expect(pieces).toHaveLength(3);
+  for (const [i, { left, width }] of pieces.entries()) {
+    expect(left + width).toBeLessThanOrEqual((pieces[i + 1]?.left ?? 1000) + 0.001);
+    // Enough for two lines of 20 letters.
+    expect(width).toBeGreaterThan(180);
+  }
 });

@@ -34,9 +34,30 @@ const FONT_PX = 14;
 const LETTER_EM = 0.62;
 const GAP_EM = 0.5;
 
-/** A line breaks between words, so it needs at least the room of its longest one. */
-const leastWidth = (text: string, scale: number): number =>
-  (Math.max(...text.split(" ").map((word) => word.length)) * LETTER_EM + GAP_EM) * FONT_PX * scale;
+/** How many lines of text there is room for under a line of music, unless even one bar needs more. */
+const TEXT_LINES = 2;
+const MOST_TEXT_LINES = 5;
+
+/** The narrowest a text can be, in letters, to break into so many lines. */
+function lettersFor(text: string, lines: number): number {
+  const words = text.split(" ").map((word) => word.length);
+  let width = Math.max(...words, Math.ceil(text.length / lines));
+  for (; ; width++) {
+    let used = 1;
+    let at = -1;
+    for (const length of words) {
+      at += 1 + length;
+      if (at > width) {
+        used++;
+        at = length;
+      }
+    }
+    if (used <= lines) return width;
+  }
+}
+
+const widthFor = (text: string, lines: number, scale: number): number =>
+  (lettersFor(text, lines) * LETTER_EM + GAP_EM) * FONT_PX * scale;
 
 const wordsOf = ({ text }: LyricLine): string[] => text.split(" ").filter(Boolean);
 
@@ -95,6 +116,73 @@ export function lyricWordAt(lines: readonly LyricLine[], index: number, ms: numb
       );
 }
 
+/** How the music has to be drawn for the words to fit under it. */
+export interface LyricFit {
+  /** Lines of text under each line of music. */
+  textLines: number;
+  /** The first bars of all rows but the first. Empty where the rows can stay as they are. */
+  rowStarts: readonly number[];
+}
+
+/**
+ * Fast words, as in rap, need more room than a bar with a few notes takes. Then fewer bars go in a row.
+ * `barWidths` are those of the music alone, and all sizes are those at 100 %.
+ */
+export function fitLyrics(
+  lines: readonly LyricLine[],
+  barOf: (ms: number) => number | null,
+  barWidths: readonly number[],
+  rowWidth: number,
+): LyricFit {
+  let textLines = TEXT_LINES;
+  let needed = neededWidths(lines, barOf, barWidths.length, textLines);
+  while (textLines < MOST_TEXT_LINES && needed.some((width) => width > rowWidth))
+    needed = neededWidths(lines, barOf, barWidths.length, ++textLines);
+
+  const rows = fillRows([barWidths], rowWidth);
+  const fits = [0, ...rows].every((start, i, starts) => {
+    const inRow = needed.slice(start, starts[i + 1]);
+    return inRow.reduce((sum, width) => sum + width, 0) <= rowWidth;
+  });
+  return { textLines, rowStarts: fits ? [] : fillRows([barWidths, needed], rowWidth) };
+}
+
+/** The room the words of each bar need. A sung line that runs over several bars is shared out. */
+function neededWidths(
+  lines: readonly LyricLine[],
+  barOf: (ms: number) => number | null,
+  barCount: number,
+  textLines: number,
+): number[] {
+  const needed = Array.from({ length: barCount }, () => 0);
+  for (const [i, line] of lines.entries()) {
+    const words = wordsOf(line);
+    if (words.length === 0) continue;
+    const width = widthFor(words.join(" "), textLines, 1);
+    const letters = words.reduce((sum, word) => sum + word.length, 0);
+    for (const [n, ms] of wordStarts(lines, i).entries()) {
+      const bar = barOf(ms);
+      if (bar !== null && bar < barCount)
+        needed[bar]! += (width * (words[n]?.length ?? 0)) / letters;
+    }
+  }
+  return needed;
+}
+
+/** Puts as many bars in each row as fit by every measure. Returns the first bars of all but the first. */
+function fillRows(measures: readonly (readonly number[])[], rowWidth: number): number[] {
+  const starts: number[] = [];
+  let used = measures.map(() => 0);
+  for (let bar = 0; bar < (measures[0]?.length ?? 0); bar++) {
+    const next = measures.map((widths, i) => used[i]! + widths[bar]!);
+    // Widths of bars that were drawn as one row add up to a hair more than the row.
+    const isFull = next.some((width) => width > rowWidth + 1) && used.some((width) => width > 0);
+    if (isFull) starts.push(bar);
+    used = isFull ? measures.map((widths) => widths[bar]!) : next;
+  }
+  return starts;
+}
+
 /**
  * Every line starts under the beat it is sung on. Where the music goes on in the next row, so do the
  * words, each in the row it is sung in.
@@ -143,17 +231,25 @@ function spread(
   scale: number,
 ) {
   const ends = row.map((piece) => piece.left + piece.width);
+  // Few lines of text, because the next line of music is right below. More only where they must be.
+  let lines = TEXT_LINES;
+  const widths = (): number[] => row.map((piece) => widthFor(piece.text, lines, scale));
+  let least = widths();
+  while (lines < MOST_TEXT_LINES && least.reduce((sum, width) => sum + width, 0) > right - left) {
+    lines++;
+    least = widths();
+  }
   for (const [i, piece] of row.entries()) {
     const before = row[i - 1];
-    if (before) piece.left = Math.max(piece.left, before.left + leastWidth(before.text, scale));
+    if (before) piece.left = Math.max(piece.left, before.left + least[i - 1]!);
   }
   let limit = right;
-  for (const piece of row.toReversed()) {
-    piece.left = Math.max(left, Math.min(piece.left, limit - leastWidth(piece.text, scale)));
+  for (const [i, piece] of [...row.entries()].toReversed()) {
+    piece.left = Math.max(left, Math.min(piece.left, limit - least[i]!));
     limit = piece.left;
   }
   for (const [i, piece] of row.entries()) {
-    const end = Math.max(ends[i]!, piece.left + leastWidth(piece.text, scale));
+    const end = Math.max(ends[i]!, piece.left + least[i]!);
     piece.width = Math.min(end, row[i + 1]?.left ?? right) - piece.left;
   }
 }

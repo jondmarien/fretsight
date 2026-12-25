@@ -2,7 +2,7 @@ import * as alphaTab from "@coderline/alphatab";
 import type { FlatSyncPoint } from "@fretsight/score";
 import type { BarRange } from "../player/loop.ts";
 import { renderHints } from "./first-change.ts";
-import type { LyricRow, Spot } from "./lyrics.ts";
+import type { LyricFit, LyricRow, Spot } from "./lyrics.ts";
 
 /** What the score follows. Our `Player` fits. */
 export interface Clock {
@@ -35,9 +35,19 @@ export interface ScoreViewOptions {
 }
 
 const FOLLOW_MS = 50;
+/**
+ * Left, top, right and bottom, in pixels at any scale. The sheet has margins of its own, and a phone has
+ * no width to give away.
+ */
+const PADDING = [16, 8, 8, 8] as const;
 /** Below a line of music, before it is scaled. */
 const ROW_GAP = 20;
-const LYRIC_ROOM = 44;
+const TEXT_LINE = 17.5;
+const TEXT_MARGIN = 9;
+const NO_LYRICS: LyricFit = { textLines: 0, rowStarts: [] };
+
+/** Says how the music has to be drawn. Gets widths at 100 %: of each bar, and of a full row. */
+export type FitLyrics = (barWidths: readonly number[], rowWidth: number) => LyricFit;
 /** Dark brown ink on both papers; the paper colour itself comes from the page. */
 const INK = "#2b251e";
 const PENCIL = "#6f6455";
@@ -47,6 +57,8 @@ const STAFF_LINE = "#a89c88";
  * Owns one alphaTab instance. alphaTab only draws and moves its cursor here: it never controls the
  * audio, so every seek it asks for on its own (while loading, on a speed change) can be ignored.
  */
+type Api = alphaTab.AlphaTabApi;
+
 export class ScoreView {
   readonly #api: alphaTab.AlphaTabApi;
   readonly #element: HTMLElement;
@@ -58,6 +70,11 @@ export class ScoreView {
   #playing = false;
   #tex = "";
   #drawnWidth = 0;
+  #fitLyrics: FitLyrics | null = null;
+  /** How the rows and the room under them are now. */
+  #fit = NO_LYRICS;
+  /** Of the music alone, as alphaTab likes it best, at 100 %. */
+  #barWidths: readonly number[] = [];
 
   constructor(element: HTMLElement, options: ScoreViewOptions) {
     this.#element = element;
@@ -86,7 +103,9 @@ export class ScoreView {
     this.#api.playerReady.on(() => this.#follow());
     this.#api.postRenderFinished.on(() => {
       this.#drawnWidth = element.clientWidth;
+      if (this.#fit.rowStarts.length === 0) this.#barWidths = this.#measureBars();
       this.#follow();
+      if (this.#refit()) return;
       options.onRendered?.();
     });
     this.#api.error.on(() => options.onError?.());
@@ -99,8 +118,11 @@ export class ScoreView {
     );
   }
 
-  /** Draws new music. `firstChangedBar` lets alphaTab keep everything before it. */
-  show(tex: string, syncPoints: FlatSyncPoint[], firstChangedBar = 0): void {
+  /**
+   * Draws new music. `firstChangedBar` lets alphaTab keep everything before it. After an edit the bars
+   * are about as wide as before, so `keepRows` saves drawing them twice.
+   */
+  show(tex: string, syncPoints: FlatSyncPoint[], firstChangedBar = 0, keepRows = false): void {
     if (tex === this.#tex) {
       this.setSyncPoints(syncPoints);
       return;
@@ -113,6 +135,9 @@ export class ScoreView {
     try {
       const score = alphaTab.importer.ScoreLoader.loadAlphaTex(tex, this.#api.settings);
       if (syncPoints.length > 0) score.applyFlatSyncPoints(syncPoints);
+      if (!keepRows || score.masterBars.length !== this.#barWidths.length)
+        this.#fit = { ...this.#fit, rowStarts: [] };
+      breakRows(score, this.#fit.rowStarts);
       this.#api.renderScore(score, [0], isFirst ? undefined : renderHints(from));
     } catch {
       this.#options.onError?.();
@@ -159,24 +184,54 @@ export class ScoreView {
     if (this.#api.score) this.#api.render();
   }
 
-  /** Makes room for the words under every line of music. */
-  setLyricRoom(on: boolean): void {
-    const { display } = this.#api.settings;
-    const room = on ? ROW_GAP + LYRIC_ROOM : ROW_GAP;
-    if (display.systemPaddingBottom === room) return;
-    display.systemPaddingBottom = room;
-    display.lastSystemPaddingBottom = on ? LYRIC_ROOM : 0;
+  /** Makes room for the words under every line of music. Null for music without words. */
+  setLyrics(fit: FitLyrics | null): void {
+    this.#fitLyrics = fit;
+    this.#refit();
+  }
+
+  /** Draws again if the words need the music in other rows, or more room under them. */
+  #refit(): boolean {
+    const { score, settings } = this.#api;
+    // Before the first drawing nobody knows how wide a bar is. Then this is called again.
+    if (!score || this.#barWidths.length === 0) return false;
+    // That of the page, not of a drawn row: a short last row grows as soon as it is broken, and then
+    // the words would fit without the break, and so on for ever.
+    const { left, right } = this.#page;
+    const rowWidth = (right - left) / settings.display.scale;
+    const fit = this.#fitLyrics?.(this.#barWidths, rowWidth) ?? NO_LYRICS;
+    const isSame =
+      fit.textLines === this.#fit.textLines &&
+      String(fit.rowStarts) === String(this.#fit.rowStarts);
+    if (isSame) return false;
+    this.#fit = fit;
+    const room = fit.textLines > 0 ? fit.textLines * TEXT_LINE + TEXT_MARGIN : 0;
+    settings.display.systemPaddingBottom = ROW_GAP + room;
+    settings.display.lastSystemPaddingBottom = room;
+    breakRows(score, fit.rowStarts);
     this.#api.updateSettings();
-    if (this.#api.score) this.#api.render();
+    // `render` alone would not tell the drawing thread about the new rows.
+    this.#api.renderTracks(this.#api.tracks, renderHints(0));
+    return true;
+  }
+
+  /** Where a full row starts and ends. */
+  get #page(): { left: number; right: number } {
+    return { left: PADDING[0], right: this.#drawnWidth - PADDING[2] };
+  }
+
+  #measureBars(): number[] {
+    const { score, settings, boundsLookup } = this.#api;
+    return (score?.masterBars ?? []).map(
+      ({ index }) =>
+        (boundsLookup?.findMasterBarByIndex(index)?.visualBounds.w ?? 0) / settings.display.scale,
+    );
   }
 
   lyricRows(): LyricRow[] {
     const systems = this.#api.boundsLookup?.staffSystems ?? [];
-    return systems.map(({ visualBounds: { x, y, w, h } }) => ({
-      left: x,
-      right: x + w,
-      top: y + h,
-    }));
+    // The last line of music is often a short one, but its words may use the whole page.
+    return systems.map(({ visualBounds: { y, h } }) => ({ ...this.#page, top: y + h }));
   }
 
   /** Where the music is after a share of a bar, from 0 to 1. */
@@ -228,7 +283,13 @@ export class ScoreView {
 
   /** Throws when the browser blocks the print window. */
   print(): void {
-    this.#api.print();
+    // On paper there are no words, so nothing makes room for them. The window draws later, so it gets
+    // music of its own, without the breaks that the words needed.
+    const { tracks } = alphaTab.importer.ScoreLoader.loadAlphaTex(this.#tex, this.#api.settings);
+    const printer = Object.create(this.#api, { tracks: { value: tracks.slice(0, 1) } }) as Api;
+    printer.print(undefined, {
+      display: { systemPaddingBottom: ROW_GAP, lastSystemPaddingBottom: 0 },
+    });
   }
 
   /** A Guitar Pro 7 file of the given alphaTex, which may hold more tracks than are on screen. */
@@ -272,6 +333,13 @@ export class ScoreView {
   };
 }
 
+function breakRows(score: alphaTab.model.Score, rowStarts: readonly number[]): void {
+  for (const track of score.tracks) {
+    track.lineBreaks?.clear();
+    for (const bar of rowStarts) track.addLineBreaks(bar);
+  }
+}
+
 const songFont = (size: number): alphaTab.model.Font =>
   alphaTab.model.Font.withFamilyList(
     ["Besley Variable", "Georgia", "serif"],
@@ -289,8 +357,9 @@ function settingsFor({
     core: { fontDirectory: `${import.meta.env.BASE_URL}font/`, includeNoteBounds: true },
     display: {
       scale,
-      // The sheet has margins of its own, and a phone has no width to give away.
-      padding: [16, 8, 8, 8],
+      padding: [...PADDING],
+      systemPaddingBottom: ROW_GAP,
+      lastSystemPaddingBottom: 0,
       // Frets on the top string stick out above the staff, where the chord names stand.
       effectBandPaddingBottom: 10,
       staveProfile: alphaTab.StaveProfile.Tab,
