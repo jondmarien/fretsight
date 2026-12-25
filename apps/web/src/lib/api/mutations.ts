@@ -7,7 +7,14 @@ import type {
 } from "@fretsight/schema";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client.ts";
-import { astraQuery, songKey, songsQuery, storageQuery, usersQuery } from "./queries.ts";
+import {
+  astraQuery,
+  practiceQuery,
+  songKey,
+  songsQuery,
+  storageQuery,
+  usersQuery,
+} from "./queries.ts";
 import type { UploadOptions } from "./upload.ts";
 
 function remember(client: QueryClient, song: SongDetail): void {
@@ -50,6 +57,15 @@ export function useDeleteSong(id: string) {
       client.removeQueries({ queryKey: songKey(id) });
       await client.invalidateQueries({ queryKey: songsQuery.queryKey, exact: true });
     },
+  });
+}
+
+/** For every change to the saved loops of a song. */
+export function useLoopChange<T, R>(songId: string, change: (input: T) => Promise<R>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess: () => client.invalidateQueries({ queryKey: practiceQuery(songId).queryKey }),
   });
 }
 

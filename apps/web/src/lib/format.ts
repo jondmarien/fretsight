@@ -4,6 +4,14 @@ export function formatTime(ms: number): string {
   return `${minutes}:${String(total % 60).padStart(2, "0")}`;
 }
 
+/** `42 minutes`, `1 h 5 min`. */
+export function formatPractice(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 1) return "less than a minute";
+  if (minutes < 60) return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   const mb = bytes / (1024 * 1024);

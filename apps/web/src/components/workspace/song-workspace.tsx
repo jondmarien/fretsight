@@ -12,6 +12,7 @@ import { timelineOf } from "../../lib/player/song-timeline.ts";
 import { useOwnShapes } from "../../lib/own-shapes.ts";
 import { usePlayer } from "../../lib/player/use-player.ts";
 import type { BarRange } from "../../lib/player/loop.ts";
+import { usePracticeSession, useSavedPractice } from "../../lib/practice/use-practice.ts";
 import { saveLyricsOn, savedLyricsOn } from "../../lib/score/lyrics.ts";
 import { saveScale, savedScale } from "../../lib/score/scale.ts";
 import type { ScoreView } from "../../lib/score/score-view.ts";
@@ -20,6 +21,7 @@ import { useTitle } from "../../lib/use-title.ts";
 import { CoachPanel } from "../coach/coach-panel.tsx";
 import { PreviewBar } from "../coach/preview-bar.tsx";
 import { useCoach } from "../coach/use-coach.ts";
+import { ResumeNotice } from "../practice/resume-notice.tsx";
 import { AudioNotice } from "./audio-notice.tsx";
 import { ChordChart } from "./chord-chart.tsx";
 import { useWorkspace, type Workspace, WorkspaceProvider } from "./context.ts";
@@ -53,7 +55,11 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
   useTitle(song.title);
   const { bars, syncOffsetMs } = song;
   const timeline = useMemo(() => timelineOf({ bars, syncOffsetMs }), [bars, syncOffsetMs]);
-  const player = usePlayer(detail, song.durationMs, timeline);
+  const practice = usePracticeSession(detail.id);
+  const player = usePlayer(detail, song.durationMs, timeline, (created) =>
+    practice.attach(created),
+  );
+  const savedLoops = useSavedPractice(detail.id, practice, player, bars.length);
   const [arrangement, setArrangement] = useState<ArrangementId>("original");
   const [simple, setSimple] = useState<SimpleStyle>("simple-picking");
   const [editing, setEditing] = useState(false);
@@ -107,6 +113,7 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
         rearranging: detail.job?.kind === "rearrange",
         selection,
         select,
+        savedLoops,
         ownShapes,
         setOwnShape,
       },
@@ -121,6 +128,7 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
       arrangement,
       editing,
       selection,
+      savedLoops,
       ownShapes,
       setOwnShape,
     ],
@@ -239,6 +247,7 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
         <div className="workspace-dock">
           <ProblemBanner />
           <AudioNotice detail={detail} player={player} />
+          <ResumeNotice session={practice} />
           {editing ? <EditBar onRename={() => setDialog("details")} /> : null}
           <Transport />
         </div>

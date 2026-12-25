@@ -7,6 +7,8 @@ interface StepperProps {
   value: number;
   min: number;
   max: number;
+  /** How much one press changes. */
+  step?: number;
   onChange: (value: number) => void;
   /** Turns the number into words, e.g. `None` for capo 0. */
   format?: (value: number) => string;
@@ -22,6 +24,7 @@ export function Stepper(props: StepperProps) {
     value,
     min,
     max,
+    step = 1,
     onChange,
     format = String,
     disabled,
@@ -37,7 +40,7 @@ export function Stepper(props: StepperProps) {
           type="button"
           aria-label={`${name}: less`}
           disabled={disabled || value <= min}
-          onClick={() => onChange(value - 1)}
+          onClick={() => onChange(Math.max(min, value - step))}
           data-testid={`${testId}-less`}
         >
           <MinusIcon size={18} />
@@ -49,7 +52,7 @@ export function Stepper(props: StepperProps) {
           type="button"
           aria-label={`${name}: more`}
           disabled={disabled || value >= max}
-          onClick={() => onChange(value + 1)}
+          onClick={() => onChange(Math.min(max, value + step))}
           data-testid={`${testId}-more`}
         >
           <PlusIcon size={18} />

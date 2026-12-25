@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PracticeLink } from "../../../components/practice/practice-link.tsx";
 import { SongRow } from "../../../components/library/song-row.tsx";
 import { PlusIcon } from "../../../components/ui/icons.tsx";
 import { ErrorScreen } from "../../../components/ui/screens.tsx";
@@ -23,6 +24,7 @@ function LibraryPage() {
           New song
         </Link>
       </div>
+      <PracticeLink />
       {songs ? (
         <ul data-testid="library">
           {songs.map((song) => (

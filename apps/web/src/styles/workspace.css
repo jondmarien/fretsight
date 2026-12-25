@@ -635,6 +635,21 @@
   .loop-stop {
     margin-left: auto;
   }
+  .trainer-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    font-size: var(--text-lg);
+    font-variant-numeric: tabular-nums;
+  }
+  .trainer-form {
+    display: grid;
+    gap: 1rem;
+  }
+  .trainer-form .stepper-control > output {
+    min-width: 6.5rem;
+  }
   .stepper {
     display: inline-flex;
     align-items: center;

@@ -17,6 +17,7 @@ import { Route as STokenRouteImport } from "./routes/s.$token";
 import { Route as AuthedShellIndexRouteImport } from "./routes/_authed/_shell/index";
 import { Route as AuthedShellInvitesRouteImport } from "./routes/_authed/_shell/invites";
 import { Route as AuthedShellNewRouteImport } from "./routes/_authed/_shell/new";
+import { Route as AuthedShellPracticeRouteImport } from "./routes/_authed/_shell/practice";
 import { Route as AuthedShellSettingsRouteImport } from "./routes/_authed/_shell/settings";
 import { Route as AuthedShellTunerRouteImport } from "./routes/_authed/_shell/tuner";
 import { Route as AuthedSongsSongIdRouteImport } from "./routes/_authed/songs.$songId";
@@ -59,6 +60,11 @@ const AuthedShellNewRoute = AuthedShellNewRouteImport.update({
   path: "/new",
   getParentRoute: () => AuthedShellRoute,
 } as any);
+const AuthedShellPracticeRoute = AuthedShellPracticeRouteImport.update({
+  id: "/practice",
+  path: "/practice",
+  getParentRoute: () => AuthedShellRoute,
+} as any);
 const AuthedShellSettingsRoute = AuthedShellSettingsRouteImport.update({
   id: "/settings",
   path: "/settings",
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   "/s/$token": typeof STokenRoute;
   "/invites": typeof AuthedShellInvitesRoute;
   "/new": typeof AuthedShellNewRoute;
+  "/practice": typeof AuthedShellPracticeRoute;
   "/settings": typeof AuthedShellSettingsRoute;
   "/tuner": typeof AuthedShellTunerRoute;
   "/songs/$songId": typeof AuthedSongsSongIdRoute;
@@ -93,6 +100,7 @@ export interface FileRoutesByTo {
   "/s/$token": typeof STokenRoute;
   "/invites": typeof AuthedShellInvitesRoute;
   "/new": typeof AuthedShellNewRoute;
+  "/practice": typeof AuthedShellPracticeRoute;
   "/settings": typeof AuthedShellSettingsRoute;
   "/tuner": typeof AuthedShellTunerRoute;
   "/songs/$songId": typeof AuthedSongsSongIdRoute;
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   "/s/$token": typeof STokenRoute;
   "/_authed/_shell/invites": typeof AuthedShellInvitesRoute;
   "/_authed/_shell/new": typeof AuthedShellNewRoute;
+  "/_authed/_shell/practice": typeof AuthedShellPracticeRoute;
   "/_authed/_shell/settings": typeof AuthedShellSettingsRoute;
   "/_authed/_shell/tuner": typeof AuthedShellTunerRoute;
   "/_authed/songs/$songId": typeof AuthedSongsSongIdRoute;
@@ -120,6 +129,7 @@ export interface FileRouteTypes {
     | "/s/$token"
     | "/invites"
     | "/new"
+    | "/practice"
     | "/settings"
     | "/tuner"
     | "/songs/$songId";
@@ -131,6 +141,7 @@ export interface FileRouteTypes {
     | "/s/$token"
     | "/invites"
     | "/new"
+    | "/practice"
     | "/settings"
     | "/tuner"
     | "/songs/$songId";
@@ -143,6 +154,7 @@ export interface FileRouteTypes {
     | "/s/$token"
     | "/_authed/_shell/invites"
     | "/_authed/_shell/new"
+    | "/_authed/_shell/practice"
     | "/_authed/_shell/settings"
     | "/_authed/_shell/tuner"
     | "/_authed/songs/$songId"
@@ -214,6 +226,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AuthedShellNewRouteImport;
       parentRoute: typeof AuthedShellRoute;
     };
+    "/_authed/_shell/practice": {
+      id: "/_authed/_shell/practice";
+      path: "/practice";
+      fullPath: "/practice";
+      preLoaderRoute: typeof AuthedShellPracticeRouteImport;
+      parentRoute: typeof AuthedShellRoute;
+    };
     "/_authed/_shell/settings": {
       id: "/_authed/_shell/settings";
       path: "/settings";
@@ -241,6 +260,7 @@ declare module "@tanstack/react-router" {
 interface AuthedShellRouteChildren {
   AuthedShellInvitesRoute: typeof AuthedShellInvitesRoute;
   AuthedShellNewRoute: typeof AuthedShellNewRoute;
+  AuthedShellPracticeRoute: typeof AuthedShellPracticeRoute;
   AuthedShellSettingsRoute: typeof AuthedShellSettingsRoute;
   AuthedShellTunerRoute: typeof AuthedShellTunerRoute;
   AuthedShellIndexRoute: typeof AuthedShellIndexRoute;
@@ -249,6 +269,7 @@ interface AuthedShellRouteChildren {
 const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellInvitesRoute: AuthedShellInvitesRoute,
   AuthedShellNewRoute: AuthedShellNewRoute,
+  AuthedShellPracticeRoute: AuthedShellPracticeRoute,
   AuthedShellSettingsRoute: AuthedShellSettingsRoute,
   AuthedShellTunerRoute: AuthedShellTunerRoute,
   AuthedShellIndexRoute: AuthedShellIndexRoute,
