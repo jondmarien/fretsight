@@ -10,13 +10,6 @@
 
 Listen for the chorus at 0:27. You’ll hear the same bar twice, first as written and then with the coach’s easier picking pattern.
 
-<details>
-<summary>View the demo poster</summary>
-
-<a href="brag-output-2026-12-25-020000/brag.jpg"><img alt="Fretsight poster with the words “Hear a song. See how to play it.” above a bar of guitar tab." src="brag-output-2026-12-25-020000/brag.jpg" width="880" /></a>
-
-</details>
-
 Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time, with the lyrics if you like. Then ask the built-in coach to make it easier. Self-hosted, and it runs on a normal CPU.
 
 [![CI](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml/badge.svg)](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml)
@@ -28,8 +21,6 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 [![Coach: GPT-6.3 Astra](https://img.shields.io/badge/coach-GPT--6.3_Astra-111111)](#-astra-the-musician-in-the-room)
 [![Platforms](https://img.shields.io/badge/runs_on-Windows_%C2%B7_Linux_%C2%B7_Apple_Silicon-2b6cb0)](#-quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
-
-<img alt="Fretsight playing a song: the current chord in large type between the one before and the next one, and a cursor moving through the tab with the lyrics under it" src="docs/readme/playing.png" width="880" />
 
 [Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
 
@@ -431,5 +422,7 @@ Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback
 **Built by Jon (chrono)** · [chron0.tech](https://chron0.tech) · *hear it, see it, play it*
 
 Tabs rendered by [alphaTab](https://alphatab.net) · [MIT](LICENSE)
+
+<a href="brag-output-2026-12-25-020000/brag.jpg"><img alt="Fretsight poster with the words “Hear a song. See how to play it.” above a bar of guitar tab." src="brag-output-2026-12-25-020000/brag.jpg" width="880" /></a>
 
 </div>
