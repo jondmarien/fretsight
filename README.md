@@ -423,7 +423,7 @@ Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback
 
 Tabs rendered by [alphaTab](https://alphatab.net) · [MIT](LICENSE)
 
-<a href="brag-output-2026-12-25-020000/brag.jpg"><img alt="Fretsight poster with the words “Hear a song. See how to play it.” above a bar of guitar tab." src="brag-output-2026-12-25-020000/brag.jpg" width="880" /></a>
+
 
 <a href="brag-output-2026-12-25-020000/brag.jpg"><img alt="Fretsight poster with the words “Hear a song. See how to play it.” above a bar of guitar tab." src="brag-output-2026-12-25-020000/brag.jpg" width="880" /></a>
 
