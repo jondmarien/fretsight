@@ -2,6 +2,7 @@ import * as alphaTab from "@coderline/alphatab";
 import type { FlatSyncPoint } from "@fretsight/score";
 import type { BarRange } from "../player/loop.ts";
 import { renderHints } from "./first-change.ts";
+import type { LyricRow, Spot } from "./lyrics.ts";
 
 /** What the score follows. Our `Player` fits. */
 export interface Clock {
@@ -34,6 +35,9 @@ export interface ScoreViewOptions {
 }
 
 const FOLLOW_MS = 50;
+/** Below a line of music, before it is scaled. */
+const ROW_GAP = 20;
+const LYRIC_ROOM = 44;
 /** Dark brown ink on both papers; the paper colour itself comes from the page. */
 const INK = "#2b251e";
 const PENCIL = "#6f6455";
@@ -153,6 +157,47 @@ export class ScoreView {
     this.#api.settings.display.scale = scale;
     this.#api.updateSettings();
     if (this.#api.score) this.#api.render();
+  }
+
+  /** Makes room for the words under every line of music. */
+  setLyricRoom(on: boolean): void {
+    const { display } = this.#api.settings;
+    const room = on ? ROW_GAP + LYRIC_ROOM : ROW_GAP;
+    if (display.systemPaddingBottom === room) return;
+    display.systemPaddingBottom = room;
+    display.lastSystemPaddingBottom = on ? LYRIC_ROOM : 0;
+    this.#api.updateSettings();
+    if (this.#api.score) this.#api.render();
+  }
+
+  lyricRows(): LyricRow[] {
+    const systems = this.#api.boundsLookup?.staffSystems ?? [];
+    return systems.map(({ visualBounds: { x, y, w, h } }) => ({
+      left: x,
+      right: x + w,
+      top: y + h,
+    }));
+  }
+
+  /** Where the music is after a share of a bar, from 0 to 1. */
+  spotOf(bar: number, share: number): Spot | null {
+    const bounds = this.#api.boundsLookup?.findMasterBarByIndex(bar);
+    const drawn = bounds?.bars[0];
+    if (!bounds?.staffSystemBounds || !drawn) return null;
+    const ticks = drawn.bar.masterBar.calculateDuration();
+    const { x, w } = bounds.visualBounds;
+    let before = { share: 0, x: drawn.beats[0]?.onNotesX ?? x };
+    let after = { share: 1, x: x + w };
+    for (const { beat, onNotesX } of drawn.beats) {
+      const at = beat.displayStart / ticks;
+      if (at <= share && at >= before.share) before = { share: at, x: onNotesX };
+      if (at > share && at < after.share) after = { share: at, x: onNotesX };
+    }
+    const part = (share - before.share) / (after.share - before.share || 1);
+    return {
+      row: bounds.staffSystemBounds.index,
+      x: before.x + Math.min(1, Math.max(0, part)) * (after.x - before.x),
+    };
   }
 
   /** Where a beat, or one of its notes, is drawn. Relative to the score element. */

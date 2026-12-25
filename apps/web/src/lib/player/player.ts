@@ -37,7 +37,7 @@ export interface PlayerState {
 export interface PlayerDeps {
   sources: readonly Source[];
   createDeck: (kind: TrackKind) => TrackDeck;
-  output: Pick<AudioOutput, "resume" | "close">;
+  output: Pick<AudioOutput, "resume" | "close" | "setVolume">;
   clicks: ClickSink;
   strings: StringSink;
   durationMs: number;
@@ -197,6 +197,7 @@ export class Player {
     const next = Math.min(1, Math.max(0, volume));
     this.#deck?.setVolume(next);
     this.#youtube?.setVolume(next);
+    this.#deps.output.setVolume(next);
     this.#store.patch({ volume: next });
   }
 

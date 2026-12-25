@@ -1,11 +1,16 @@
-import type { ArrangementId, SongAnalysis, SongDetail } from "@fretsight/schema";
+import type { ArrangementId, LyricLine, SongAnalysis, SongDetail } from "@fretsight/schema";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lyricsQuery } from "../../lib/api/queries.ts";
+import { sessionQuery } from "../../lib/auth.ts";
 import { barOf } from "../../lib/edit/positions.ts";
 import type { CoachSession } from "../../lib/coach/session.ts";
 import type { Selection } from "../../lib/edit/selection.ts";
+import { failureMessage } from "../../lib/messages.ts";
 import { timelineOf } from "../../lib/player/song-timeline.ts";
 import { usePlayer } from "../../lib/player/use-player.ts";
 import type { BarRange } from "../../lib/player/loop.ts";
+import { saveLyricsOn, savedLyricsOn } from "../../lib/score/lyrics.ts";
 import { saveScale, savedScale } from "../../lib/score/scale.ts";
 import type { ScoreView } from "../../lib/score/score-view.ts";
 import { useStore } from "../../lib/use-store.ts";
@@ -28,7 +33,7 @@ import { Transport } from "./transport.tsx";
 import { TuningDialog } from "./tuning-dialog.tsx";
 import { useEditQueue } from "./use-edit-queue.ts";
 import { useShortcuts } from "./use-shortcuts.ts";
-import { ArrangementPicker, ScalePicker, type SimpleStyle } from "./view-bar.tsx";
+import { ArrangementPicker, LyricsToggle, ScalePicker, type SimpleStyle } from "./view-bar.tsx";
 import { type OpenDialog, WorkspaceHeader } from "./workspace-header.tsx";
 import { YouTubeFrame } from "./youtube-frame.tsx";
 
@@ -36,6 +41,8 @@ interface SongWorkspaceProps {
   detail: SongDetail;
   analysis: SongAnalysis;
 }
+
+const NO_LINES: readonly LyricLine[] = [];
 
 export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
   const queue = useEditQueue(detail, analysis);
@@ -50,6 +57,10 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
   const [selection, select] = useState<Selection | null>(null);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [scale, setScale] = useState(savedScale);
+  const userId = useSuspenseQuery(sessionQuery).data?.id ?? "";
+  const [lyricsOn, setLyricsOn] = useState(() => savedLyricsOn(userId));
+  const lyrics = useQuery({ ...lyricsQuery(detail), enabled: lyricsOn });
+  const lines = (lyricsOn && lyrics.data?.lines) || NO_LINES;
   /** On narrow screens only one of the two fits. */
   const [pane, setPane] = useState<Pane>("tab");
   const view = useRef<ScoreView | null>(null);
@@ -170,6 +181,13 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
                     }}
                   />
                 )}
+                <LyricsToggle
+                  on={lyricsOn}
+                  onChange={(on) => {
+                    setLyricsOn(on);
+                    saveLyricsOn(userId, on);
+                  }}
+                />
                 <ScalePicker
                   scale={scale}
                   onChange={(next) => {
@@ -179,7 +197,14 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
                 />
               </div>
             </div>
-            <ScorePanel scale={scale} view={view} />
+            {lyricsOn && !lyrics.isFetching && lines.length === 0 ? (
+              <p className="lyrics-note" role="status" data-testid="lyrics-note">
+                {lyrics.error
+                  ? failureMessage(lyrics.error)
+                  : "No lyrics found for this song. They are looked up by title, artist and length. You can change the first two under Edit."}
+              </p>
+            ) : null}
+            <ScorePanel scale={scale} view={view} lyrics={lines} />
           </div>
         </main>
         <div className="workspace-dock">

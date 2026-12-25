@@ -52,7 +52,7 @@ test("an unchanged poll keeps the same objects, so nothing is drawn again", () =
 test("a session that ran out signs out, any other failure does not", async () => {
   let signedOut = 0;
   const client = createQueryClient(() => void signedOut++);
-  const user = { name: "Sam", email: "sam@example.com", isAdmin: false };
+  const user = { id: "u1", name: "Sam", email: "sam@example.com", isAdmin: false };
   client.setQueryData(sessionQuery.queryKey, user);
   const failWith = (error: RequestError) =>
     client

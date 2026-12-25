@@ -56,6 +56,21 @@ export function ArrangementPicker({ value, simple, onChange }: ArrangementPicker
   );
 }
 
+export function LyricsToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      className="btn lyrics-toggle"
+      aria-pressed={on}
+      title="Words from LRCLIB, a free collection of lyrics"
+      onClick={() => onChange(!on)}
+      data-testid="lyrics-toggle"
+    >
+      Lyrics
+    </button>
+  );
+}
+
 export function ScalePicker({ scale, onChange }: { scale: number; onChange: (n: number) => void }) {
   return (
     <div className="scale-picker" role="group" aria-label="Tab size">

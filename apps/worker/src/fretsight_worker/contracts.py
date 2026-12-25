@@ -178,6 +178,7 @@ class Fail(BaseModel):
         "audio_expired",
         "youtube_unavailable",
         "youtube_blocked",
+        "lyrics_unavailable",
         "ytdlp_disabled",
         "too_long",
         "no_audio",

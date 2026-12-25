@@ -7,6 +7,7 @@ import { Player, type Source } from "./player.ts";
 import { createStringSink } from "./string-sink.ts";
 import type { Timeline } from "./timeline.ts";
 import { TrackDeck } from "./track-deck.ts";
+import { savedVolume } from "./volume.ts";
 
 const ORDER: TrackKind[] = ["original", "instrumental", "guitarless", "guitar"];
 
@@ -47,6 +48,7 @@ export function usePlayer(
 
   useEffect(() => {
     const created = createPlayer(latest.current.detail, latest.current.durationMs);
+    created.setVolume(savedVolume());
     setPlayer(created);
     return () => created.destroy();
   }, [files, latest]);

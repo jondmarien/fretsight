@@ -45,7 +45,7 @@ export interface AppDeps {
   log: Logger;
   applyEdits: ApplyEdits;
   toSharedSong: ToSharedSong;
-  /** Used only for YouTube's oEmbed endpoint. */
+  /** Used only for YouTube's oEmbed endpoint and for lyrics. */
   fetcher?: FetchLike;
   /** Used only for OpenAI. Tests must replace it, because a real call costs money. */
   openAiFetcher?: FetchLike;
@@ -169,6 +169,7 @@ export function createApp(deps: AppDeps) {
       config,
       fetcher,
       youtubeLimiter: new RateLimiter(20, MINUTE, now),
+      lyricsLimiter: new RateLimiter(20, MINUTE, now),
       ...(deps.uploadTimeouts ? { uploadTimeouts: deps.uploadTimeouts } : {}),
     }),
   );

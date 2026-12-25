@@ -24,6 +24,16 @@ Work on the branch `fix/first-run`. It already has a draft pull request.
 Checked on 2026-12-24 from Jon's home connection: every video is refused with "Sign in to confirm you're not a bot", not only this song. The newest `yt-dlp` (2026.12.12), IPv4 only, and the clients `ios_producer`, `tv_simply`, `android_vr` and `mweb` make no difference. The `yt-dlp` maintainers say that a PO token provider does not get past this check. The page asks for a file, and adding one works.
 
 **Optional sign-in, asked for by Jon on 2026-12-24** after first deciding against it: `YTDLP_COOKIES_FROM_BROWSER=firefox`. Off by default, only after YouTube refused a normal try, never in Docker. It is for everybody on the server: Jon chose that over admin only. From Jon's connection YouTube refuses nearly every normal try, so expect nearly every link to use the account. Tested with a spare account. A sign-in is only readable once Firefox has saved it, so close Firefox after signing in. Keep these limits: Google can restrict the account, and `yt-dlp` reads every cookie of that Firefox profile.
+
+## Lyrics
+From LRCLIB, looked up by the server (`apps/api/src/lyrics.ts`) only when someone turns them on, and never stored. Compared on 2026-12-24:
+- **LRCLIB:** free, no key, synced by line. It has "backwoods", and its times are within 40 to 80 ms of the singing in Jon's recording.
+- **Musixmatch:** synced lyrics need a paid plan, which does not allow caching.
+- **Spotify:** no public lyrics API.
+- **Spicy Lyrics:** its own server, reached with the access token of a signed-in Spotify app. Its code is AGPL, so none of it is used here.
+
+LRCLIB asks for a `User-Agent` with a link to the project. Ours has only a general name, because Jon has not decided on that.
+
 ## To look into: is the tab right?
 Jon likes the result but has not checked it note by note. Do these with Jon and the recording, not by guessing.
 - **Tuning: settled.** Jon played "backwoods" both ways: standard tuning without a capo is right, and a half step down sounds wrong. Chordify hears the same chords (F#, A#m, D#m, B). So `starting_setup` in `apps/worker/src/fretsight_worker/music/suggest.py` was right to prefer standard, although a half step down scores higher (73.7 against 67.4). Do not loosen it: that also brings back unneeded capos, which were tuned from 38% down to 23% on GuitarSet.

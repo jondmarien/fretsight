@@ -46,6 +46,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - [Astra, the musician in the room](#-astra-the-musician-in-the-room)
 - [How accurate is it?](#-how-accurate-is-it)
 - [Hardware & models](#%EF%B8%8F-hardware--models)
+- [Lyrics](#-lyrics)
 - [YouTube links](#-youtube-links)
 - [Non-negotiables](#-non-negotiables)
 - [FAQ / troubleshooting](#-faq--troubleshooting)
@@ -250,6 +251,14 @@ A 4-minute song should take about **2 to 3 minutes on a 4-core CPU**. That is ex
 > **The code here is MIT, but the default separation model probably is not free for commercial use.** Its author says the licence is ["not clear"](https://github.com/adefossez/demucs#license) and likely non-commercial. Weights are downloaded when you run the app and are never part of this repo. Swap that stage before you make money with it.
 
 When is a CPU not enough? When several people queue songs at once, or you want a heavier model. [The research notes](docs/research/2026-12-24-stack.md) compare Modal, RunPod, Cloud Run and others, at roughly 2 cents a song.
+
+## 🎤 Lyrics
+
+Press **Lyrics** above the tab to see the words between the lines of music, each under the beat it is sung on. They come from [LRCLIB](https://lrclib.net), a free collection that people write together, so not every song is there.
+
+- **Nothing is asked until you turn it on.** Then your server sends LRCLIB the title, the artist and the name of the YouTube channel. Your browser does not talk to it.
+- **Only words that fit.** The recording must have the same length, within two seconds, and the same artist. Without an artist, there must be only one song like it. If nothing is found, check the title and artist under **Edit**.
+- **Not stored, and not shared.** They are looked up again each time, and shared pages never show them.
 
 ## 📺 YouTube links
 

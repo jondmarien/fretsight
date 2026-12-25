@@ -108,6 +108,7 @@ Our models measure, Astra interprets, our code checks. Measurements behind this 
 3. YouTube: extract and validate the 11-character id, then rebuild the URL ourselves. Nothing else is ever fetched.
    oEmbed goes to one fixed host, no redirects, with a timeout and a response size limit.
    The browser sign-in (`YTDLP_COOKIES_FROM_BROWSER`) is off by default, and used only after a refusal.
+   Lyrics: LRCLIB is the other fixed host, under the same rules, and only asked when the owner turns lyrics on.
 4. Every song and media query is scoped by owner in SQL. Not yours = 404. Only `/api/storage`, for the admin, goes across owners: titles, artists and sizes, and deleting audio.
 5. Shared songs are a separate allow-list projection. The share routes never touch media, song ids, owner data, source links or sync data.
 6. Share tokens, invite codes: 32 random bytes, stored only as SHA-256. Shown once.

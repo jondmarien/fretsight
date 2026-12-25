@@ -13,6 +13,8 @@ import {
   type SharedSong,
   SharedSongSchema,
   type SongDetail,
+  type Lyrics,
+  LyricsSchema,
   SongDetailSchema,
   type SongSummary,
   SongSummarySchema,
@@ -34,6 +36,7 @@ export interface Api {
   config(): Promise<ServerConfig>;
   songs(): Promise<SongSummary[]>;
   song(id: string): Promise<SongDetail>;
+  lyrics(id: string): Promise<Lyrics>;
   shared(token: string): Promise<SharedSong>;
   createFromYouTube(url: string): Promise<{ id: string }>;
   createFromFile(
@@ -103,6 +106,7 @@ export function createApi(
     config: () => read(ServerConfigSchema, "GET", "/api/config"),
     songs: () => read(z.array(SongSummarySchema), "GET", "/api/songs"),
     song: (id) => read(SongDetailSchema, "GET", songPath(id)),
+    lyrics: (id) => read(LyricsSchema, "GET", songPath(id, "/lyrics")),
     shared: (token) => read(SharedSongSchema, "GET", `/api/shared/${encodeURIComponent(token)}`),
     createFromYouTube: (url) => read(CreatedSongSchema, "POST", "/api/songs/youtube", { url }),
     async createFromFile(file, { title, source, ...options }) {

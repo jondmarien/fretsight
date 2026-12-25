@@ -32,6 +32,14 @@ export const songQuery = (id: string) =>
     structuralSharing: keepNewest,
   });
 
+/** With the names it is looked up by, so that a better title is a new question. */
+export const lyricsQuery = ({ id, title, artist }: Pick<SongDetail, "id" | "title" | "artist">) =>
+  queryOptions({
+    queryKey: ["lyrics", id, title, artist],
+    queryFn: () => api.lyrics(id),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
 export const configQuery = queryOptions({
   queryKey: ["config"],
   queryFn: () => api.config(),
