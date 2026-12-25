@@ -215,11 +215,13 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
                 />
               </div>
             </div>
-            {lyricsOn && !lyrics.isFetching && lines.length === 0 ? (
+            {lyricsOn && lines.length === 0 ? (
               <p className="lyrics-note" role="status" data-testid="lyrics-note">
-                {lyrics.error
-                  ? failureMessage(lyrics.error)
-                  : "No lyrics found for this song. They are looked up by title, artist and length. You can change the first two under Edit."}
+                {lyrics.isFetching
+                  ? "Looking for the lyrics…"
+                  : lyrics.error
+                    ? failureMessage(lyrics.error)
+                    : "No lyrics found for this song. They are looked up by title, artist and length. You can change the first two under Edit."}
               </p>
             ) : null}
             <ScorePanel scale={scale} view={view} lyrics={lines} />

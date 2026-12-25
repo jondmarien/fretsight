@@ -127,6 +127,10 @@ test("only the owner can ask, and a broken LRCLIB says so", async () => {
   expect(await (await owner.send("GET", path)).json()).toEqual({
     lines: [{ atMs: 1500, text: "Ann sings" }],
   });
+  expect(harness.logs.join()).toContain('"lyrics found"');
+  answer = () => Response.json([]);
+  expect(await (await owner.send("GET", path)).json()).toEqual({ lines: [] });
+  expect(harness.logs.join()).toContain('"no lyrics found"');
 
   for (const broken of [
     () => new Response("busy", { status: 429 }),
@@ -134,8 +138,10 @@ test("only the owner can ask, and a broken LRCLIB says so", async () => {
     () => Response.json([{ nonsense: true }]),
   ]) {
     answer = broken;
+    harness.logs.length = 0;
     const response = await owner.send("GET", path);
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({ error: { code: "lyrics_unavailable" } });
+    expect(harness.logs.join()).toContain('"lyrics lookup failed"');
   }
 });

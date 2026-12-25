@@ -78,6 +78,7 @@ test("puts the words between the lines of music, only when asked", async ({ song
   await expect(words).toContainText("made up words");
   await expect.poll(async () => (await sheet.boundingBox())!.height).toBeGreaterThan(height);
   await expect(words.locator("[data-now]").first()).toContainText("made");
+  await expect(words.locator("mark")).toHaveText("made");
 
   // The choice is kept, and a song without words says so.
   lines = [];

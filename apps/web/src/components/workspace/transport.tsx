@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { rangeAround } from "../../lib/player/loop.ts";
 import { MAX_RATE, MIN_RATE, type Player, type Source } from "../../lib/player/player.ts";
+import { tempoAt } from "../../lib/player/tempo.ts";
 import { barIndexAt } from "../../lib/player/timeline.ts";
 import { useStore } from "../../lib/use-store.ts";
 import {
@@ -156,7 +157,7 @@ function PracticeControls() {
   const countIn = useStore(player.state, (state) => state.countIn);
   return (
     <div className="transport-practice">
-      <SpeedControl player={player} />
+      <SpeedControl player={player} songBpm={song.tempoBpm} />
       <Toggle
         on={loop !== null}
         label="Loop"
@@ -213,8 +214,12 @@ function Toggle({ on, label, hint, testId, onClick, children }: ToggleProps) {
   );
 }
 
-function SpeedControl({ player }: { player: Player }) {
+function SpeedControl({ player, songBpm }: { player: Player; songBpm: number }) {
   const rate = useStore(player.state, (state) => state.rate);
+  const { bpm, change } = tempoAt(songBpm, rate);
+  /** What is being typed, until Enter or a press elsewhere. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const percent = Math.round(rate * 100);
   return (
     <div className="speed" role="group" aria-label="Speed">
       <button
@@ -228,16 +233,37 @@ function SpeedControl({ player }: { player: Player }) {
       >
         <MinusIcon />
       </button>
-      <button
-        type="button"
-        className="speed-value"
-        title="Back to full speed"
-        aria-label={`Speed ${Math.round(rate * 100)} percent. Press for full speed.`}
-        onClick={() => player.setRate(1)}
-        data-testid="speed"
-      >
-        {Math.round(rate * 100)}%
-      </button>
+      <div className="speed-value">
+        <label>
+          <input
+            inputMode="numeric"
+            maxLength={3}
+            value={typed ?? bpm}
+            title={`Type a tempo from ${tempoAt(songBpm, MIN_RATE).bpm} to ${tempoAt(songBpm, MAX_RATE).bpm}`}
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => setTyped(event.target.value.replace(/\D/g, ""))}
+            onBlur={() => {
+              if (Number(typed) > 0) player.setRate(Number(typed) / songBpm);
+              setTyped(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Escape") setTyped(null);
+            }}
+            data-testid="tempo"
+          />
+          <span className="tempo-unit">BPM</span>
+        </label>
+        <button
+          type="button"
+          title="Back to full speed"
+          aria-label={`Speed ${percent} percent. Press for full speed.`}
+          onClick={() => player.setRate(1)}
+          data-testid="speed"
+        >
+          {percent}%{change && <span className="tempo-change"> ({change})</span>}
+        </button>
+      </div>
       <button
         type="button"
         className="btn btn-quiet btn-square"

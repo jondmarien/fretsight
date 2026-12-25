@@ -51,8 +51,9 @@ const TICK_MS = 20;
 /** A seek that takes longer than this has got lost, for example because the source was changed. */
 const MAX_SEEK_S = 0.5;
 
+/** In steps of a thousandth, so that every whole number of beats a minute can be reached. */
 export function clampRate(rate: number, allowed: readonly number[] | null): number {
-  const clamped = Math.min(MAX_RATE, Math.max(MIN_RATE, Math.round(rate * 100) / 100));
+  const clamped = Math.min(MAX_RATE, Math.max(MIN_RATE, Math.round(rate * 1000) / 1000));
   if (!allowed || allowed.length === 0) return clamped;
   const usable = allowed.filter((value) => value >= MIN_RATE && value <= MAX_RATE);
   return usable.reduce(

@@ -1,6 +1,7 @@
 import type { LyricLine, Lyrics, SongDetail } from "@fretsight/schema";
 import { z } from "zod";
 import { HttpError } from "./errors.ts";
+import { describeError, type Logger } from "./log.ts";
 import { type FetchLike, readText } from "./youtube.ts";
 
 const SEARCH = "https://lrclib.net/api/search";
@@ -100,21 +101,28 @@ const searchable = (text: string): string =>
     .replace(/[^\p{L}\p{M}\p{N}'’.&]+/gu, " ")
     .trim();
 /** Looks a song up at LRCLIB, which gets its title, artist and channel, and nothing else. */
-export async function fetchLyrics(fetcher: FetchLike, song: Wanted): Promise<Lyrics> {
+export async function fetchLyrics(fetcher: FetchLike, song: Wanted, log?: Logger): Promise<Lyrics> {
   const title = searchable(song.title);
   if (!title || song.durationMs === null) return { lines: [] };
   const channel = searchable(channelOf(song));
   const queries = song.artist
     ? [`${searchable(song.artist)} ${title}`]
     : [title, ...(channel ? [`${channel} ${title}`] : [])];
+  let compared = 0;
   for (const q of queries) {
-    const found = pickRecord(await search(fetcher, q), song);
-    if (found?.syncedLyrics) return { lines: parseLrc(found.syncedLyrics) };
+    const records = await search(fetcher, q, log);
+    compared += records.length;
+    const found = pickRecord(records, song);
+    if (!found?.syncedLyrics) continue;
+    const lines = parseLrc(found.syncedLyrics);
+    log?.info("lyrics found", { lines: lines.length });
+    return { lines };
   }
+  log?.info("no lyrics found", { compared });
   return { lines: [] };
 }
 
-async function search(fetcher: FetchLike, q: string): Promise<LyricsRecord[]> {
+async function search(fetcher: FetchLike, q: string, log?: Logger): Promise<LyricsRecord[]> {
   try {
     const response = await fetcher(`${SEARCH}?${new URLSearchParams({ q })}`, {
       redirect: "error",
@@ -123,7 +131,8 @@ async function search(fetcher: FetchLike, q: string): Promise<LyricsRecord[]> {
     });
     if (!response.ok) throw new Error(`Status ${response.status}`);
     return RecordsSchema.parse(JSON.parse(await readText(response, MAX_BYTES)));
-  } catch {
+  } catch (error) {
+    log?.warn("lyrics lookup failed", { reason: describeError(error) });
     throw new HttpError(502, "lyrics_unavailable", "The lyrics could not be loaded right now.");
   }
 }
