@@ -54,42 +54,51 @@ const plain = (text: string): string =>
     .trim()} `;
 const within = (part: string, whole: string): boolean => part.trim() !== "" && whole.includes(part);
 
+/** Notes like "(Official Video)" are not part of the name of a song. */
+const undecorated = (title: string): string =>
+  title.replace(
+    /[([][^)\]]*\b(?:official|video|audio|lyrics?|visuali[sz]er|hd|4k)\b[^)\]]*[)\]]/gi,
+    " ",
+  );
+const plainTitle = (title: string): string => plain(undecorated(title));
+
+/** A credit as a whole, and everybody named in it: `Ann & Bob feat. Cleo`. */
+const creditsIn = (artist: string): string[] =>
+  [artist, ...artist.split(/,|&|;|\/|\b(?:feat|ft|featuring|with|x)\b\.?/i)].map(plain);
+const sameArtist = (a: string, b: string): boolean =>
+  creditsIn(a).includes(plain(b)) || creditsIn(b).includes(plain(a));
+
 const channelOf = (song: Wanted): string =>
   song.youtube?.channel.replace(/ - Topic$|VEVO$/i, "") ?? "";
 
 /** The same recording by the same artist, or nothing: the wrong words are worse than none. */
 export function pickRecord(records: readonly LyricsRecord[], song: Wanted): LyricsRecord | null {
-  const { durationMs } = song;
+  const { durationMs, artist } = song;
   if (durationMs === null) return null;
   const off = ({ duration }: LyricsRecord): number =>
     Math.abs((duration ?? Number.POSITIVE_INFINITY) * 1000 - durationMs);
-  const title = plain(song.title);
-  const about = plain(`${song.title} ${song.artist ?? ""} ${channelOf(song)}`);
+  const title = plainTitle(song.title);
   const fitting = records
-    .filter((r) => r.syncedLyrics && off(r) <= SAME_LENGTH_MS && within(plain(r.trackName), title))
+    .filter(
+      (r) => r.syncedLyrics && off(r) <= SAME_LENGTH_MS && within(plainTitle(r.trackName), title),
+    )
     .sort((a, b) => off(a) - off(b));
 
-  const byArtist = fitting.find(
-    ({ artistName }) =>
-      within(plain(artistName), about) || within(plain(song.artist ?? ""), plain(artistName)),
-  );
-  if (byArtist || song.artist) return byArtist ?? null;
-  // Nobody told us the artist. That is fine as long as only one has a song like this.
-  const sameTitle = fitting.filter(({ trackName }) => plain(trackName) === title);
+  if (artist) return fitting.find(({ artistName }) => sameArtist(artist, artistName)) ?? null;
+  // Nobody told us the artist, but a video names it in its title or its channel.
+  const about = plain(`${song.title} ${channelOf(song)}`);
+  const named = fitting.find(({ artistName }) => within(plain(artistName), about));
+  if (named) return named;
+  // Without that, it is fine as long as only one artist has a song like this.
+  const sameTitle = fitting.filter(({ trackName }) => plainTitle(trackName) === title);
   const artists = new Set(sameTitle.map(({ artistName }) => plain(artistName)));
   return artists.size === 1 ? (sameTitle[0] ?? null) : null;
 }
 
-/** Notes like "(Official Video)" are not part of the name of a song. */
 const searchable = (text: string): string =>
-  text
-    .replace(
-      /[([][^)\]]*\b(?:official|video|audio|lyrics?|visuali[sz]er|hd|4k)\b[^)\]]*[)\]]/gi,
-      " ",
-    )
+  undecorated(text)
     .replace(/[^\p{L}\p{M}\p{N}'’.&]+/gu, " ")
     .trim();
-
 /** Looks a song up at LRCLIB, which gets its title, artist and channel, and nothing else. */
 export async function fetchLyrics(fetcher: FetchLike, song: Wanted): Promise<Lyrics> {
   const title = searchable(song.title);

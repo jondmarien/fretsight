@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { Player } from "../../lib/player/player.ts";
-import { canSetVolume, saveVolume } from "../../lib/player/volume.ts";
+import { canSetVolume, savedAudibleVolume, saveVolume } from "../../lib/player/volume.ts";
 import { useStore } from "../../lib/use-store.ts";
 import { MutedIcon, VolumeIcon } from "../ui/icons.tsx";
 
@@ -8,7 +8,7 @@ import { MutedIcon, VolumeIcon } from "../ui/icons.tsx";
 export function VolumeControl({ player, disabled }: { player: Player; disabled: boolean }) {
   const volume = useStore(player.state, (state) => state.volume);
   const [usable] = useState(canSetVolume);
-  const beforeMute = useRef(1);
+  const beforeMute = useRef(savedAudibleVolume());
   if (!usable) return null;
 
   const change = (next: number): void => {

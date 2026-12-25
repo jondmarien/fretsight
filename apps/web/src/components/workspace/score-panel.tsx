@@ -1,9 +1,8 @@
 import type { ArrangementId, LyricLine } from "@fretsight/schema";
 import { beatAt, noteAt, timeOf, toAlphaTex, toFlatSyncPoints } from "@fretsight/score";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { barIndexAt, type Timeline } from "../../lib/player/timeline.ts";
 import { firstChangedBar } from "../../lib/score/first-change.ts";
-import { type LyricPiece, placeLyrics } from "../../lib/score/lyrics.ts";
+import { barShareAt, type LyricPiece, placeLyrics } from "../../lib/score/lyrics.ts";
 import { type Box, type ScorePick, ScoreView } from "../../lib/score/score-view.ts";
 import { boxFor } from "../../lib/score/selection-box.ts";
 import { useLatest } from "../../lib/use-latest.ts";
@@ -23,7 +22,7 @@ interface ScorePanelProps {
 /** The tab on its sheet of paper. alphaTab draws it; this keeps it in step with song and player. */
 export function ScorePanel({ scale, view, lyrics }: ScorePanelProps) {
   const workspace = useWorkspace();
-  const { player, shown: song, timeline, arrangement, editing, selection, preview } = workspace;
+  const { player, shown: song, arrangement, editing, selection, preview } = workspace;
   const sheet = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const drawn = useRef<{ song: typeof song; arrangement: ArrangementId } | null>(null);
@@ -55,7 +54,7 @@ export function ScorePanel({ scale, view, lyrics }: ScorePanelProps) {
         setStatus("ready");
         setBox(boxFor(created, pickedIn(latest.current.workspace)));
         setMarks(marksFor(created, latest.current.workspace.preview));
-        setWords(wordsFor(created, latest.current.lyrics, latest.current.workspace.timeline));
+        setWords(wordsFor(created, latest.current.lyrics, latest.current.workspace.shown));
       },
       onError: () => setStatus("failed"),
     });
@@ -87,8 +86,8 @@ export function ScorePanel({ scale, view, lyrics }: ScorePanelProps) {
   const hasLyrics = lyrics.length > 0;
   useEffect(() => view.current?.setLyricRoom(hasLyrics), [hasLyrics, player, view]);
   useEffect(() => {
-    setWords(view.current ? wordsFor(view.current, lyrics, timeline) : []);
-  }, [lyrics, timeline, view]);
+    setWords(view.current ? wordsFor(view.current, lyrics, song) : []);
+  }, [lyrics, song, view]);
 
   useEffect(() => view.current?.setPlaying(playing), [player, playing, view]);
   useEffect(() => view.current?.setRate(rate), [player, rate, view]);
@@ -176,16 +175,15 @@ const pickedIn = ({ shown, arrangement, selection }: Workspace) => ({
 const marksFor = (view: ScoreView, preview: Workspace["preview"]): Box[] =>
   preview?.change.bars.flatMap((range) => view.boxesOfBars(range)) ?? [];
 
-function wordsFor(view: ScoreView, lyrics: readonly LyricLine[], { bars }: Timeline): LyricPiece[] {
-  return placeLyrics(lyrics, view.lyricRows(), (ms) => {
-    const index = barIndexAt(bars, ms);
-    const bar = bars[index];
-    if (!bar) return null;
-    const share = (ms - bar.startMs) / (bar.endMs - bar.startMs);
-    return view.spotOf(index, Math.min(1, Math.max(0, share)));
+const wordsFor = (
+  view: ScoreView,
+  lyrics: readonly LyricLine[],
+  song: Workspace["shown"],
+): LyricPiece[] =>
+  placeLyrics(lyrics, view.lyricRows(), (ms) => {
+    const at = barShareAt(song, ms);
+    return at && view.spotOf(at.bar, at.share);
   });
-}
-
 function onPick(workspace: Workspace, pick: ScorePick): void {
   const { shown: song, arrangement, editing, player, select } = workspace;
   const beat = beatAt(song, arrangement, pick);

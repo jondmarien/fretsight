@@ -54,6 +54,16 @@ describe("which song it is", () => {
     expect(picked([record("Porch Light", "Ann")], { ...song, artist: "Joann" })).toBeNull();
   });
 
+  test("a saved artist is not found inside another name, nor in the video", () => {
+    const wanted = { ...video("Somebody by Queen", "Queen - Topic"), title: "Porch Light" };
+    const records = [record("Porch Light", "This Is Queen"), record("Porch Light", "Queen", 199)];
+    expect(picked(records, { ...wanted, artist: "Queen" })).toBe("Queen");
+    expect(picked(records, { ...wanted, artist: "Ann" })).toBeNull();
+    expect(picked([record("Porch Light", "Ann & Bob")], { ...song, artist: "Bob" })).toBe(
+      "Ann & Bob",
+    );
+  });
+
   test("a video names the artist in its title or its channel", () => {
     const records = [record("Porch Light", "Bob"), record("Porch Light", "Ann")];
     expect(picked(records, video("Ann - Porch Light (Official Video)", "Some Label"))).toBe("Ann");
@@ -64,6 +74,8 @@ describe("which song it is", () => {
     const [ann, bob] = [record("Porch Light", "Ann"), record("Porch Light", "Bob")];
     expect(picked([ann], song)).toBe("Ann");
     expect(picked([ann, bob], song)).toBeNull();
+    expect(picked([ann], { ...song, title: "Porch Light (Official Audio)" })).toBe("Ann");
+    expect(picked([ann, bob], { ...song, title: "Porch Light (Official Audio)" })).toBeNull();
     expect(picked([record("Light", "Ann")], song)).toBeNull();
   });
 });

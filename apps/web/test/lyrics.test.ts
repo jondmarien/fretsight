@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { lyricLineAt, placeLyrics } from "../src/lib/score/lyrics.ts";
+import { demoSong } from "./demo-song.ts";
+import { barShareAt, lyricLineAt, placeLyrics } from "../src/lib/score/lyrics.ts";
 
 /** Two rows of music, 10 seconds and 1000 pixels each. */
 const rows = [
@@ -54,4 +55,20 @@ test("a line is marked while it is sung, and not through the break after it", ()
   ];
   const marked = [0, 1000, 1999, 2000, 3399, 3400, 9000].map((ms) => lyricLineAt(lines, ms));
   expect(marked).toEqual([-1, 0, 0, 1, 1, -1, 2]);
+});
+
+test("a moment is found by the measured beats, not by an even split of the bar", () => {
+  const song = demoSong();
+  const bar = {
+    ...song.bars[0]!,
+    index: 0,
+    startMs: 0,
+    endMs: 4000,
+    beatsMs: [0, 800, 2000, 3000],
+  };
+  const uneven = { bars: [bar], syncOffsetMs: 0 };
+  expect(barShareAt(uneven, 800)).toEqual({ bar: 0, share: 0.25 });
+  expect(barShareAt(uneven, 1400)?.share).toBeCloseTo(0.375, 2);
+  expect(barShareAt({ bars: [bar], syncOffsetMs: 100 }, 900)?.share).toBe(0.25);
+  expect(barShareAt({ bars: [], syncOffsetMs: 0 }, 900)).toBeNull();
 });

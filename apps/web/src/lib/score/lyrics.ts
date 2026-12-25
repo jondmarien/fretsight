@@ -1,4 +1,5 @@
-import type { LyricLine } from "@fretsight/schema";
+import { barTicks, type LyricLine, type SongAnalysis } from "@fretsight/schema";
+import { locate } from "@fretsight/score";
 import { lastAtOrBefore } from "../player/timeline.ts";
 
 /** The space under one line of music, relative to the score element. */
@@ -33,6 +34,16 @@ const endOf = (line: LyricLine, next: LyricLine | undefined): number =>
     next?.atMs ?? Number.POSITIVE_INFINITY,
     line.atMs + wordsOf(line).length * LONGEST_WORD_MS,
   );
+
+/** A moment of the recording as a bar and a share of it, by the measured beats, like the cursor. */
+export function barShareAt(
+  song: Pick<SongAnalysis, "bars" | "syncOffsetMs">,
+  ms: number,
+): { bar: number; share: number } | null {
+  const { bar, tick } = locate(song, ms);
+  const meter = song.bars[bar];
+  return meter ? { bar, share: tick / barTicks(meter) } : null;
+}
 
 /** Index of the line being sung, or -1. */
 export function lyricLineAt(lines: readonly LyricLine[], ms: number): number {
@@ -74,19 +85,20 @@ export function placeLyrics(
   });
 }
 
-const STORAGE_KEY = "fretsight-lyrics";
+/** One choice for each account: it lets the server tell LRCLIB what somebody is playing. */
+const keyOf = (userId: string): string => `fretsight-lyrics-${userId}`;
 
-export function savedLyricsOn(): boolean {
+export function savedLyricsOn(userId: string): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "on";
+    return localStorage.getItem(keyOf(userId)) === "on";
   } catch {
     return false;
   }
 }
 
-export function saveLyricsOn(on: boolean): void {
+export function saveLyricsOn(userId: string, on: boolean): void {
   try {
-    localStorage.setItem(STORAGE_KEY, on ? "on" : "off");
+    localStorage.setItem(keyOf(userId), on ? "on" : "off");
   } catch {
     // Without storage the choice is only kept until the page closes.
   }

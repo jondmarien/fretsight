@@ -18,6 +18,7 @@ const SessionUserSchema = z.object({
 });
 
 export interface SessionUser {
+  id: string;
   name: string;
   email: string;
   isAdmin: boolean;
@@ -50,8 +51,8 @@ async function fetchUser(): Promise<SessionUser | null> {
     throw new RequestError(error.status ? "internal" : "offline", error.status, "No session");
   }
   if (!data) return null;
-  const { name, email, role } = SessionUserSchema.parse(data.user);
-  return { name, email, isAdmin: role === "admin" };
+  const { id, name, email, role } = SessionUserSchema.parse(data.user);
+  return { id, name, email, isAdmin: role === "admin" };
 }
 
 export const sessionQuery = queryOptions({

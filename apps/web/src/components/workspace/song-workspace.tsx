@@ -1,7 +1,8 @@
 import type { ArrangementId, LyricLine, SongAnalysis, SongDetail } from "@fretsight/schema";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { lyricsQuery } from "../../lib/api/queries.ts";
+import { sessionQuery } from "../../lib/auth.ts";
 import { barOf } from "../../lib/edit/positions.ts";
 import type { CoachSession } from "../../lib/coach/session.ts";
 import type { Selection } from "../../lib/edit/selection.ts";
@@ -56,7 +57,8 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
   const [selection, select] = useState<Selection | null>(null);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [scale, setScale] = useState(savedScale);
-  const [lyricsOn, setLyricsOn] = useState(savedLyricsOn);
+  const userId = useSuspenseQuery(sessionQuery).data?.id ?? "";
+  const [lyricsOn, setLyricsOn] = useState(() => savedLyricsOn(userId));
   const lyrics = useQuery({ ...lyricsQuery(detail), enabled: lyricsOn });
   const lines = (lyricsOn && lyrics.data?.lines) || NO_LINES;
   /** On narrow screens only one of the two fits. */
@@ -183,7 +185,7 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
                   on={lyricsOn}
                   onChange={(on) => {
                     setLyricsOn(on);
-                    saveLyricsOn(on);
+                    saveLyricsOn(userId, on);
                   }}
                 />
                 <ScalePicker

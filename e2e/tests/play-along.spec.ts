@@ -51,6 +51,8 @@ test("keeps the volume, and mutes", async ({ songPage: page }) => {
   await expect(volume).toHaveValue("0.3");
   await page.getByTestId("mute").click();
   await expect(volume).toHaveValue("0");
+  await page.reload();
+  await expect(volume).toHaveValue("0");
   await page.getByTestId("mute").click();
   await expect(volume).toHaveValue("0.3");
 });

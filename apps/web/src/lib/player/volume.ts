@@ -1,17 +1,23 @@
 const STORAGE_KEY = "fretsight-volume";
+/** The last one that could be heard, to go back to after a mute. */
+const AUDIBLE_KEY = "fretsight-volume-audible";
 
-export function savedVolume(): number {
+const read = (key: string): number => {
   try {
-    const saved = Number(localStorage.getItem(STORAGE_KEY) ?? 1);
+    const saved = Number(localStorage.getItem(key) ?? 1);
     return saved >= 0 && saved <= 1 ? saved : 1;
   } catch {
     return 1;
   }
-}
+};
+
+export const savedVolume = (): number => read(STORAGE_KEY);
+export const savedAudibleVolume = (): number => read(AUDIBLE_KEY) || 1;
 
 export function saveVolume(volume: number): void {
   try {
     localStorage.setItem(STORAGE_KEY, String(volume));
+    if (volume > 0) localStorage.setItem(AUDIBLE_KEY, String(volume));
   } catch {
     // Without storage the volume is only kept until the page closes.
   }
