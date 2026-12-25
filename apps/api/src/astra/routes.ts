@@ -23,8 +23,8 @@ import type { AstraAccounts } from "./accounts.ts";
 import type { Coach } from "./coach/service.ts";
 
 const SMALL_JSON = 16 * 1024;
-/** Eight earlier turns and a message, all of them in the widest characters there are. */
-const COACH_JSON = 256 * 1024;
+/** Eight earlier turns and a message in the widest characters there are, and the bars of one proposal. */
+const COACH_JSON = 1024 * 1024;
 
 const status = { 200: json(AstraStatusSchema, "Wren settings of this user."), ...errors };
 

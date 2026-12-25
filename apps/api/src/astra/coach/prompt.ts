@@ -1,7 +1,7 @@
 import type { CoachRequest, SongAnalysis } from "@fretsight/schema";
 import type { AstraRequest, Message } from "../openai.ts";
 import { DATA_RULE } from "../quoting.ts";
-import { type BarRange, songText } from "./song-text.ts";
+import { type BarRange, draftText, songText } from "./song-text.ts";
 
 const INSTRUCTIONS = `You are Wren, a friendly guitar coach inside a tab app. A player asks about the song in front of them. You answer, and when they want the music changed you also propose new bars or chord names. The player sees your proposal in the tab and decides whether to keep it.
 
@@ -87,9 +87,10 @@ const barsIn = ({ start, end }: BarRange): string =>
   end - start === 1 ? `bar ${end}` : `bars ${start + 1} to ${end}`;
 
 const DECISIONS = {
-  accepted: "The player accepted it, so the tab above has it.",
-  discarded: "The player discarded it, so it is not in the tab.",
-  open: "The player has not decided about it, so it is not in the tab.",
+  // Not that the tab has it: it can be undone or changed since, or be in another arrangement.
+  accepted: "The player accepted it. The tab above is how the music is now.",
+  discarded: "The player discarded it.",
+  open: "The player has not accepted it, so it is not in the tab above.",
 } as const;
 
 /** Numbers and our own words only, because it goes where instructions go. */
@@ -104,6 +105,8 @@ const proposalNote = ({
 export function coachRequest(
   song: SongAnalysis,
   { arrangement, range, history, message }: Omit<CoachRequest, "revision">,
+  /** The song as the proposal that is still open would make it. */
+  draft: SongAnalysis | null = null,
 ): { request: AstraRequest; shown: BarRange } {
   const wanted = range
     ? { start: range.startBar, end: range.endBar }
@@ -122,6 +125,7 @@ export function coachRequest(
     ...(shown.end < wanted.end ? ["For later bars, ask the player to select a smaller part."] : []),
   ];
 
+  const open = history.findLast(({ proposal }) => proposal?.edits)?.proposal;
   const messages: Message[] = [
     { role: "developer", content: INSTRUCTIONS },
     { role: "user", content: text },
@@ -132,6 +136,17 @@ export function coachRequest(
     ...history.flatMap(({ role, text: said, proposal }): Message[] => [
       { role: role === "coach" ? "assistant" : "user", content: said },
       ...(proposal ? [{ role: "developer" as const, content: proposalNote(proposal) }] : []),
+      ...(draft && proposal && proposal === open
+        ? [
+            {
+              role: "user" as const,
+              content: draftText(draft, arrangement, {
+                start: proposal.startBar,
+                end: proposal.endBar,
+              }),
+            },
+          ]
+        : []),
     ]),
     { role: "user", content: message },
   ];

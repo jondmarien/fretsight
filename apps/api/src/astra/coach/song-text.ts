@@ -58,6 +58,40 @@ export function songText(
   arrangementId: ArrangementId,
   range: BarRange,
 ): { text: string; shown: BarRange } {
+  const { tab, end } = tabLines(song, arrangementId, range);
+  const { key, tuning } = song;
+  const text = [
+    "<song>",
+    `title: ${quoted(song.title)}`,
+    ...(song.artist ? [`artist: ${quoted(song.artist)}`] : []),
+    `key: ${key ? `${key.tonic} ${key.mode}` : "unknown"}, tempo: ${Math.round(song.tempoBpm)}`,
+    `tuning, string 1 to 6: ${tuning.strings.map((pitch) => noteName(pitch)).join(" ")}, capo: ${song.capo}`,
+    ...shapes(song),
+    `OUTLINE, sounding chords, ${song.bars.length} bars`,
+    ...outline(song),
+    `TAB of the "${arrangementId}" arrangement, bars ${range.start + 1} to ${end}`,
+    ...tab,
+    "</song>",
+  ].join("\n");
+  return { text, shown: { start: range.start, end } };
+}
+
+/** Bars that the coach proposed and nobody has accepted, so they are not in the tab of the song. */
+export function draftText(
+  draft: SongAnalysis,
+  arrangementId: ArrangementId,
+  range: BarRange,
+): string {
+  const { tab } = tabLines(draft, arrangementId, range);
+  return ["<song>", "YOUR PROPOSAL, not in the tab yet", ...tab, "</song>"].join("\n");
+}
+
+/** One line for each bar, for as many as there is room for. */
+function tabLines(
+  song: SongAnalysis,
+  arrangementId: ArrangementId,
+  range: BarRange,
+): { tab: string[]; end: number } {
   const arrangement = song.arrangements.find((item) => item.id === arrangementId);
   const chords = chordsOf(song);
   const firstBarWith = new Map<string, number>();
@@ -81,20 +115,5 @@ export function songText(
     if (size > MAX_TAB_CHARACTERS && end > range.start) break;
     tab.push(line);
   }
-
-  const { key, tuning } = song;
-  const text = [
-    "<song>",
-    `title: ${quoted(song.title)}`,
-    ...(song.artist ? [`artist: ${quoted(song.artist)}`] : []),
-    `key: ${key ? `${key.tonic} ${key.mode}` : "unknown"}, tempo: ${Math.round(song.tempoBpm)}`,
-    `tuning, string 1 to 6: ${tuning.strings.map((pitch) => noteName(pitch)).join(" ")}, capo: ${song.capo}`,
-    ...shapes(song),
-    `OUTLINE, sounding chords, ${song.bars.length} bars`,
-    ...outline(song),
-    `TAB of the "${arrangementId}" arrangement, bars ${range.start + 1} to ${end}`,
-    ...tab,
-    "</song>",
-  ].join("\n");
-  return { text, shown: { start: range.start, end } };
+  return { tab, end };
 }

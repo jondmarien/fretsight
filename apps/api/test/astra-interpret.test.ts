@@ -22,7 +22,7 @@ const read = (request: InterpretRequest, value: unknown) => {
   const { placed, passages } = planInterpretation(request, null);
   const [first] = passages;
   if (!first) throw new Error("No passage");
-  return readPassage(JSON.stringify(value), placed, first.passage, request.beatsMs.length);
+  return readPassage(JSON.stringify(value), placed, first.passage, request);
 };
 
 test("times become beats and quarters of a beat", () => {
@@ -123,9 +123,7 @@ test("the recorded answers, written in the new format, are accepted and mean the
         falseNotes: ids,
       }),
     );
-    const { interpretation } = mergeReadings([
-      readPassage(text, placed, passage, request.beatsMs.length),
-    ]);
+    const { interpretation } = mergeReadings([readPassage(text, placed, passage, request)]);
     const changes = recorded.chords.filter((c, i, list) => c.symbol !== list[i - 1]?.symbol);
     expect(interpretation.chords.map((chord) => chord.symbol)).toEqual(
       changes.map((chord) => chord.symbol),
@@ -198,7 +196,7 @@ test("text that is not JSON is refused, and the error does not repeat it", () =>
   const [plan] = passages;
   if (!plan) throw new Error("No passage");
   try {
-    readPassage("Sure! Here is my secret", placed, plan.passage, 16);
+    readPassage("Sure! Here is my secret", placed, plan.passage, sample);
     throw new Error("Accepted");
   } catch (error) {
     expect(error).toBeInstanceOf(ReplyError);
@@ -219,15 +217,26 @@ test("at most 45 percent of the notes can be false", () => {
 test("a tip must not name a beat that only we can count to", () => {
   const good = [
     "Accent beats 2 and 4.",
+    "Accent beats 1, 2 and 4.",
     "Hold the G for 3 beats.",
+    "Accent beat 2 at 80 BPM.",
     "Mute the low E in the chorus.",
   ];
-  const bad = ["Move to F at beat 16.", "Keep the bass steady from beats 4 to 37."];
-  const song = evidence({ beats: 16 });
-  const kept = [...good, ...bad].filter(
-    (tip) => read(song, reply({ tips: [tip] })).tips.length > 0,
-  );
-  expect(kept).toEqual(good);
+  const bad = [
+    "Move to F at beat 16.",
+    "Switch to G at beat 0.",
+    "Keep the bass steady from beats 4 to 37.",
+    "Watch beats 24\u201331.",
+  ];
+  const kept = (song: InterpretRequest, tips: string[]) =>
+    tips.filter((tip) => read(song, reply({ tips: [tip] })).tips.length > 0);
+  const inFour = evidence({ beats: 16 });
+  expect(kept(inFour, [...good, ...bad])).toEqual(good);
+  // In seven, the last beat of a bar is a beat that players count.
+  const seventh = ["Accent beat 7 of each bar."];
+  expect(kept(inFour, seventh)).toEqual([]);
+  const inSeven = { ...inFour, downbeats: [0, 7, 14] };
+  expect(kept(inSeven, [...seventh, "Move to F at beat 8."])).toEqual(seventh);
 });
 
 test("tips with links are dropped, and long texts are shortened", () => {
@@ -304,7 +313,7 @@ test("passages are put back together into one song", () => {
       style: i === 0 ? null : "fingerpicking",
       tips: [`Tip ${i}`, "Same tip"],
     });
-    return readPassage(JSON.stringify(answer), placed, passage, 960);
+    return readPassage(JSON.stringify(answer), placed, passage, long);
   });
   const { interpretation, tips } = mergeReadings(readings);
   InterpretationSchema.parse(interpretation);
@@ -331,7 +340,7 @@ test("ids of another passage are refused", () => {
   const second = passages[1]?.passage;
   if (!second) throw new Error("No second passage");
   const text = JSON.stringify(reply({ chords: [`${second.start} G`], falseNotes: [0] }));
-  expect(() => readPassage(text, placed, second, 960)).toThrow("does not exist");
+  expect(() => readPassage(text, placed, second, long)).toThrow("does not exist");
 });
 
 test("the largest request the contract allows is planned quickly", () => {

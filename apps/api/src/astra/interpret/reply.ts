@@ -1,6 +1,7 @@
 import {
   ChordSymbolSchema,
   type Interpretation,
+  type InterpretRequest,
   InterpretationSchema,
   MAX_CAPO,
 } from "@fretsight/schema";
@@ -8,13 +9,12 @@ import { chordTones, NO_CHORD, TUNING_PRESETS } from "@fretsight/score";
 import { z } from "zod";
 import { cleanLine } from "../model-text.ts";
 import type { PlacedNote } from "./evidence.ts";
-import type { Passage } from "./passages.ts";
+import { longestBar, type Passage } from "./passages.ts";
 import { MAX_TIPS, STYLES } from "./prompt.ts";
 
 /** Our note model is right far more often than this. An answer that says otherwise is nonsense. */
 const MAX_FALSE_SHARE = 0.45;
 const MAX_TIP_LENGTH = 240;
-const LARGEST_BEAT_IN_A_BAR = 6;
 const MAX_REASON_LENGTH = 160;
 const MAX_NAME_LENGTH = 60;
 
@@ -98,10 +98,15 @@ function shown(text: string, length: number): string[] {
   return line === null ? [] : [shorten(line, length)];
 }
 
-/** Beats counted through the whole song mean nothing to a player. "On beats 2 and 4" does. */
-const namesABeat = (tip: string): boolean =>
-  [...tip.matchAll(/\bbeats?\s+(\d+(?:\D{1,5}\d+)*)/gi)].some(([, numbers = ""]) =>
-    numbers.split(/\D+/).some((number) => Number(number) > LARGEST_BEAT_IN_A_BAR),
+const BEATS = /\bbeats?\s+(\d+(?:(?:\s*[,\u2013-]\s*|\s*,?\s+(?:and|or|to|through|&)\s+)\d+)*)/gi;
+
+/**
+ * Beats counted through the whole song mean nothing to a player. "On beats 2 and 4" does. We count from
+ * 0 and players from 1, so a 0 is always ours.
+ */
+const namesSongBeat = (tip: string, beatsInBar: number): boolean =>
+  [...tip.matchAll(BEATS)].some(([, numbers = ""]) =>
+    numbers.split(/\D+/).some((number) => Number(number) === 0 || Number(number) > beatsInBar),
   );
 
 /** Checks one reply against the passage it is about. Throws `ReplyError` if anything is off. */
@@ -109,8 +114,9 @@ export function readPassage(
   text: string,
   placed: PlacedNote[],
   passage: Passage,
-  beatCount: number,
+  { beatsMs, downbeats }: Pick<InterpretRequest, "beatsMs" | "downbeats">,
 ): PassageReading {
+  const beatCount = beatsMs.length;
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -151,7 +157,9 @@ export function readPassage(
     tuningHint:
       tuning && reason !== undefined ? { tuningId: tuning.id, capo: tuning.capo, reason } : null,
     style: reply.style,
-    tips: reply.tips.flatMap((tip) => (namesABeat(tip) ? [] : shown(tip, MAX_TIP_LENGTH))),
+    tips: reply.tips.flatMap((tip) =>
+      namesSongBeat(tip, longestBar(downbeats)) ? [] : shown(tip, MAX_TIP_LENGTH),
+    ),
     weight: own.length,
   };
 }

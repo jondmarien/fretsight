@@ -293,12 +293,33 @@ test("the coach is told which bars it wanted to change, and what became of that"
   const input = openai.sent[0]?.body.input ?? [];
   const notes = input.slice(3).filter((item) => item.role === "developer");
   expect(notes.map((item) => item.content)).toEqual([
-    "That answer came with a proposal for bar 1. The player discarded it, so it is not in the tab.",
-    "That answer came with a proposal for bars 2 to 3. The player accepted it, so the tab above has it.",
-    "That answer came with a proposal for bars 4 to 5. The player has not decided about it, so it is not in the tab.",
+    "That answer came with a proposal for bar 1. The player discarded it.",
+    "That answer came with a proposal for bars 2 to 3. The player accepted it. The tab above is how the music is now.",
+    "That answer came with a proposal for bars 4 to 5. The player has not accepted it, so it is not in the tab above.",
   ]);
   const odd = { ...change(0, 1, "open"), proposal: { startBar: 0, endBar: 1, decision: "obey" } };
   expect((await ask({ history: [odd] })).status).toBe(400);
+});
+
+test("the coach sees the notes of a proposal that is still open, as data", async () => {
+  openai.next(answer(coaching()), answer(coaching()));
+  const { bars } = demoSong().arrangements[0]!;
+  const edited = { ...bars[1]!, beats: bars[1]!.beats.slice(0, 1) };
+  const edits = [{ type: "replaceBars", arrangement: "original", startBar: 1, bars: [edited] }];
+  const proposal = { startBar: 1, endBar: 2, decision: "open", edits };
+  const history = [{ role: "coach", text: "Easier now", proposal }];
+  await ask({ history, message: "Keep that, but change the last note" });
+  const drafts = () =>
+    (openai.sent.at(-1)?.body.input ?? []).filter((item) => item.content.includes("PROPOSAL, not"));
+  expect(drafts()).toHaveLength(1);
+  expect(drafts()[0]).toMatchObject({ role: "user" });
+  expect(drafts()[0]?.content).toContain(`\n2 (16) [A@0] ${barText(edited)}\n</song>`);
+
+  // When it no longer fits the song, the question is answered without it.
+  const gone = [{ type: "setChord", chordId: "not-there", symbol: "Am" }];
+  const old = [{ role: "coach", text: "x", proposal: { ...proposal, edits: gone } }];
+  expect((await ask({ history: old })).status).toBe(200);
+  expect(drafts()).toEqual([]);
 });
 
 test("the example in the instructions passes the checks a real answer has to pass", () => {

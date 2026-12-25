@@ -245,6 +245,8 @@ export const CoachRequestSchema = z.strictObject({
             startBar: z.int().min(0),
             endBar: z.int().min(1),
             decision: z.enum(["accepted", "discarded", "open"]),
+            /** Only of the latest one, and only while it is open. */
+            edits: z.array(EditSchema).max(100).optional(),
           })
           .optional(),
       }),

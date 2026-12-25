@@ -7,6 +7,8 @@ const MAX_BEATS = 256;
 const CONTEXT_BARS = 2;
 const LONGEST_BAR = 16;
 const USUAL_BAR = 4;
+/** The longest one the grid writes, see `music/grid.py`. */
+const LONGEST_METER = 7;
 
 /** Beat ranges; ends are exclusive. */
 export interface Passage {
@@ -28,6 +30,16 @@ function barStarts({ beatsMs, downbeats }: InterpretRequest): number[] {
     return starts;
   });
 }
+
+/** Beats in the longest bar that was heard. A longer stretch means that a bar line was missed. */
+export const longestBar = (downbeats: readonly number[]): number =>
+  Math.max(
+    USUAL_BAR,
+    ...downbeats
+      .slice(1)
+      .map((beat, i) => beat - (downbeats[i] ?? 0))
+      .filter((length) => length <= LONGEST_METER),
+  );
 
 /** Cuts a song at bar lines into parts of about equal weight that one request can answer well. */
 export function splitIntoPassages(request: InterpretRequest, placed: PlacedNote[]): Passage[] {

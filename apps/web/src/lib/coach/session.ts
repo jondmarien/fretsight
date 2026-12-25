@@ -141,6 +141,7 @@ export class CoachSession {
 
 /** The latest full exchanges, oldest first. Questions without an answer would only confuse. */
 export function historyOf(turns: readonly CoachTurn[]): CoachRequest["history"] {
+  const latest = turns.findLast((turn) => turn.reply?.proposal);
   return turns
     .flatMap((turn): CoachRequest["history"] =>
       turn.reply
@@ -149,7 +150,7 @@ export function historyOf(turns: readonly CoachTurn[]): CoachRequest["history"] 
             {
               role: "coach",
               text: turn.reply.text.slice(0, MAX_HISTORY_TEXT),
-              ...proposalOf(turn),
+              ...proposalOf(turn, turn === latest),
             },
           ]
         : [],
@@ -158,14 +159,15 @@ export function historyOf(turns: readonly CoachTurn[]): CoachRequest["history"] 
 }
 
 /** So that "make that even easier" is about something the coach can find. */
-function proposalOf({
-  question,
-  reply,
-  asked,
-  decision,
-}: CoachTurn): Pick<CoachRequest["history"][number], "proposal"> {
+function proposalOf(
+  { question, reply, asked, decision }: CoachTurn,
+  isLatest: boolean,
+): Pick<CoachRequest["history"][number], "proposal"> {
   if (!asked || !reply?.proposal) return {};
   const change = proposeChange(asked.song, reply.proposal.edits, question.arrangement);
   const span = change && spanOf(change.bars);
-  return span ? { proposal: { ...span, decision: decision ?? "open" } } : {};
+  if (!span) return {};
+  // The tab does not have an open proposal, and "keep that, but change the last note" is about it.
+  const edits = isLatest && !decision ? { edits: reply.proposal.edits } : {};
+  return { proposal: { ...span, decision: decision ?? "open", ...edits } };
 }

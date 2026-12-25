@@ -259,7 +259,9 @@ describe("a conversation", () => {
     const at = { startBar: bar, endBar: bar + 1 };
     const last = (decision?: "accepted" | "discarded") =>
       historyOf([{ ...turn, decision } as CoachTurn]).at(-1)?.proposal;
-    expect(last()).toEqual({ ...at, decision: "open" });
+    // Only what is still open is not in the tab, so only that is sent along.
+    expect(last()).toEqual({ ...at, decision: "open", edits });
+    expect(historyOf([{ ...turn }, turn]).filter((entry) => entry.proposal?.edits)).toHaveLength(1);
     expect(last("accepted")).toEqual({ ...at, decision: "accepted" });
     expect(last("discarded")).toEqual({ ...at, decision: "discarded" });
   });
