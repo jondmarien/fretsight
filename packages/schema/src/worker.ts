@@ -38,6 +38,8 @@ export const LeaseSchema = z
         z.strictObject({
           type: z.literal("youtube"),
           videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
+          /** Only then may the worker use the server owner's browser sign-in, if that is set up. */
+          fromAdmin: z.boolean(),
         }),
       ])
       .nullable(),

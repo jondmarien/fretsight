@@ -259,6 +259,21 @@ A YouTube embed plays a video but gives an app no audio to analyse. So by defaul
 
 YouTube often refuses anyway ("Sign in to confirm you're not a bot"), from cloud servers most of all but from home connections too. The song then asks for an audio file, and everything else works the same.
 
+### Optional: let it sign in with Firefox
+
+When YouTube refuses, Fretsight can try once more with the YouTube sign-in of the Firefox on the same computer. This is off by default.
+
+> [!WARNING]
+> Google can restrict or close an account that is used this way. Use a spare account, never your main one. `yt-dlp` also reads the cookies of every other site in that Firefox profile, so use that Firefox for nothing else.
+
+1. Sign in to YouTube in Firefox with the spare account, then close Firefox. A new sign-in can only be read once Firefox has saved it.
+2. Add `YTDLP_COOKIES_FROM_BROWSER=firefox` to `.env` and start Fretsight again.
+
+- **Only the admin's songs use it.** The links of everybody else never touch the account.
+- **Only after a refusal.** Every link is tried without the account first.
+- **Nothing is stored or logged.** `yt-dlp` reads the cookies itself, for that one download.
+- **Not in Docker,** which cannot see your browser. Other browsers are not supported, because `yt-dlp` often cannot read them on Windows.
+
 ## 🔒 Non-negotiables
 
 1. **Share links never carry audio.** They show tabs, chords, tuning, capo and sections. The public page is built from an allow-list, field by field.

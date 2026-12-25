@@ -33,6 +33,21 @@ def test_reads_the_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
     assert settings.pipeline == "real"
 
 
+@pytest.mark.parametrize(("value", "browser"), [(None, None), ("", None), ("firefox", "firefox")])
+def test_the_browser_sign_in_is_off_unless_asked_for(
+    monkeypatch: pytest.MonkeyPatch, value: str | None, browser: str | None
+) -> None:
+    if value is not None:
+        monkeypatch.setenv("YTDLP_COOKIES_FROM_BROWSER", value)
+    assert load_settings().ytdlp_cookies_from_browser == browser
+
+
+def test_an_unsupported_browser_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("YTDLP_COOKIES_FROM_BROWSER", "chrome")
+    with pytest.raises(SettingsError, match="YTDLP_COOKIES_FROM_BROWSER"):
+        load_settings()
+
+
 def test_problems_name_the_variable_but_not_its_value(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("WORKER_TOKEN", "short-secret")
     monkeypatch.setenv("PIPELINE", "magic")

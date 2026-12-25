@@ -717,9 +717,12 @@
                     "videoId": {
                       "type": "string",
                       "pattern": "^[A-Za-z0-9_-]{11}$"
+                    },
+                    "fromAdmin": {
+                      "type": "boolean"
                     }
                   },
-                  "required": ["type", "videoId"],
+                  "required": ["type", "videoId", "fromAdmin"],
                   "additionalProperties": false
                 }
               ]

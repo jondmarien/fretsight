@@ -111,7 +111,7 @@ def test_an_upload_becomes_the_demo_song(
 
 
 def test_youtube_needs_no_network_in_fixture_mode(api: tuple[FakeApi, str], tmp_path: Path) -> None:
-    source = {"type": "youtube", "videoId": "dQw4w9WgXcQ"}
+    source = {"type": "youtube", "videoId": "dQw4w9WgXcQ", "fromAdmin": True}
     with running_worker(api[1], tmp_path / "work"):
         job = finished(api[0].add(make_lease(source=source)))
     assert job.completed.analysis.title == "My Song"

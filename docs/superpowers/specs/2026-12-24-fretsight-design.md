@@ -107,6 +107,7 @@ Our models measure, Astra interprets, our code checks. Measurements behind this 
 2. ffmpeg/ffprobe/yt-dlp: argument arrays only, never a shell; protocol and format whitelists; wall-clock and size limits.
 3. YouTube: extract and validate the 11-character id, then rebuild the URL ourselves. Nothing else is ever fetched.
    oEmbed goes to one fixed host, no redirects, with a timeout and a response size limit.
+   The browser sign-in (`YTDLP_COOKIES_FROM_BROWSER`) is off by default, for the admin's songs only, and only after a refusal.
 4. Every song and media query is scoped by owner in SQL. Not yours = 404.
 5. Shared songs are a separate allow-list projection. The share routes never touch media, song ids, owner data, source links or sync data.
 6. Share tokens, invite codes: 32 random bytes, stored only as SHA-256. Shown once.
