@@ -1,5 +1,5 @@
 import type { ChordEvent, SongAnalysis } from "@fretsight/schema";
-import { timeOf } from "@fretsight/score";
+import { NO_CHORD, timeOf } from "@fretsight/score";
 import { lastAtOrBefore, type TimelineBeat } from "./player/timeline.ts";
 
 export interface ChordSpan {
@@ -34,14 +34,14 @@ export function nextChangeAfter(spans: readonly ChordSpan[], ms: number): number
   return spans.findIndex((span, i) => i > at && span.chord.symbol !== current);
 }
 
-/** The chord the hand came from, or -1. In a gap that is the one that just ended. */
+/** The chord the hand came from, or -1. In a gap or a rest that is the one that just ended. */
 export function lastChangeBefore(spans: readonly ChordSpan[], ms: number): number {
   const at = lastAtOrBefore(spans, ms, (span) => span.startMs);
-  if (spanIndexAt(spans, ms) === -1) return at;
-  const current = spans[at]?.chord.symbol;
-  return spans.findLastIndex((span, i) => i < at && span.chord.symbol !== current);
+  const sounding = spans[spanIndexAt(spans, ms)]?.chord.symbol;
+  return spans.findLastIndex(
+    ({ chord: { symbol } }, i) => i <= at && symbol !== sounding && symbol !== NO_CHORD,
+  );
 }
-
 /** Beats left until `targetMs`, counting the one that is running. */
 export function beatsUntil(beats: readonly TimelineBeat[], ms: number, targetMs: number): number {
   const time = (beat: TimelineBeat): number => beat.ms;

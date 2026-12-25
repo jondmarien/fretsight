@@ -50,6 +50,17 @@ describe("now and next", () => {
     // Once the music is over, the last chord is the one that was just played.
     expect(lastChangeBefore(spans, 999_000)).toBe(spans.length - 1);
   });
+  test("a rest is never the chord before", () => {
+    const [g, rest] = spans.slice(-2).map((span, i) => ({
+      ...span,
+      startMs: i * 1000,
+      endMs: (i + 1) * 1000,
+      chord: { ...span.chord, symbol: i === 0 ? "G" : "N.C." },
+    }));
+    const ending = [g!, rest!];
+    // During the rest, right at its end, and long after it.
+    expect([1500, 2000, 9000].map((ms) => lastChangeBefore(ending, ms))).toEqual([0, 0, 0]);
+  });
   test("after the last chord there is none", () => {
     expect(nextChangeAfter(spans, 41_000)).toBe(-1);
   });
