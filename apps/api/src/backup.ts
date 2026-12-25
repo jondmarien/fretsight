@@ -356,22 +356,34 @@ function assertNotInUse(dataDir: string): void {
 async function swap(dataDir: string, staged: string, now: number): Promise<string | null> {
   const parts = [DATABASE, `${DATABASE}-wal`, `${DATABASE}-shm`, MEDIA];
   const present = parts.filter((name) => existsSync(join(dataDir, name)));
-  const aside = join(dataDir, `before-restore-${stamp(now)}`);
+  const aside = present.length > 0 ? await newFolder(dataDir, `before-restore-${stamp(now)}`) : "";
   const done: [from: string, to: string][] = [];
   const move = async (from: string, to: string): Promise<void> => {
     await moveWithRetries(from, to);
     done.push([from, to]);
   };
-  if (present.length > 0) await mkdir(aside, { mode: 0o700 });
   try {
     for (const name of present) await move(join(dataDir, name), join(aside, name));
     for (const name of [MEDIA, DATABASE]) await move(join(staged, name), join(dataDir, name));
   } catch (error) {
     for (const [from, to] of done.toReversed()) await moveWithRetries(to, from);
-    await discard(aside);
+    if (aside) await discard(aside);
     throw error;
   }
-  return present.length > 0 ? aside : null;
+  return aside || null;
+}
+
+/** Adds a number when the name is taken, as by another restore in the same second. */
+async function newFolder(parent: string, name: string): Promise<string> {
+  for (let number = 1; ; number++) {
+    const folder = join(parent, number === 1 ? name : `${name}-${number}`);
+    try {
+      await mkdir(folder, { mode: 0o700 });
+      return folder;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+  }
 }
 
 /** Null when the file is gone. */
