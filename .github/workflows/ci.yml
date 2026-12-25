@@ -34,11 +34,11 @@ jobs:
       - uses: ./.github/actions/ffmpeg
       - working-directory: apps/worker
         run: |
-          uv sync --frozen
-          uv run ruff check .
-          uv run ruff format --check .
-          uv run ty check src
-          uv run pytest -q
+          uv sync --frozen --extra eval
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+          uv run --no-sync ty check src
+          uv run --no-sync pytest -q
 
   contracts:
     name: Generated files are current

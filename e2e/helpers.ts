@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { type BrowserContext, expect, type Page, test as base } from "@playwright/test";
@@ -21,6 +22,19 @@ export async function signUp(page: Page, invite = createInvite()): Promise<void>
   await page.getByTestId("email").fill(`${randomUUID()}@example.com`);
   await page.getByTestId("password").fill("correct-horse-battery");
   await page.getByTestId("sign-up-submit").click();
+}
+
+/** The first account on the server is the admin, and tests cannot know which of them that was. */
+export async function makeAdmin(page: Page): Promise<void> {
+  const session = await page.request.get("/api/auth/get-session");
+  const { user } = (await session.json()) as { user: { id: string } };
+  const db = new Database(join(DATA_DIR, "fretsight.db"));
+  try {
+    db.run("PRAGMA busy_timeout = 5000");
+    db.run("UPDATE user SET role = 'admin' WHERE id = ?", [user.id]);
+  } finally {
+    db.close();
+  }
 }
 
 /** A real, short WAV file: the worker checks content, not names. */
