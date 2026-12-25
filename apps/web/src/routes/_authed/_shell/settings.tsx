@@ -27,10 +27,10 @@ function SettingsPage() {
           <div className="settings-main">
             <section className="grid gap-4" aria-labelledby="astra">
               <h2 id="astra" className="text-xl font-bold">
-                Astra
+                Wren
               </h2>
               <p className="max-w-[62ch]">
-                Astra is an AI model from OpenAI that knows a lot about music. With a key it
+                Wren is your guitar coach, run by OpenAI's model GPT-6.3 Astra. With a key it
                 corrects the chords and notes of every new song, gives you playing tips, and coaches
                 you next to the tab. Without one, everything else works as before.
               </p>

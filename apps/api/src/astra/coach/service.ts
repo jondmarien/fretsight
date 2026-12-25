@@ -57,7 +57,7 @@ export class Coach {
     const account = accounts.resolve(userId);
     if (typeof account === "string") throw astraHttpError(account);
     if (this.#busy.has(userId))
-      throw new HttpError(429, "rate_limited", "Astra is still working on your last question.");
+      throw new HttpError(429, "rate_limited", "Wren is still working on your last question.");
     limiter.take(userId);
 
     const { request: first, shown } = coachRequest(song, request);

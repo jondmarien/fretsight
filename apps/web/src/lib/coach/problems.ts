@@ -23,7 +23,7 @@ export function keyProblem(problem: KeyProblem, payer: Payer): AstraProblem {
         "OpenAI did not accept this server's key. Tell the person who runs it, or use a key of your own.",
       no_credit:
         "This server's OpenAI account is out of credit. Tell the person who runs it, or use a key of your own.",
-      over_cap: `This server's budget for Astra is used up for this month. ${NEXT_MONTH} A key of your own works right away.`,
+      over_cap: `This server's budget for Wren is used up for this month. ${NEXT_MONTH} A key of your own works right away.`,
     };
     return { message: messages[problem], next: "settings" };
   }
@@ -46,7 +46,7 @@ const KEY_PROBLEMS: Partial<Record<ErrorCode, KeyProblem>> = {
 export function questionProblem(error: unknown, payer: Payer): AstraProblem {
   if (error instanceof UnsavedEditsError)
     return {
-      message: "Your last edits are not saved yet, so Astra would see an old tab. Save them first.",
+      message: "Your last edits are not saved yet, so Wren would see an old tab. Save them first.",
       next: "ask-again",
     };
   if (!(error instanceof RequestError))
@@ -61,7 +61,7 @@ export function questionProblem(error: unknown, payer: Payer): AstraProblem {
         next: "ask-again",
       };
     case "astra_unavailable":
-      return { message: "There is no key for Astra on your account any more.", next: "settings" };
+      return { message: "There is no key for Wren on your account any more.", next: "settings" };
     case "not_found":
     case "forbidden":
     case "unauthorized":
