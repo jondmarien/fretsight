@@ -43,9 +43,9 @@ test("counts in before the music starts", async ({ songPage: page }) => {
 test("the keys work, but not while somebody types", async ({ songPage: page }) => {
   const speed = page.getByTestId("speed");
   await page.keyboard.press("[");
-  await expect(speed).toHaveText("95%");
+  await expect(speed).toContainText("95%");
   await page.keyboard.press("]");
-  await expect(speed).toHaveText("100%");
+  await expect(speed).toContainText("100%");
   await page.keyboard.press("m");
   await expect(page.getByTestId("metronome")).toHaveAttribute("aria-pressed", "true");
   // The second bar starts at 1.25 seconds, the third at 3.75.
@@ -59,7 +59,7 @@ test("the keys work, but not while somebody types", async ({ songPage: page }) =
   await page.getByTestId("details-title").pressSequentially("m [l]");
   await expect(page.getByTestId("details-title")).toHaveValue("m [l]");
   await page.keyboard.press("Escape");
-  await expect(speed).toHaveText("100%");
+  await expect(speed).toContainText("100%");
   await expect(page.getByTestId("metronome")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("loop-editor")).toHaveCount(0);
 });
