@@ -1,5 +1,9 @@
 <div align="center">
 
+<a href="brag-output/brag.mp4"><img alt="A 45 second tour of Fretsight: guitar strings turn into a tab, the app plays a song in time, takes the guitar out of the mix, and the coach writes an easier chorus" src="docs/readme/demo.webp" width="880" /></a>
+
+**[▶ Watch it with sound](brag-output/brag.mp4)** · 45 seconds. The guitar you hear is the tab on screen.
+
 # 🎸 Fretsight
 
 ### Hear a song. *See how to play it.*
