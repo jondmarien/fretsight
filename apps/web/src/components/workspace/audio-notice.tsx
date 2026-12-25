@@ -50,11 +50,17 @@ export function AudioNotice({ detail, player }: { detail: SongDetail; player: Pl
   if (detail.tracks.length === 0) {
     const canFetch = detail.youtube !== null && config?.ytdlpEnabled === true;
     return (
-      <div className="notice" data-testid="audio-notice" data-reason="expired">
+      <div
+        className="notice"
+        data-testid="audio-notice"
+        data-reason={detail.audioRemoved ? "removed" : "expired"}
+      >
         <p className="min-w-0 flex-1 basis-72">
-          <strong>The audio is gone, the tab is not.</strong> This server keeps recordings for{" "}
-          {keptFor(config?.mediaTtlHours)}. Add the same recording again to play along. Your edits
-          stay.
+          <strong>The audio is gone, the tab is not.</strong>{" "}
+          {detail.audioRemoved
+            ? "The admin of this server deleted this recording to save storage space."
+            : `This server keeps recordings for ${keptFor(config?.mediaTtlHours)}.`}{" "}
+          Add the same recording again to play along. Your edits stay.
         </p>
         <AttachAudio songId={detail.id}>Add the file again</AttachAudio>
         {canFetch ? (

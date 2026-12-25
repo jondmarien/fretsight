@@ -57,6 +57,7 @@ export const songDetail = (
   analysis: row.analysis,
   tracks: tracks.map(trackView),
   mediaExpiresAt: row.mediaExpiresAt,
+  audioRemoved: row.audioRemoved,
   shared,
   astra: row.astra,
 });

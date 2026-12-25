@@ -93,13 +93,13 @@ export class MediaStore {
     await Promise.all(names.map((name) => this.#removeOne(name)));
   }
 
-  /** Every stored file and when it was last written. */
-  async list(): Promise<{ name: string; modifiedAt: number }[]> {
+  /** Every stored file, how large it is and when it was last written. */
+  async list(): Promise<{ name: string; bytes: number; modifiedAt: number }[]> {
     const names = (await readdir(this.folder)).filter((name) => FILE_NAME.test(name));
     const files = await Promise.all(
       names.map(async (name) => {
         const info = await stat(this.#path(name)).catch(() => null);
-        return info ? [{ name, modifiedAt: info.mtimeMs }] : [];
+        return info ? [{ name, bytes: info.size, modifiedAt: info.mtimeMs }] : [];
       }),
     );
     return files.flat();

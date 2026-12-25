@@ -108,6 +108,8 @@ export const SongDetailSchema = SongSummarySchema.extend({
   analysis: SongAnalysisSchema.nullable(),
   tracks: z.array(TrackSchema),
   mediaExpiresAt: z.int().nullable(),
+  /** The admin deleted the audio to free up space. False again once there is new audio. */
+  audioRemoved: z.boolean(),
   shared: z.boolean(),
   /** What Astra did for the last analysis. Null when it was never asked. */
   astra: AstraRunSchema.nullable(),
@@ -154,6 +156,8 @@ export const ServerConfigSchema = z.object({
  *   PATCH  /api/astra                 AstraSettings -> AstraStatus
  *   GET    /api/users                 UserView[], admin only
  *   PATCH  /api/users/{id}            UserChange -> UserView, admin only
+ *   GET    /api/storage               UserStorage[], admin only, nobody without audio
+ *   DELETE /api/storage/{songId}      deletes the audio of anybody's song, admin only
  *   POST   /api/songs/{id}/coach      CoachRequest -> CoachReply
  */
 export const AstraStatusSchema = z.object({
@@ -185,6 +189,18 @@ export const UserViewSchema = z.object({
   sharedAstra: z.boolean(),
   /** The audio of this user's songs never expires. */
   keepAudio: z.boolean(),
+});
+/** The songs of one user that have audio, largest first. */
+export const UserStorageSchema = z.object({
+  userId: z.string(),
+  songs: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      artist: z.string().nullable(),
+      bytes: z.int().min(0),
+    }),
+  ),
 });
 /** One switch at a time. */
 export const UserChangeSchema = z.union([
@@ -232,5 +248,6 @@ export type SaveAstraKey = z.infer<typeof SaveAstraKeySchema>;
 export type AstraSettings = z.infer<typeof AstraSettingsSchema>;
 export type UserView = z.infer<typeof UserViewSchema>;
 export type UserChange = z.infer<typeof UserChangeSchema>;
+export type UserStorage = z.infer<typeof UserStorageSchema>;
 export type CoachRequest = z.infer<typeof CoachRequestSchema>;
 export type CoachReply = z.infer<typeof CoachReplySchema>;

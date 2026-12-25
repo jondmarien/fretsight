@@ -17,6 +17,8 @@ import { workerRoutes } from "./jobs/routes.ts";
 import { JobService } from "./jobs/service.ts";
 import { JobSignal } from "./jobs/signal.ts";
 import type { Logger } from "./log.ts";
+import { AudioStorage } from "./media/storage.ts";
+import { storageRoutes } from "./media/storage-routes.ts";
 import { trackRoutes } from "./media/routes.ts";
 import type { DEFAULT_TIMEOUTS, MediaStore } from "./media/store.ts";
 import { type AppEnv, createRouter, errors, json, limitBody } from "./router.ts";
@@ -151,6 +153,8 @@ export function createApp(deps: AppDeps) {
   app.route("/api/astra", astraRoutes(accounts, new RateLimiter(5, MINUTE, now)));
   app.use("/api/users/*", signedIn(auth));
   app.route("/api/users", userRoutes(accounts));
+  app.use("/api/storage/*", signedIn(auth));
+  app.route("/api/storage", storageRoutes(new AudioStorage({ db, store, now })));
 
   app.use("/api/songs/*", signedIn(auth));
   app.route("/api/songs", coachRoutes(coach));

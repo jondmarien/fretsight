@@ -1,7 +1,7 @@
 import type { UserChange, UserView } from "@fretsight/schema";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { useChangeUser } from "../../lib/api/mutations.ts";
 import { usersQuery } from "../../lib/api/queries.ts";
 import { failureMessage } from "../../lib/messages.ts";
@@ -12,6 +12,8 @@ interface Setting {
   name: string;
   isOn: (user: UserView) => boolean;
   change: (on: boolean) => UserChange;
+  /** Shown below the name, over the full width. */
+  details?: (user: UserView) => ReactNode;
 }
 
 /** For the admin: everyone with an account, and one switch for each of them. */
@@ -74,6 +76,7 @@ function UserRow({ user, setting }: { user: UserView; setting: Setting }) {
           data-testid={`${setting.name}-user-switch`}
         />
       )}
+      {setting.details ? <div className="basis-full">{setting.details(user)}</div> : null}
       {change.error ? (
         <div className="basis-full">
           <Problem>{failureMessage(change.error)}</Problem>

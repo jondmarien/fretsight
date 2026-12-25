@@ -8,8 +8,8 @@ import {
   UserViewSchema,
 } from "@fretsight/schema";
 import { createRoute, z } from "@hono/zod-openapi";
-import { HttpError } from "../errors.ts";
 import {
+  adminOnly,
   allowSlowReply,
   createRouter,
   errors,
@@ -75,11 +75,7 @@ const userRoute = createRoute({
 /** Admin only. */
 export function userRoutes(accounts: AstraAccounts) {
   const router = createRouter();
-  router.use(async (c, next) => {
-    if (c.var.user.role !== "admin")
-      throw new HttpError(403, "forbidden", "Only the admin can manage people.");
-    await next();
-  });
+  router.use(adminOnly("Only the admin can manage people."));
   return router
     .openapi(usersRoute, (c) => c.json(accounts.users(), 200))
     .openapi(userRoute, (c) => {

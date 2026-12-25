@@ -450,6 +450,7 @@ export class JobService {
       sourceFile: null,
       mediaExpiresAt:
         staged.length > 0 ? mediaExpiry(tx, target.ownerId, now(), config.mediaTtlHours) : null,
+      ...(staged.length > 0 ? { audioRemoved: false } : {}),
     });
     return [...old.map((row) => row.file), ...(target.sourceFile ? [target.sourceFile] : [])];
   }

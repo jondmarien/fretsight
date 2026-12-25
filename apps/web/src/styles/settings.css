@@ -96,6 +96,12 @@
   .user-list > li > :first-child {
     flex: 1;
   }
+  .stored-songs > li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.375rem 0;
+  }
   .switch {
     position: relative;
     width: 3.5rem;

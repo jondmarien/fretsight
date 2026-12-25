@@ -19,6 +19,7 @@ const detail = {
   analysis: demoSong(),
   tracks: [{ kind: "original", url: "/api/songs/s1/tracks/original", mime: "audio/mp4" }],
   mediaExpiresAt: null,
+  audioRemoved: false,
   shared: false,
   astra: null,
 };

@@ -135,6 +135,8 @@ export const song = sqliteTable(
     sourceFile: text("source_file"),
     /** Null without audio, and for owners whose audio is kept. */
     mediaExpiresAt: integer("media_expires_at"),
+    /** The admin deleted the audio, so the owner is told so instead of that it expired. */
+    audioRemoved: integer("audio_removed", { mode: "boolean" }).notNull().default(false),
     astra: text("astra", { mode: "json" }).$type<AstraRun>(),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),

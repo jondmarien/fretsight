@@ -1,0 +1,1 @@
+ALTER TABLE `song` ADD `audio_removed` integer DEFAULT false NOT NULL;

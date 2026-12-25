@@ -278,7 +278,7 @@ When YouTube refuses, Fretsight can try once more with the YouTube sign-in of th
 ## 🔒 Non-negotiables
 
 1. **Share links never carry audio.** They show tabs, chords, tuning, capo and sections. The public page is built from an allow-list, field by field.
-2. **Your songs are yours.** Every query is scoped to its owner, and nothing is cached across users.
+2. **Your songs are yours.** Every query is scoped to its owner, and nothing is cached across users. One exception: to manage storage, the admin sees the title, artist and size of songs that have audio, and can delete that audio. Never the tab.
 3. **Audio expires.** Uploads and stems are deleted after 7 days by default. Your tabs and edits stay. The admin's own audio is kept, and so is that of everyone the admin switches on in Settings.
 4. **Suggested, never detected.** Pitch alone cannot prove a tuning or capo, so the app never claims it can.
 5. **Uploads are hostile until proven otherwise.** Files are size-limited, renamed, checked by content, and opened with a locked-down ffmpeg. No shell is ever involved.
@@ -337,7 +337,7 @@ Click the chord or note and change it, or try another tuning from the suggestion
 <details>
 <summary><b>Why did my audio disappear?</b></summary>
 
-It reached its expiry date. Attach the file again to rebuild the play-along tracks. Your edits are not touched. Change `MEDIA_TTL_HOURS` to keep everybody's audio longer, or let the admin switch on "Whose audio is kept" for you in Settings. Kept audio takes about 25 MB for a song of 4 minutes, and nothing limits the total.
+It reached its expiry date. Attach the file again to rebuild the play-along tracks. Your edits are not touched. Change `MEDIA_TTL_HOURS` to keep everybody's audio longer, or let the admin switch you on under "Audio storage" in Settings. A song of 4 minutes takes about 25 MB, and nothing limits the total. The admin can also delete the audio of single songs there to save space. The song then says so.
 </details>
 
 ## 📈 Status & roadmap

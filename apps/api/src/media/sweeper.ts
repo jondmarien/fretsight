@@ -3,6 +3,7 @@ import { type Db, writeTransaction } from "../db/client.ts";
 import { job, song, stagedTrack, track } from "../db/schema.ts";
 import type { JobService } from "../jobs/service.ts";
 import { errorFields, type Logger } from "../log.ts";
+import { forgetAudio } from "./storage.ts";
 import { DEFAULT_TIMEOUTS, type MediaStore } from "./store.ts";
 
 const SWEEP_EVERY_MS = 60_000;
@@ -31,14 +32,7 @@ function expireMedia(db: Db, now: number): string[] {
       .from(song)
       .where(and(lte(song.mediaExpiresAt, now), notExists(running)))
       .all();
-    return expired.flatMap(({ id, sourceFile }) => {
-      const tracks = tx.delete(track).where(eq(track.songId, id)).returning().all();
-      tx.update(song)
-        .set({ sourceFile: null, mediaExpiresAt: null, updatedAt: now })
-        .where(eq(song.id, id))
-        .run();
-      return [...tracks.map((row) => row.file), ...(sourceFile ? [sourceFile] : [])];
-    });
+    return expired.flatMap((row) => forgetAudio(tx, row, now));
   });
 }
 

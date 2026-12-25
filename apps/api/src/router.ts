@@ -44,6 +44,13 @@ export const noContent = { 204: { description: "Done." }, ...errors };
 
 export const IdParam = z.object({ id: z.string().min(1).max(64) });
 
+export const adminOnly =
+  (message: string): MiddlewareHandler<AppEnv> =>
+  async (c, next) => {
+    if (c.var.user.role !== "admin") throw new HttpError(403, "forbidden", message);
+    await next();
+  };
+
 export const limitBody = (maxSize: number): MiddlewareHandler<AppEnv> =>
   bodyLimit({
     maxSize,

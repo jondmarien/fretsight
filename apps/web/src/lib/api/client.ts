@@ -18,6 +18,8 @@ import {
   SongSummarySchema,
   type SourceKind,
   type UserChange,
+  type UserStorage,
+  UserStorageSchema,
   type UserView,
   UserViewSchema,
 } from "@fretsight/schema";
@@ -53,6 +55,9 @@ export interface Api {
   askCoach(songId: string, request: CoachRequest, signal: AbortSignal): Promise<CoachReply>;
   users(): Promise<UserView[]>;
   changeUser(userId: string, change: UserChange): Promise<UserView>;
+  storage(): Promise<UserStorage[]>;
+  /** The tab and its edits stay. */
+  removeAudio(songId: string): Promise<void>;
 }
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -129,6 +134,10 @@ export function createApi(
     users: () => read(z.array(UserViewSchema), "GET", "/api/users"),
     changeUser: (userId, change) =>
       read(UserViewSchema, "PATCH", `/api/users/${encodeURIComponent(userId)}`, change),
+    storage: () => read(z.array(UserStorageSchema), "GET", "/api/storage"),
+    async removeAudio(songId) {
+      await call("DELETE", `/api/storage/${encodeURIComponent(songId)}`);
+    },
   };
 }
 

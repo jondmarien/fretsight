@@ -116,7 +116,11 @@ export class SongService {
       writeTransaction(db, (tx) => {
         const row = this.#owned(tx, ownerId, id);
         const kind = this.#attachKind(tx, row);
-        this.#update(tx, id, { sourceFile: file, mediaExpiresAt: this.#mediaExpiry(tx, ownerId) });
+        this.#update(tx, id, {
+          sourceFile: file,
+          mediaExpiresAt: this.#mediaExpiry(tx, ownerId),
+          audioRemoved: false,
+        });
         this.#startJob(tx, row, kind);
         return {
           detail: this.#detail(tx, this.#owned(tx, ownerId, id)),

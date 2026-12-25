@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { unlink, utimes } from "node:fs/promises";
 import { join } from "node:path";
-import type { UserView } from "@fretsight/schema";
+import type { UserStorage, UserView } from "@fretsight/schema";
 import { createHarness, demoSong, type Harness, readySong } from "./harness.ts";
 
 let harness: Harness;
@@ -259,6 +259,75 @@ describe("kept audio", () => {
     expect(off.status).toBe(400);
     const after = (await (await admin.send("GET", "/api/users")).json()) as UserView[];
     expect(after.map((user) => user.keepAudio)).toEqual([true, false]);
+  });
+});
+
+describe("audio storage", () => {
+  const storage = async (): Promise<UserStorage[]> =>
+    (await (await admin.send("GET", "/api/storage")).json()) as UserStorage[];
+  const remove = (id: string) => admin.send("DELETE", `/api/storage/${id}`);
+
+  test("shows the admin what the audio of each person takes", async () => {
+    const anna = await readySong(harness, "anna@example.com");
+    const { id: waiting } = await admin.upload("Waiting", "12345");
+    const users = await storage();
+    expect(users).toHaveLength(2);
+    const songs = users.flatMap((user) => user.songs);
+    // "0123456789" and "guitar-bytes", see `finishAnalysis`.
+    expect(songs.find((song) => song.id === anna.id)?.bytes).toBe(22);
+    expect(songs.find((song) => song.id === waiting)).toMatchObject({ title: "Waiting", bytes: 5 });
+  });
+
+  test("the admin deletes only the audio, and the owner is told until there is new audio", async () => {
+    const { owner, id } = await readySong(harness, "anna@example.com");
+    const other = await readySong(harness, "ben@example.com");
+    const before = await owner.song(id);
+    expect(before.audioRemoved).toBe(false);
+    expect((await remove(id)).status).toBe(204);
+
+    const after = await owner.song(id);
+    expect(after).toMatchObject({ status: "ready", tracks: [], audioRemoved: true });
+    expect(after.analysis).toEqual(before.analysis);
+    expect(after.revision).toBe(before.revision);
+    expect((await owner.send("GET", `/api/songs/${id}/tracks/original`)).status).toBe(404);
+    expect(await harness.mediaFiles()).toHaveLength(2);
+    expect((await other.owner.song(other.id)).tracks).toHaveLength(2);
+    expect((await storage()).flatMap((user) => user.songs.map((song) => song.id))).toEqual([
+      other.id,
+    ]);
+
+    await owner.send("PUT", `/api/songs/${id}/audio`, { body: "again" });
+    const lease = await harness.worker.lease();
+    await harness.worker.track(lease, "original", "again");
+    await harness.worker.complete(lease, null);
+    expect(await owner.song(id)).toMatchObject({ audioRemoved: false, tracks: [{}] });
+  });
+
+  test("audio that expired is not said to be deleted by the admin", async () => {
+    const { owner, id } = await readySong(harness, "anna@example.com");
+    harness.advance(harness.config.mediaTtlHours * HOUR + 1000);
+    await harness.sweep();
+    expect((await remove(id)).status).toBe(204);
+    expect((await owner.song(id)).audioRemoved).toBe(false);
+  });
+
+  test("a song that is being worked on keeps its audio", async () => {
+    const owner = await harness.client("anna@example.com");
+    const { id } = await owner.upload();
+    expect((await remove(id)).status).toBe(409);
+    await harness.worker.lease();
+    expect((await remove(id)).status).toBe(409);
+    expect(await harness.mediaFiles()).toHaveLength(1);
+  });
+
+  test("is only for the admin", async () => {
+    const { id } = await readySong(harness, "anna@example.com");
+    const ben = await harness.client("ben@example.com");
+    expect((await ben.send("GET", "/api/storage")).status).toBe(403);
+    expect((await ben.send("DELETE", `/api/storage/${id}`)).status).toBe(403);
+    expect((await harness.request("/api/storage")).status).toBe(401);
+    expect((await remove("nothing")).status).toBe(404);
+    expect(await harness.mediaFiles()).toHaveLength(2);
   });
 });
 
