@@ -43,7 +43,7 @@ Jon likes the result but has not checked it note by note. Do these with Jon and 
 - **Sections.** The song is nearly all "Part A" with one line of "Part B".
 - Then run the same song with Astra on and compare.
 
-Any change to `music/` must be scored on GuitarSet before and after. Last result, 60 takes without Astra: notes F1 0.808, chord root 0.833, same string 0.565, standard without capo 0.767.
+Any change to `music/` must be scored on GuitarSet before and after. Last result, 60 takes without Astra: notes F1 0.862, chord root 0.833, same string 0.619, standard without capo 0.733. The note model changed on 2026-12-25 from Basic Pitch to guitar-gaps ([why](docs/research/2026-12-24-stack.md)). Unneeded capos went up with it, from 14 to 16 of 60 takes. Astra has not been measured with the new model, and the songs in this list were made with the old one.
 
 ## Tuner
 `apps/web/src/lib/tuner/`. The pitch comes from YIN, written here in about 25 lines: on 488 single notes of GuitarSet it was as close as the `pitchy` library, so there is no new dependency. GuitarTuna's own method is not public. It has only been tried with recordings and made-up tones, not yet with a real guitar in front of a microphone.
@@ -53,7 +53,7 @@ Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Mo
 
 ## After this
 1. Desktop app with `bun build --compile`: [plan, task 8](docs/superpowers/plans/2026-12-24-web-mvp.md). Its own pull request, and only when Jon says so.
-2. Accuracy with a full band, which needs another data set.
+2. Accuracy with a full band. A made-up band scores 0.79; real songs need chords and notes corrected by hand.
 3. Triplets, then hammer-ons, slides and bends.
 
 ## Working on Jon's PC

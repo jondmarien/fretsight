@@ -2,8 +2,8 @@
 
     uv run python -m fretsight_worker.evaluation <folder> --download --takes 60
 
-What the models hear is cached per take in `<folder>/heard`, so changing the music code and scoring
-again takes seconds. Needs the `cpu` or `cuda` extra and the `eval` extra.
+What the models hear is cached per take in `<folder>/heard-gaps`, so changing the music code and
+scoring again takes seconds. Needs the `cpu` or `cuda` extra and the `eval` extra.
 """
 
 from __future__ import annotations
@@ -24,6 +24,9 @@ from fretsight_worker.music.score import build_score
 from fretsight_worker.types import BeatGrid, RawChord, RawNote
 
 GHOST_CONFIDENCE = 0.4
+CACHES = {"guitar_gaps": "heard-gaps", "basic_pitch": "heard"}
+"""One for each note model, or a change of model would be scored with what the old one heard. The
+answers of Astra that `compare` reads belong to `heard`."""
 
 
 def main() -> None:
@@ -33,6 +36,7 @@ def main() -> None:
     parser.add_argument("--takes", type=int, default=60)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--separate", action="store_true", help="separate the guitar first, slow")
+    parser.add_argument("--notes", choices=CACHES, default="guitar_gaps", help="the note model")
     parser.add_argument("--shard", default="0/1", help="i/n: only listen to every n-th take")
     parser.add_argument("--listen-only", action="store_true", help="fill the cache, do not score")
     args = parser.parse_args()
@@ -40,10 +44,10 @@ def main() -> None:
     if args.download:
         guitarset.download(args.folder)
     takes = choose(guitarset.load(args.folder), args.takes, args.seed)
-    cache = args.folder / ("heard-separated" if args.separate else "heard")
+    cache = args.folder / (CACHES[args.notes] + ("-separated" if args.separate else ""))
     cache.mkdir(exist_ok=True)
     index, count = map(int, args.shard.split("/"))
-    listen(takes[index::count], cache, separate=args.separate)
+    listen(takes[index::count], cache, notes=args.notes, separate=args.separate)
     if not args.listen_only:
         print(report(takes, cache))
 
@@ -57,7 +61,7 @@ def choose(takes: list[Take], count: int, seed: int) -> list[Take]:
     return pick.sample(comp, min(half, len(comp))) + pick.sample(solo, min(half, len(solo)))
 
 
-def listen(takes: Iterable[Take], cache: Path, *, separate: bool) -> None:
+def listen(takes: Iterable[Take], cache: Path, *, notes: str, separate: bool) -> None:
     missing = [t for t in takes if not (cache / f"{t.name}.json").exists()]
     if not missing:
         return
@@ -65,14 +69,14 @@ def listen(takes: Iterable[Take], cache: Path, *, separate: bool) -> None:
     from fretsight_worker.evaluation.listen import Listener  # noqa: PLC0415
 
     with tempfile.TemporaryDirectory() as folder:
-        listener = Listener(Path(folder), separate=separate)
+        listener = Listener(Path(folder), notes=notes, separate=separate)
         for take in missing:
-            grid, chords, notes, duration_ms = listener.hear(take.audio)
+            grid, chords, found, duration_ms = listener.hear(take.audio)
             heard = {
                 "duration_ms": duration_ms,
                 "grid": asdict(grid),
                 "chords": [asdict(c) for c in chords],
-                "notes": [asdict(n) for n in notes],
+                "notes": [asdict(n) for n in found],
             }
             (cache / f"{take.name}.json").write_text(json.dumps(heard), encoding="utf-8")
 

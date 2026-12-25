@@ -71,7 +71,7 @@ regenerates the simplified arrangements. If the song revision changed meanwhile,
 | separate                                                                                                          | demucs `htdemucs_6s`, backing = mix minus stem     | modal, none       |
 | beats                                                                                                             | beat_this `final0`, no DBN                         | librosa           |
 | chords                                                                                                            | lv-chordia, majority vote per beat                 | template (chroma) |
-| notes                                                                                                             | basic-pitch ONNX on the guitar stem + ghost filter | guitab (opt-in)   |
+| notes                                                                                                             | guitar-gaps on the guitar stem + ghost filter      | basic-pitch ONNX  |
 | fret                                                                                                              | own Viterbi, any 6-string tuning                   | none              |
 | review                                                                                                            | off                                                | astra             |
 | `PIPELINE=fixture` swaps every stage for a deterministic fake that needs no ML packages and still produces audio. |
