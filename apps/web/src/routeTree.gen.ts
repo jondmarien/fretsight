@@ -18,6 +18,7 @@ import { Route as AuthedShellIndexRouteImport } from "./routes/_authed/_shell/in
 import { Route as AuthedShellInvitesRouteImport } from "./routes/_authed/_shell/invites";
 import { Route as AuthedShellNewRouteImport } from "./routes/_authed/_shell/new";
 import { Route as AuthedShellSettingsRouteImport } from "./routes/_authed/_shell/settings";
+import { Route as AuthedShellTunerRouteImport } from "./routes/_authed/_shell/tuner";
 import { Route as AuthedSongsSongIdRouteImport } from "./routes/_authed/songs.$songId";
 
 const AuthedRoute = AuthedRouteImport.update({
@@ -63,6 +64,11 @@ const AuthedShellSettingsRoute = AuthedShellSettingsRouteImport.update({
   path: "/settings",
   getParentRoute: () => AuthedShellRoute,
 } as any);
+const AuthedShellTunerRoute = AuthedShellTunerRouteImport.update({
+  id: "/tuner",
+  path: "/tuner",
+  getParentRoute: () => AuthedShellRoute,
+} as any);
 const AuthedSongsSongIdRoute = AuthedSongsSongIdRouteImport.update({
   id: "/songs/$songId",
   path: "/songs/$songId",
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   "/invites": typeof AuthedShellInvitesRoute;
   "/new": typeof AuthedShellNewRoute;
   "/settings": typeof AuthedShellSettingsRoute;
+  "/tuner": typeof AuthedShellTunerRoute;
   "/songs/$songId": typeof AuthedSongsSongIdRoute;
 }
 export interface FileRoutesByTo {
@@ -87,6 +94,7 @@ export interface FileRoutesByTo {
   "/invites": typeof AuthedShellInvitesRoute;
   "/new": typeof AuthedShellNewRoute;
   "/settings": typeof AuthedShellSettingsRoute;
+  "/tuner": typeof AuthedShellTunerRoute;
   "/songs/$songId": typeof AuthedSongsSongIdRoute;
 }
 export interface FileRoutesById {
@@ -99,6 +107,7 @@ export interface FileRoutesById {
   "/_authed/_shell/invites": typeof AuthedShellInvitesRoute;
   "/_authed/_shell/new": typeof AuthedShellNewRoute;
   "/_authed/_shell/settings": typeof AuthedShellSettingsRoute;
+  "/_authed/_shell/tuner": typeof AuthedShellTunerRoute;
   "/_authed/songs/$songId": typeof AuthedSongsSongIdRoute;
   "/_authed/_shell/": typeof AuthedShellIndexRoute;
 }
@@ -112,6 +121,7 @@ export interface FileRouteTypes {
     | "/invites"
     | "/new"
     | "/settings"
+    | "/tuner"
     | "/songs/$songId";
   fileRoutesByTo: FileRoutesByTo;
   to:
@@ -122,6 +132,7 @@ export interface FileRouteTypes {
     | "/invites"
     | "/new"
     | "/settings"
+    | "/tuner"
     | "/songs/$songId";
   id:
     | "__root__"
@@ -133,6 +144,7 @@ export interface FileRouteTypes {
     | "/_authed/_shell/invites"
     | "/_authed/_shell/new"
     | "/_authed/_shell/settings"
+    | "/_authed/_shell/tuner"
     | "/_authed/songs/$songId"
     | "/_authed/_shell/";
   fileRoutesById: FileRoutesById;
@@ -209,6 +221,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AuthedShellSettingsRouteImport;
       parentRoute: typeof AuthedShellRoute;
     };
+    "/_authed/_shell/tuner": {
+      id: "/_authed/_shell/tuner";
+      path: "/tuner";
+      fullPath: "/tuner";
+      preLoaderRoute: typeof AuthedShellTunerRouteImport;
+      parentRoute: typeof AuthedShellRoute;
+    };
     "/_authed/songs/$songId": {
       id: "/_authed/songs/$songId";
       path: "/songs/$songId";
@@ -223,6 +242,7 @@ interface AuthedShellRouteChildren {
   AuthedShellInvitesRoute: typeof AuthedShellInvitesRoute;
   AuthedShellNewRoute: typeof AuthedShellNewRoute;
   AuthedShellSettingsRoute: typeof AuthedShellSettingsRoute;
+  AuthedShellTunerRoute: typeof AuthedShellTunerRoute;
   AuthedShellIndexRoute: typeof AuthedShellIndexRoute;
 }
 
@@ -230,6 +250,7 @@ const AuthedShellRouteChildren: AuthedShellRouteChildren = {
   AuthedShellInvitesRoute: AuthedShellInvitesRoute,
   AuthedShellNewRoute: AuthedShellNewRoute,
   AuthedShellSettingsRoute: AuthedShellSettingsRoute,
+  AuthedShellTunerRoute: AuthedShellTunerRoute,
   AuthedShellIndexRoute: AuthedShellIndexRoute,
 };
 

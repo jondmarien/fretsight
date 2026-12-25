@@ -1,6 +1,7 @@
 import type { RearrangeRequest, Tuning, TuningSuggestion } from "@fretsight/schema";
 import { MAX_CAPO } from "@fretsight/schema";
 import { customTuning, noteName, TUNING_PRESETS, TuningError } from "@fretsight/score";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useRearrange } from "../../lib/api/mutations.ts";
 import { formatSigned } from "../../lib/format.ts";
@@ -64,6 +65,14 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Tuning, capo and key" onClose={onClose} side="right" testId="tuning-dialog">
       <div className="grid gap-8">
+        <Link
+          to="/tuner"
+          search={{ notes: notesOf(song.tuning).join(" ") }}
+          className="btn justify-self-start"
+          data-testid="open-tuner"
+        >
+          Tune your guitar to this song
+        </Link>
         {song.suggestions.length > 0 ? (
           <section className="grid gap-3">
             <h3 className="font-semibold">Suggestions</h3>

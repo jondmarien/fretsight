@@ -1,7 +1,6 @@
 import { createStore, type ReadableStore } from "../store.ts";
 import { levelOf, pickRecordingType } from "./level.ts";
-
-export type MicProblem = "insecure" | "unsupported" | "denied" | "missing" | "failed";
+import { type MicProblem, openMicrophone, problemFrom } from "./microphone.ts";
 
 export type MicState =
   | { status: "idle" }
@@ -14,7 +13,7 @@ interface Holder {
   mic: MicState;
 }
 
-/** One take at a time. Speech processing is switched off because it ruins a guitar. */
+/** One take at a time. */
 export class MicRecorder {
   readonly #store = createStore<Holder>({ mic: { status: "idle" } });
   readonly #maxMs: number;
@@ -45,15 +44,12 @@ export class MicRecorder {
     const { status } = this.#store.get().mic;
     if (status === "asking" || status === "recording") return;
     this.#forgetTake();
-    if (!window.isSecureContext) return this.#set({ status: "problem", problem: "insecure" });
-    if (!("mediaDevices" in navigator) || typeof MediaRecorder === "undefined")
+    if (typeof MediaRecorder === "undefined")
       return this.#set({ status: "problem", problem: "unsupported" });
 
     this.#set({ status: "asking" });
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      });
+      const stream = await openMicrophone();
       this.#stream = stream;
       if (this.#disposed) return this.#release();
       this.#record(stream);
@@ -132,11 +128,4 @@ export class MicRecorder {
   #set(mic: MicState): void {
     if (!this.#disposed) this.#store.patch({ mic });
   }
-}
-
-function problemFrom(error: unknown): MicProblem {
-  if (!(error instanceof DOMException)) return "failed";
-  if (error.name === "NotAllowedError" || error.name === "SecurityError") return "denied";
-  if (error.name === "NotFoundError" || error.name === "OverconstrainedError") return "missing";
-  return "failed";
 }

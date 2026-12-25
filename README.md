@@ -49,6 +49,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - [Lyrics](#-lyrics)
 - [YouTube links](#-youtube-links)
 - [Non-negotiables](#-non-negotiables)
+- [Tuner](#-tuner)
 - [FAQ / troubleshooting](#-faq--troubleshooting)
 - [Status & roadmap](#-status--roadmap)
 - [Docs](#-docs)
@@ -283,6 +284,15 @@ When YouTube refuses, Fretsight can try once more with the YouTube sign-in of th
 - **Nothing is stored or logged.** `yt-dlp` reads the cookies itself, for that one download.
 - **More than one Firefox profile?** Then `yt-dlp` takes the one used last, which may be the wrong account. Name the right one: `YTDLP_COOKIES_FROM_BROWSER=firefox:abcd1234.spare`. The names are on the `about:profiles` page, as the last part of "Root Directory".
 - **Not in Docker,** which cannot see your browser. Other browsers are not supported, because `yt-dlp` often cannot read them on Windows.
+
+## 🎯 Tuner
+
+**Tuner** in the menu listens through the microphone, finds out which string you pluck, and tells you to tighten or loosen it. A string that stays within 5 cents gets a tick.
+
+- It knows the same tunings as the rest of the app. "Tune your guitar to this song", under the tuning of a song, opens it with the right one.
+- If a string is far off, press its button first, so that it is not taken for its neighbour.
+- The sound stays in your browser. Nothing is recorded or sent.
+- Browsers only allow the microphone on `https` pages and on `localhost`.
 
 ## 🔒 Non-negotiables
 

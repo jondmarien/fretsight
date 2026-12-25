@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { formatTime } from "../../lib/format.ts";
 import { hintFor, type LevelHint } from "../../lib/record/level.ts";
-import { MicRecorder, type MicProblem } from "../../lib/record/mic-recorder.ts";
+import { MicRecorder } from "../../lib/record/mic-recorder.ts";
+import type { MicProblem } from "../../lib/record/microphone.ts";
 import { useStore } from "../../lib/use-store.ts";
 import { MicIcon, StopIcon } from "../ui/icons.tsx";
 import { Progress } from "../ui/progress.tsx";
