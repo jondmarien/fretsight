@@ -22,7 +22,7 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 [![Platforms](https://img.shields.io/badge/runs_on-Windows_%C2%B7_Linux_%C2%B7_Apple_Silicon-2b6cb0)](#-quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Practising](#-practising) · [Tuner](#-tuner) · [Backups](#-backups) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
+[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [Backups](#-backups) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
 
 </div>
 
