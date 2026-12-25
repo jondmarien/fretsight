@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { commandsIn } from "./help.ts";
 import { has, ROOT } from "./lib.ts";
@@ -18,7 +20,7 @@ test("every command is in the list, once, and is never taken for a file", () => 
 
 test("everything they run exists", async () => {
   const { scripts } = (await Bun.file(join(ROOT, "package.json")).json()) as { scripts: object };
-  for (const [, file] of makefile.matchAll(/^\t.*?bun ((?:scripts|apps)\/\S+\.ts)/gm))
+  for (const [, file] of makefile.matchAll(/(?<=^\t.*)\b((?:scripts|apps)\/\S+\.ts)/gm))
     expect(existsSync(join(ROOT, file!))).toBe(true);
   for (const [, script] of makefile.matchAll(/^\t.*?bun run (\S+)/gm))
     expect(Object.keys(scripts)).toContain(script!);
@@ -36,7 +38,32 @@ test.skipIf(!has("make"))("make understands every command and passes on what it 
     return stdout.toString();
   };
   for (const name of names) expect(dry(name)).not.toBe("");
-  expect(dry("backup", "TO=E:/my backups")).toContain('backup.ts "E:/my backups"');
-  expect(dry("restore", "FROM=backups/x")).toContain('restore.ts "backups/x"');
   expect(dry("test-e2e", "ONLY=lyrics")).toContain("--trace off lyrics");
+});
+
+test.skipIf(!has("make"))("a script gets a path exactly as it was typed", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "fretsight-make-"));
+  try {
+    const script = join(folder, "print.ts");
+    const extra = join(folder, "extra.mk");
+    await Bun.write(script, "console.log(JSON.stringify(process.argv.slice(2)));");
+    const lines = ["TO", "FROM", "EMAIL"].map(
+      (name) =>
+        `print-${name}:\n\t@bun scripts/pass.ts ${name} "${script.replaceAll("\\", "/")}" --flag\n`,
+    );
+    await Bun.write(extra, lines.join("\n"));
+    const given = (name: string, ...args: string[]): unknown => {
+      const command = ["make", "-s", "-f", "Makefile", "-f", extra, `print-${name}`, ...args];
+      const { stdout, stderr } = Bun.spawnSync(command, { cwd: ROOT });
+      expect(stderr.toString()).toBe("");
+      return JSON.parse(stdout.toString().trim().split("\n").at(-1) ?? "");
+    };
+    for (const name of ["TO", "FROM", "EMAIL"]) {
+      for (const value of ["/media/Archive$2026", "E:/my $(backups) `x` 'y' & %z%", "$HOME"])
+        expect(given(name, `${name}=${value}`)).toEqual(["--flag", value]);
+      expect(given(name)).toEqual(["--flag"]);
+    }
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 });

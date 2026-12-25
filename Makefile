@@ -7,6 +7,11 @@
 WORKER := cd apps/worker && uv run --no-sync
 DOCKER_APP := docker compose exec app bun apps/api/src/cli.ts
 
+# What the user gives, just as it was typed. `scripts/pass.ts` hands it on.
+override export TO := $(value TO)
+override export FROM := $(value FROM)
+override export EMAIL := $(value EMAIL)
+
 .DEFAULT_GOAL := help
 
 ##@ Run the app
@@ -31,19 +36,19 @@ invite: ## Print a one-time invite code
 	bun scripts/invite.ts
 
 reset-password: ## Print a new password for an account: EMAIL=you@example.com
-	bun apps/api/src/cli.ts reset-password $(if $(EMAIL),"$(EMAIL)")
+	bun scripts/pass.ts EMAIL apps/api/src/cli.ts reset-password
 
 ##@ Backups
 .PHONY: backup backup-small restore
 
 backup: ## Back up accounts, songs and audio, to backups or TO=folder
-	bun scripts/backup.ts $(if $(TO),"$(TO)")
+	bun scripts/pass.ts TO scripts/backup.ts
 
 backup-small: ## The same, without the audio
-	bun scripts/backup.ts $(if $(TO),"$(TO)") --no-audio
+	bun scripts/pass.ts TO scripts/backup.ts --no-audio
 
 restore: ## Go back to a backup, with the app stopped: FROM=backups/name
-	bun scripts/restore.ts $(if $(FROM),"$(FROM)")
+	bun scripts/pass.ts FROM scripts/restore.ts
 
 ##@ Check the code
 .PHONY: check lint format format-check typecheck build
