@@ -165,6 +165,17 @@
     padding: 0.25rem 1.25rem;
     font-size: 3.25rem;
   }
+  /* Quieter than the next chord: it is only there to look back at. */
+  .now-last {
+    --diagram: 3.5rem;
+    display: flex;
+    min-height: 4rem;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.25rem 1.25rem;
+    color: var(--ink-soft);
+    font-size: 2.25rem;
+  }
   .now-next-when {
     flex-shrink: 0;
     color: var(--ink-soft);
@@ -668,7 +679,7 @@
       grid-template-rows: auto auto minmax(0, 1fr);
     }
     .now-panel {
-      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      grid-template-columns: minmax(0, 2fr) minmax(0, 4fr) minmax(0, 3fr);
       gap: 0.5rem;
     }
     .now-current {
@@ -679,7 +690,7 @@
     .now-current {
       --diagram: 7rem;
     }
-    .now-next {
+    :is(.now-last, .now-next) {
       position: relative;
       min-height: 0;
       padding: 1.5rem 0.75rem 0;
@@ -731,6 +742,23 @@
     }
     .workspace-main {
       padding: 0 0.5rem 0.5rem;
+    }
+    .now-panel {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+    /* One thin line, because the chord to hold needs the width. */
+    .now-last {
+      min-height: 1.75rem;
+      padding: 0 0.75rem;
+      font-size: 1.25rem;
+      grid-column: 1 / -1;
+    }
+    .now-last > .now-next-when {
+      position: static;
+      font-size: var(--text-base);
+    }
+    .now-last :is(.now-diagram, .now-shape) {
+      display: none;
     }
     .now-current {
       min-height: 6rem;

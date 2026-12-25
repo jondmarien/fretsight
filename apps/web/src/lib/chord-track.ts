@@ -34,6 +34,14 @@ export function nextChangeAfter(spans: readonly ChordSpan[], ms: number): number
   return spans.findIndex((span, i) => i > at && span.chord.symbol !== current);
 }
 
+/** The chord the hand came from, or -1. In a gap that is the one that just ended. */
+export function lastChangeBefore(spans: readonly ChordSpan[], ms: number): number {
+  const at = lastAtOrBefore(spans, ms, (span) => span.startMs);
+  if (spanIndexAt(spans, ms) === -1) return at;
+  const current = spans[at]?.chord.symbol;
+  return spans.findLastIndex((span, i) => i < at && span.chord.symbol !== current);
+}
+
 /** Beats left until `targetMs`, counting the one that is running. */
 export function beatsUntil(beats: readonly TimelineBeat[], ms: number, targetMs: number): number {
   const time = (beat: TimelineBeat): number => beat.ms;

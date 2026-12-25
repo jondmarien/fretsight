@@ -1,6 +1,12 @@
 import type { ChordEvent } from "@fretsight/schema";
 import { type CSSProperties, useMemo } from "react";
-import { beatsUntil, chordTrack, nextChangeAfter, spanIndexAt } from "../../lib/chord-track.ts";
+import {
+  beatsUntil,
+  chordTrack,
+  lastChangeBefore,
+  nextChangeAfter,
+  spanIndexAt,
+} from "../../lib/chord-track.ts";
 import { shownSymbol, symbolWidth } from "../../lib/chords.ts";
 import { shapeToHold } from "../../lib/own-shapes.ts";
 import { useNow } from "../../lib/player/use-player.ts";
@@ -9,21 +15,31 @@ import { ChordDiagram } from "../ui/chord-diagram.tsx";
 import { ChordName } from "../ui/chord-name.tsx";
 import { useWorkspace } from "./context.ts";
 
-/** The chord to hold and the one to get ready for, large enough to read past a guitar. */
+/** The chord to hold, large enough to read past a guitar, between the last one and the next one. */
 export function NowPanel() {
   const { player, shown, timeline } = useWorkspace();
   const spans = useMemo(() => chordTrack(shown), [shown]);
   const counting = useStore(player.state, (state) => state.counting);
   const nowIndex = useNow(player, (ms) => spanIndexAt(spans, ms));
   const nextIndex = useNow(player, (ms) => nextChangeAfter(spans, ms));
+  const lastIndex = useNow(player, (ms) => lastChangeBefore(spans, ms));
   const next = spans[nextIndex];
+  const last = spans[lastIndex];
   const beatsLeft = useNow(player, (ms) =>
     next ? beatsUntil(timeline.beats, ms, next.startMs) : 0,
   );
   const now = spans[nowIndex]?.chord ?? null;
 
   return (
-    <section className="now-panel" aria-label="Chords now and next" data-testid="now-panel">
+    <section className="now-panel" aria-label="Chords before, now and next" data-testid="now-panel">
+      <div className="now-last" data-testid="last-chord">
+        {last ? (
+          <>
+            <p className="now-next-when">Before</p>
+            <Chord chord={last.chord} />
+          </>
+        ) : null}
+      </div>
       <div className="now-current" data-active={now !== null || undefined} data-testid="now-chord">
         {counting !== null ? (
           <span className="now-count" data-testid="count-in-beat">
