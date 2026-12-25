@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import { levelOf } from "../record/level.ts";
 import { type MicProblem, openMicrophone, problemFrom } from "../record/microphone.ts";
-import { pitchOf } from "./pitch.ts";
+import { pitchOf, rangeFor } from "./pitch.ts";
 import { type Reading, Tuner } from "./tuner.ts";
 
 const EVERY_MS = 50;
-/** At least seven waves of the lowest string, for a pitch that does not wobble. */
-const SAMPLES = 4096;
 /** Quieter than this it is the room, not a string. */
 const QUIETEST = 0.15;
 /** The last reading stays for a moment, because looking from the peg to the screen takes time. */
@@ -49,14 +47,15 @@ export function useTuner(strings: readonly number[], picked: number | null): Tun
     if (!stream) return;
     const context = new AudioContext();
     const analyser = context.createAnalyser();
-    analyser.fftSize = SAMPLES;
+    const range = rangeFor(strings, context.sampleRate);
+    analyser.fftSize = range.samples;
     context.createMediaStreamSource(stream).connect(analyser);
-    const samples = new Float32Array(SAMPLES);
+    const samples = new Float32Array(range.samples);
     const tuner = new Tuner(strings, picked);
     let heardAt = 0;
     const timer = setInterval(() => {
       analyser.getFloatTimeDomainData(samples);
-      const hz = levelOf(samples) < QUIETEST ? null : pitchOf(samples, context.sampleRate);
+      const hz = levelOf(samples) < QUIETEST ? null : pitchOf(samples, context.sampleRate, range);
       if (hz !== null) {
         heardAt = performance.now();
         setReading(tuner.hear(hz));

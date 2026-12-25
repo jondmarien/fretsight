@@ -1,6 +1,23 @@
-/** A little under the lowest string of any tuning we offer (C2), so that a slack one is found too. */
+/** Wide enough for every tuning we offer. A custom one can go further. */
 const LOWEST_HZ = 50;
 const HIGHEST_HZ = 1000;
+/** Room for a string that is far out of tune: five semitones. */
+const DETUNED = 2 ** (5 / 12);
+
+export interface PitchRange {
+  lowestHz: number;
+  highestHz: number;
+  /** How many samples to listen to. A power of two, with a few waves of the lowest pitch. */
+  samples: number;
+}
+
+/** Where the strings of a tuning can be, given as MIDI notes. */
+export function rangeFor(strings: readonly number[], sampleRate: number): PitchRange {
+  const hz = strings.map((midi) => 440 * 2 ** ((midi - 69) / 12));
+  const lowestHz = Math.min(LOWEST_HZ, Math.min(...hz) / DETUNED);
+  const highestHz = Math.max(HIGHEST_HZ, Math.max(...hz) * DETUNED);
+  return { lowestHz, highestHz, samples: 2 ** Math.ceil(Math.log2((3 * sampleRate) / lowestHz)) };
+}
 /** How far from a perfect repeat a sound may be and still count as a note. From the YIN paper. */
 const THRESHOLD = 0.15;
 
@@ -11,8 +28,12 @@ const THRESHOLD = 0.15;
  * Measured on 488 single notes of real guitar recordings (GuitarSet): half within 4 cents of the
  * published pitch and 90% within 11, as good as the `pitchy` library.
  */
-export function pitchOf(samples: Float32Array, sampleRate: number): number | null {
-  const longest = Math.ceil(sampleRate / LOWEST_HZ);
+export function pitchOf(
+  samples: Float32Array,
+  sampleRate: number,
+  { lowestHz, highestHz }: Pick<PitchRange, "lowestHz" | "highestHz">,
+): number | null {
+  const longest = Math.ceil(sampleRate / lowestHz);
   const count = samples.length - longest;
   const at = (i: number): number => samples[i] as number;
   const differences = new Float32Array(longest + 1).fill(1);
@@ -26,7 +47,7 @@ export function pitchOf(samples: Float32Array, sampleRate: number): number | nul
   }
 
   const of = (shift: number): number => differences[shift] as number;
-  let shift = Math.floor(sampleRate / HIGHEST_HZ);
+  let shift = Math.floor(sampleRate / highestHz);
   while (shift < longest && of(shift) >= THRESHOLD) shift++;
   if (shift >= longest) return null;
   while (shift + 1 < longest && of(shift + 1) < of(shift)) shift++;
