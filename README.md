@@ -269,7 +269,7 @@ When YouTube refuses, Fretsight can try once more with the YouTube sign-in of th
 1. Sign in to YouTube in Firefox with the spare account, then close Firefox. A new sign-in can only be read once Firefox has saved it.
 2. Add `YTDLP_COOKIES_FROM_BROWSER=firefox` to `.env` and start Fretsight again.
 
-- **Only the admin's songs use it.** The links of everybody else never touch the account.
+- **Everybody on your server uses it.** The links of the people you invite go through the same account.
 - **Only after a refusal.** Every link is tried without the account first.
 - **Nothing is stored or logged.** `yt-dlp` reads the cookies itself, for that one download.
 - **Not in Docker,** which cannot see your browser. Other browsers are not supported, because `yt-dlp` often cannot read them on Windows.

@@ -115,16 +115,7 @@ test("a link becomes a queued song that the worker gets as a bare video id", asy
     job: { kind: "analyze", stage: "queued" },
   });
   const lease = await harness.worker.lease();
-  expect(lease.source).toEqual({ type: "youtube", videoId: VIDEO_ID, fromAdmin: true });
-});
-
-test("only the admin's links are marked as theirs", async () => {
-  await using harness = await createHarness();
-  await harness.client("admin@example.com"); // The first account is the admin.
-  const friend = await harness.client("friend@example.com");
-  await friend.json("POST", "/api/songs/youtube", { url: `https://youtu.be/${VIDEO_ID}` });
-  const lease = await harness.worker.lease();
-  expect(lease.source).toEqual({ type: "youtube", videoId: VIDEO_ID, fromAdmin: false });
+  expect(lease.source).toEqual({ type: "youtube", videoId: VIDEO_ID });
 });
 
 test("with yt-dlp off a link waits for audio, and adding a file starts the analysis", async () => {

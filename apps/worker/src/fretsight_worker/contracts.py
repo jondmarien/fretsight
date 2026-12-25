@@ -139,7 +139,6 @@ class Source1(BaseModel):
     )
     type: Literal["youtube"]
     videoId: constr(pattern=r"^[A-Za-z0-9_-]{11}$")
-    fromAdmin: bool
 
 
 class Request(BaseModel):

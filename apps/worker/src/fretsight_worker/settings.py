@@ -36,8 +36,8 @@ class Settings(BaseSettings):
 
     ytdlp_enabled: bool = True
     ytdlp_cookies_from_browser: Literal["firefox"] | None = None
-    """Sign in to YouTube as the browser on this computer when it refuses the admin's song. Off by
-    default, because it can cost the account. Only Firefox: yt-dlp often cannot read the others."""
+    """Sign in to YouTube as the browser on this computer when it refuses a song. Off by default,
+    because it can cost the account. Only Firefox: yt-dlp often cannot read the others."""
     ffmpeg_path: Path | None = None
     ffprobe_path: Path | None = None
     work_dir: Path = Field(default_factory=lambda: Path(tempfile.gettempdir()) / "fretsight-worker")

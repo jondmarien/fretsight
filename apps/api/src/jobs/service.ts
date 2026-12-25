@@ -15,7 +15,7 @@ import {
 import { and, asc, count, eq, inArray, isNull, lte } from "drizzle-orm";
 import type { Config } from "../config.ts";
 import { type Db, type Tx, writeTransaction } from "../db/client.ts";
-import { job, song, stagedTrack, track, user } from "../db/schema.ts";
+import { job, song, stagedTrack, track } from "../db/schema.ts";
 import { HttpError } from "../errors.ts";
 import type { Logger } from "../log.ts";
 import type { MediaStore } from "../media/store.ts";
@@ -352,11 +352,7 @@ export class JobService {
         ? null
         : target.sourceFile || !target.youtubeId
           ? { type: "file" }
-          : {
-              type: "youtube",
-              videoId: target.youtubeId,
-              fromAdmin: this.#isAdmin(tx, target.ownerId),
-            },
+          : { type: "youtube", videoId: target.youtubeId },
       rearrange:
         row.rearrange && target.analysis
           ? {
@@ -365,11 +361,6 @@ export class JobService {
             }
           : null,
     };
-  }
-
-  #isAdmin(tx: Tx, userId: string): boolean {
-    const row = tx.select({ role: user.role }).from(user).where(eq(user.id, userId)).get();
-    return row?.role === "admin";
   }
 
   #leaseEnd(): number {

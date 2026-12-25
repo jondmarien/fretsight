@@ -188,10 +188,7 @@ def test_refused_with_the_sign_in_too(tmp_path: Path, caplog: pytest.LogCaptureF
     assert "close it" in caplog.text
 
 
-@pytest.mark.parametrize(("from_admin", "browser"), [(True, "firefox"), (False, None)])
-def test_only_the_admins_songs_get_the_sign_in(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, from_admin: bool, browser: str | None
-) -> None:
+def test_a_job_passes_the_browser_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     given = []
 
     def download(*_: object, browser: str | None, **__: object) -> Path:
@@ -199,9 +196,8 @@ def test_only_the_admins_songs_get_the_sign_in(
         raise StageError("youtube_blocked", "stop here")
 
     monkeypatch.setattr(youtube, "download", download)
-    source = {"type": "youtube", "videoId": VIDEO, "fromAdmin": from_admin}
-    lease = make_lease(source=source)
+    lease = make_lease(source={"type": "youtube", "videoId": VIDEO})
     job: Any = SimpleNamespace(lease=lease, folder=tmp_path, check=lambda: None)
     with pytest.raises(StageError):
         Job.ingest(job, lambda _: None, ytdlp_enabled=True, browser="firefox")
-    assert given == [browser]
+    assert given == ["firefox"]

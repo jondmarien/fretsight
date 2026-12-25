@@ -85,7 +85,7 @@ def build_pipeline(settings: Settings) -> Pipeline:
         log.warning("yt-dlp is not installed, so YouTube songs will ask for an audio file")
     browser = settings.ytdlp_cookies_from_browser
     if settings.ytdlp_enabled and browser:
-        log.info("the %s sign-in is used when YouTube refuses a song of the admin", browser)
+        log.info("the %s sign-in is used when YouTube refuses a song", browser)
     return AnalysisPipeline(
         build_stages(settings), ytdlp_enabled=settings.ytdlp_enabled, browser=browser
     )

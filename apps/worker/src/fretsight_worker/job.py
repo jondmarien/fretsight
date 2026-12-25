@@ -35,7 +35,7 @@ class Job:
         self.progress.check()
 
     def ingest(self, report: Report, *, ytdlp_enabled: bool, browser: str | None = None) -> Audio:
-        """Fetch the song from wherever it is and decode it. `browser` is for the admin's songs."""
+        """Fetch the song from wherever it is and decode it."""
         source = self.lease.source
         if source is None:
             raise StageError("invalid_request", "This song has no audio.")
@@ -52,7 +52,7 @@ class Job:
                 folder,
                 max_ms=self.lease.maxDurationMs,
                 check=self.check,
-                browser=browser if source.fromAdmin else None,
+                browser=browser,
             )
         else:
             raw = self.folder / "upload"
