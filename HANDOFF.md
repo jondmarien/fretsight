@@ -20,10 +20,10 @@ Work on the branch `fix/first-run`. It already has a draft pull request.
 4. **Chord names** have more room above the tab (`effectBandPaddingBottom`).
 5. **The log** shows good requests only with `LOG_LEVEL=DEBUG`, names the graphics card, and has no false alarms. The invite command is right, and `yt-dlp` messages are readable: `-I` made Python ignore `PYTHONUTF8`.
 
-## Open: YouTube refuses downloads
+## Known: YouTube refuses downloads
 Checked on 2026-12-24 from Jon's home connection: every video is refused with "Sign in to confirm you're not a bot", not only this song. The newest `yt-dlp` (2026.12.12), IPv4 only, and the clients `ios_producer`, `tv_simply`, `android_vr` and `mweb` make no difference. The `yt-dlp` maintainers say that a PO token provider does not get past this check. The page asks for a file, and adding one works.
 
-Signing in with browser cookies is the usual answer, but it can get the Google account restricted and it hands a login to the program that opens untrusted data. If it is added: off by default, set by the server's owner in `.env`, never per user, never logged, and explained in the README. **Ask Jon before building it.**
+**Decided by Jon on 2026-12-24: no sign-in with browser cookies.** It can get the Google account restricted, and it hands a login to the program that opens untrusted data. Adding the audio file is the way to go. A newer `yt-dlp` may help one day.
 ## To look into: is the tab right?
 Jon likes the result but has not checked it note by note. Do these with Jon and the recording, not by guessing.
 - **Tuning: settled.** Jon played "backwoods" both ways: standard tuning without a capo is right, and a half step down sounds wrong. Chordify hears the same chords (F#, A#m, D#m, B). So `starting_setup` in `apps/worker/src/fretsight_worker/music/suggest.py` was right to prefer standard, although a half step down scores higher (73.7 against 67.4). Do not loosen it: that also brings back unneeded capos, which were tuned from 38% down to 23% on GuitarSet.
