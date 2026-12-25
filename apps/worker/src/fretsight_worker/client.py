@@ -83,7 +83,13 @@ class ApiClient:
     def lease(self, kinds: list[str]) -> Lease | None:
         body = LeaseRequest.model_validate({"worker": self._worker, "kinds": kinds})
         response = self._request(
-            "POST", "/lease", "lease", json=body.model_dump(), timeout=_LEASE_TIMEOUT
+            "POST",
+            "/lease",
+            "lease",
+            json=body.model_dump(),
+            # A header, because an older API refuses fields it does not know.
+            headers={"X-Worker-Features": "recording"},
+            timeout=_LEASE_TIMEOUT,
         )
         _check(response, "lease")
         if response.status_code == httpx.codes.NO_CONTENT:

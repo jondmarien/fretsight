@@ -173,6 +173,9 @@ export class Client {
 }
 
 export class Worker {
+  /** Null = a worker from before there were any. */
+  features: string | null = "recording";
+
   constructor(private readonly request: SendRequest) {}
 
   send(
@@ -182,6 +185,7 @@ export class Worker {
   ): Promise<Response> {
     const headers = new Headers({ authorization: `Bearer ${token}` });
     if (lease) headers.set("x-lease-token", lease);
+    if (this.features) headers.set("x-worker-features", this.features);
     return this.request(`/worker/v1${path}`, { method, headers, ...(body ? { body } : {}) });
   }
 

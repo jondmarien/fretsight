@@ -57,11 +57,15 @@ interface WorkerRoutesDeps {
 export function workerRoutes(deps: WorkerRoutesDeps) {
   const { jobs, interpreter, signal, store, config, leasePollMs = LEASE_POLL_MS } = deps;
 
-  async function waitForJob(kinds: JobKind[], abort: AbortSignal): Promise<Lease | null> {
+  async function waitForJob(
+    kinds: JobKind[],
+    canRecord: boolean,
+    abort: AbortSignal,
+  ): Promise<Lease | null> {
     const deadline = performance.now() + leasePollMs;
     // A job leased for a worker that has hung up would sit idle until the lease runs out.
     while (!abort.aborted && !signal.closed) {
-      const lease = jobs.lease(kinds);
+      const lease = jobs.lease(kinds, canRecord);
       const left = deadline - performance.now();
       if (lease || left <= 0) return lease;
       await signal.wait(Math.min(left, RECHECK_MS), abort);
@@ -79,7 +83,8 @@ export function workerRoutes(deps: WorkerRoutesDeps) {
     })
     .post("/lease", limitBody(SMALL_JSON), async (c) => {
       const { kinds } = await readJson(c, LeaseRequestSchema);
-      const lease = await waitForJob(kinds, c.req.raw.signal);
+      const canRecord = c.req.header("x-worker-features") === "recording";
+      const lease = await waitForJob(kinds, canRecord, c.req.raw.signal);
       return lease ? c.json(lease) : c.body(null, 204);
     })
     .post("/jobs/:id/progress", limitBody(SMALL_JSON), async (c) => {

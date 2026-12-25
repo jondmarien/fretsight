@@ -35,8 +35,11 @@ export const LeaseSchema = z
     title: z.string(),
     artist: z.string().nullable(),
     maxDurationMs: z.int(),
-    /** Whether `interpret` can use the recording too. */
-    wantsRecording: z.boolean(),
+    /**
+     * `interpret` can use the recording too. Only sent to a worker that asks for work with
+     * `X-Worker-Features: recording`, because older ones refuse a lease with a field they do not know.
+     */
+    wantsRecording: z.boolean().optional(),
     /** Null for `rearrange`. */
     source: z
       .discriminatedUnion("type", [

@@ -50,7 +50,6 @@ def make_lease(kind: str = "analyze", **changes: Any) -> Lease:
         "title": "My Song",
         "artist": "Somebody",
         "maxDurationMs": 900_000,
-        "wantsRecording": False,
         "source": None if kind == "rearrange" else {"type": "file"},
         "rearrange": rearrange,
     }

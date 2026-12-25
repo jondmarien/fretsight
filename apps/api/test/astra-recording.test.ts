@@ -143,10 +143,25 @@ test("with ASTRA_SEND_AUDIO=false no worker is asked for it, and none can send i
   harness.config.astraSendAudio = false;
   const lease = await start();
   expect(await (await owner.send("GET", "/api/astra")).json()).toMatchObject({ sendsAudio: false });
-  expect(lease.wantsRecording).toBe(false);
+  expect(lease).not.toHaveProperty("wantsRecording");
   openai.next(answer(reply()));
   expect((await send(lease, form(sound(4000)))).status).toBe(200);
   expect(contentOf(openai.sent[0])).toStartWith("<song>");
+});
+
+test("a worker that does not know about recordings gets the lease it always got", async () => {
+  harness.worker.features = null;
+  expect(await start()).not.toHaveProperty("wantsRecording");
+});
+
+test("nobody uploads the sound of a song that no key can pay for", async () => {
+  const guest = await harness.client("guest@example.com");
+  await guest.upload("My song");
+  expect(await harness.worker.lease(["analyze"])).not.toHaveProperty("wantsRecording");
+
+  await guest.json("PUT", "/api/astra/key", { key: `sk-${"a".repeat(40)}` });
+  await guest.upload("Another song");
+  expect((await harness.worker.lease(["analyze"])).wantsRecording).toBe(true);
 });
 
 test.each<[string, () => Blob]>([

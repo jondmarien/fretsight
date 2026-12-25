@@ -41,6 +41,8 @@ class JobState:
     evidence: list[InterpretRequest] = field(default_factory=list)
     recordings: list[bytes | None] = field(default_factory=list)
     """What came with each evidence."""
+    refuse_recording: bool = False
+    """Answer 413 to it, like a proxy with a low limit."""
     ended: threading.Event = field(default_factory=threading.Event)
     started: threading.Event = field(default_factory=threading.Event)
 
@@ -113,14 +115,7 @@ class FakeApi:
             case "GET", ["source"]:
                 return (200, job.source) if job.source else (404, b"")
             case "POST", ["interpret"]:
-                parts = _form(body, content_type)
-                job.evidence.append(
-                    InterpretRequest.model_validate_json(parts["evidence"] if parts else body)
-                )
-                job.recordings.append(parts["recording"] if parts else None)
-                time.sleep(job.interpret_seconds)
-                if job.interpretation is not None:
-                    return 200, job.interpretation
+                return _interpret(job, body, content_type)
             case "PUT", ["tracks", kind]:
                 if job.refuse_tracks:
                     return 413, b""
@@ -136,6 +131,16 @@ class FakeApi:
             case _:
                 return 404, b""
         return 204, b""
+
+
+def _interpret(job: JobState, body: bytes, content_type: str) -> tuple[int, bytes]:
+    parts = _form(body, content_type)
+    if parts and job.refuse_recording:
+        return 413, b""
+    job.evidence.append(InterpretRequest.model_validate_json(parts["evidence"] if parts else body))
+    job.recordings.append(parts["recording"] if parts else None)
+    time.sleep(job.interpret_seconds)
+    return (204, b"") if job.interpretation is None else (200, job.interpretation)
 
 
 def _form(body: bytes, content_type: str) -> dict[str, bytes]:

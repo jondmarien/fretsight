@@ -12,6 +12,7 @@ from bisect import bisect_left
 from collections.abc import Callable, Sequence
 from queue import Empty, SimpleQueue
 
+import httpx
 from pydantic import ValidationError
 
 from fretsight_worker.client import ApiClient, ApiRejected, ApiUnavailable
@@ -43,7 +44,7 @@ class ApiInterpreter:
 
         def ask() -> None:
             try:
-                answers.put(self._client.interpret(self._lease, evidence, recording))
+                answers.put(self._ask(evidence, recording))
             except Exception as error:  # handed to the thread that waits
                 answers.put(error)
 
@@ -64,6 +65,16 @@ class ApiInterpreter:
             log.warning("no interpretation: the answer points at beats or notes that do not exist")
             return None
         return answer
+
+    def _ask(self, evidence: InterpretRequest, recording: bytes | None) -> Interpretation | None:
+        try:
+            return self._client.interpret(self._lease, evidence, recording)
+        except ApiRejected as error:
+            if recording is None or error.status != httpx.codes.REQUEST_ENTITY_TOO_LARGE:
+                raise
+        # Turned away at the door, by a proxy maybe, so nothing has been paid for.
+        log.warning("the recording was too large to send; asking without it")
+        return self._client.interpret(self._lease, evidence)
 
 
 def gather_evidence(

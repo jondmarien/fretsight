@@ -123,6 +123,13 @@ def test_the_recording_travels_with_the_evidence(ask: Ask, job: JobState) -> Non
     assert job.recordings == [recording]
 
 
+def test_a_recording_that_is_too_large_does_not_cost_the_check(ask: Ask, job: JobState) -> None:
+    job.interpretation = json.dumps(ANSWER).encode()
+    job.refuse_recording = True
+    assert ask(recording=b"\0" * 64)
+    assert job.recordings == [None]
+
+
 @pytest.mark.parametrize(
     "reply",
     [

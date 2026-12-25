@@ -77,6 +77,11 @@ export class AstraAccounts {
     };
   }
 
+  /** Whether there is a key that would pay for this user now. Notes nothing. */
+  canPay(userId: string): boolean {
+    return typeof this.#payment(userId) !== "string";
+  }
+
   /**
    * Remembers a problem with the key for Settings, until a call works again (`null`). What happened to
    * a key that has been replaced meanwhile says nothing about the new one.

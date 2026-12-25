@@ -779,7 +779,6 @@
         "title",
         "artist",
         "maxDurationMs",
-        "wantsRecording",
         "source",
         "rearrange"
       ],
