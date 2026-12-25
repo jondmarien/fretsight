@@ -188,6 +188,35 @@ def test_refused_with_the_sign_in_too(tmp_path: Path, caplog: pytest.LogCaptureF
     assert "close it" in caplog.text
 
 
+def test_the_chosen_firefox_profile_is_used() -> None:
+    command = youtube.build_command(VIDEO, 900_000, "firefox:spare")
+    assert command[command.index("--cookies-from-browser") + 1] == "firefox:spare"
+
+
+def test_both_tries_together_stay_under_the_size_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(youtube, "_MAX_FOLDER_BYTES", 10)
+    monkeypatch.setattr(youtube.time, "monotonic", iter(range(0, 1_000, 5)).__next__)
+
+    def execute(command: list[str], *, cwd: Path, check, **_: object) -> Completed:
+        (cwd / "source.webm.part").write_bytes(b"x" * 6)
+        check()
+        assert "--cookies-from-browser" not in command, "the size limit was ignored"
+        return REFUSED
+
+    with pytest.raises(StageError) as caught:
+        youtube.download(
+            VIDEO,
+            tmp_path,
+            max_ms=900_000,
+            check=lambda: None,
+            browser="firefox",
+            execute=execute,
+        )
+    assert caught.value.code == "too_large"
+
+
 def test_a_job_passes_the_browser_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     given = []
 
