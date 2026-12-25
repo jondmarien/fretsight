@@ -81,6 +81,7 @@ def download(
             "YouTube downloads are not installed here. Add the audio file instead.",
         )
     last_measured = 0.0
+    target = folder
 
     def guard() -> None:
         nonlocal last_measured
@@ -95,20 +96,19 @@ def download(
     try:
         result = execute(command, timeout=_TIMEOUT, cwd=folder, check=guard)
         if browser and result.returncode != 0 and _BLOCKED_REASONS.search(_reason(result)):
-            log.info("YouTube refused, trying once more with the %s sign-in", browser)
-            folder = folder / "signed-in"
-            folder.mkdir()
+            log.info("YouTube refused, trying once more with the Firefox sign-in")
+            target = folder / "signed-in"
+            target.mkdir()
             command = build_command(video_id, max_ms, browser)
-            result = execute(command, timeout=_TIMEOUT, cwd=folder, check=guard)
+            result = execute(command, timeout=_TIMEOUT, cwd=target, check=guard)
             if _BLOCKED_REASONS.search(_reason(result)):
                 log.warning(
-                    "refused with the sign-in too. Check that %s is signed in to YouTube, then "
-                    "close it: yt-dlp only sees what the browser has saved",
-                    browser,
+                    "refused with the sign-in too. Check that Firefox is signed in to YouTube, "
+                    "then close it: yt-dlp only sees what the browser has saved"
                 )
     except ProcessTimeout:
         raise StageError("youtube_blocked", _BLOCKED) from None
-    files = [path for path in folder.glob("source.*") if path.suffix not in {".part", ".ytdl"}]
+    files = [path for path in target.glob("source.*") if path.suffix not in {".part", ".ytdl"}]
     if result.returncode == 0 and len(files) == 1:
         return files[0]
     failure = _explain(result, max_ms)
@@ -139,7 +139,7 @@ def _reason(result: Completed) -> str:
 
 def _size(folder: Path) -> int:
     total = 0
-    for path in folder.iterdir():
+    for path in folder.rglob("*"):
         try:
             total += path.stat().st_size
         except FileNotFoundError:  # yt-dlp renamed it in between

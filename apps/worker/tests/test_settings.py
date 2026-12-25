@@ -33,7 +33,15 @@ def test_reads_the_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
     assert settings.pipeline == "real"
 
 
-@pytest.mark.parametrize(("value", "browser"), [(None, None), ("", None), ("firefox", "firefox")])
+@pytest.mark.parametrize(
+    ("value", "browser"),
+    [
+        (None, None),
+        ("", None),
+        ("firefox", "firefox"),
+        ("firefox:spare", "firefox:spare"),
+    ],
+)
 def test_the_browser_sign_in_is_off_unless_asked_for(
     monkeypatch: pytest.MonkeyPatch, value: str | None, browser: str | None
 ) -> None:
@@ -42,8 +50,9 @@ def test_the_browser_sign_in_is_off_unless_asked_for(
     assert load_settings().ytdlp_cookies_from_browser == browser
 
 
-def test_an_unsupported_browser_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("YTDLP_COOKIES_FROM_BROWSER", "chrome")
+@pytest.mark.parametrize("value", ["chrome", "firefox:", "firefoxy", "chrome:firefox"])
+def test_an_unsupported_browser_is_an_error(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv("YTDLP_COOKIES_FROM_BROWSER", value)
     with pytest.raises(SettingsError, match="YTDLP_COOKIES_FROM_BROWSER"):
         load_settings()
 

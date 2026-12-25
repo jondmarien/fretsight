@@ -272,6 +272,7 @@ When YouTube refuses, Fretsight can try once more with the YouTube sign-in of th
 - **Everybody on your server uses it.** The links of the people you invite go through the same account.
 - **Only after a refusal.** Every link is tried without the account first.
 - **Nothing is stored or logged.** `yt-dlp` reads the cookies itself, for that one download.
+- **More than one Firefox profile?** Then `yt-dlp` takes the one used last, which may be the wrong account. Name the right one: `YTDLP_COOKIES_FROM_BROWSER=firefox:abcd1234.spare`. The names are on the `about:profiles` page, as the last part of "Root Directory".
 - **Not in Docker,** which cannot see your browser. Other browsers are not supported, because `yt-dlp` often cannot read them on Windows.
 
 ## 🔒 Non-negotiables
