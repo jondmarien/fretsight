@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { BrandMark } from "../../components/ui/brand-mark.tsx";
-import { SettingsIcon } from "../../components/ui/icons.tsx";
+import { SettingsIcon, TuningIcon } from "../../components/ui/icons.tsx";
 import { Problem } from "../../components/ui/screens.tsx";
 import { ThemeButton } from "../../components/ui/theme-button.tsx";
 import { sessionQuery, signOut } from "../../lib/auth.ts";
@@ -23,20 +23,31 @@ function ShellLayout() {
 
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr]">
-      <header className="app-header flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 sm:px-6">
+      <header className="app-header flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 max-sm:gap-x-0 max-sm:px-2.5 sm:px-6">
         <Link
           to="/"
           className="mr-auto flex items-center gap-2.5 rounded-sm py-1 text-lg font-bold"
         >
           <BrandMark />
-          {/* An admin has one more link, and a phone has no room for it beside the name. */}
-          <span className={user?.isAdmin ? "max-sm:sr-only" : undefined}>Fretsight</span>
+          {/* A phone has no room for it beside the links. */}
+          <span className="max-sm:sr-only">Fretsight</span>
         </Link>
         {user?.isAdmin ? (
-          <Link to="/invites" className="btn btn-quiet" data-testid="nav-invites">
+          <Link to="/invites" className="btn btn-quiet max-sm:px-2.5" data-testid="nav-invites">
             Invite
           </Link>
         ) : null}
+        <Link
+          to="/tuner"
+          className="btn btn-quiet max-sm:px-2.5"
+          title="Tuner"
+          data-testid="nav-tuner"
+        >
+          <span className="sm:hidden">
+            <TuningIcon />
+          </span>
+          <span className="max-sm:sr-only">Tuner</span>
+        </Link>
         <Link
           to="/settings"
           className="btn btn-quiet max-sm:px-2.5"
@@ -50,7 +61,7 @@ function ShellLayout() {
         </Link>
         <button
           type="button"
-          className="btn btn-quiet"
+          className="btn btn-quiet max-sm:px-2.5"
           disabled={leave.isPending}
           onClick={() => leave.mutate()}
           data-testid="sign-out"

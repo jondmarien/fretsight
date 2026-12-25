@@ -35,6 +35,9 @@ Jon likes the result but has not checked it note by note. Do these with Jon and 
 
 Any change to `music/` must be scored on GuitarSet before and after. Last result, 60 takes without Astra: notes F1 0.808, chord root 0.833, same string 0.565, standard without capo 0.767.
 
+## Tuner
+`apps/web/src/lib/tuner/`. The pitch comes from YIN, written here in about 25 lines: on 488 single notes of GuitarSet it was as close as the `pitchy` library, so there is no new dependency. GuitarTuna's own method is not public. It has only been tried with recordings and made-up tones, not yet with a real guitar in front of a microphone.
+
 ## Never tried yet
 Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Modal.
 

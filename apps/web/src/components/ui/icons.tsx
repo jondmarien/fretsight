@@ -69,3 +69,4 @@ export const SunIcon = icon(
 );
 export const MoonIcon = icon(<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />);
 export const WarnIcon = icon(<path d="M12 4 2.8 19.5h18.4L12 4ZM12 10v4.5M12 17h.010" />);
+export const CheckIcon = icon(<path d="M5 12.500l4.500 4.500L19 7.500" />);
