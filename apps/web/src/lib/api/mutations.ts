@@ -1,7 +1,13 @@
-import type { AstraStatus, RearrangeRequest, SongDetail, UserView } from "@fretsight/schema";
+import type {
+  AstraStatus,
+  RearrangeRequest,
+  SongDetail,
+  UserChange,
+  UserView,
+} from "@fretsight/schema";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client.ts";
-import { astraQuery, songKey, songsQuery, usersQuery } from "./queries.ts";
+import { astraQuery, songKey, songsQuery, storageQuery, usersQuery } from "./queries.ts";
 import type { UploadOptions } from "./upload.ts";
 
 function remember(client: QueryClient, song: SongDetail): void {
@@ -58,13 +64,25 @@ export function useAstraChange<T = void>(change: (input: T) => Promise<AstraStat
   });
 }
 
-export function useShareAstra(userId: string) {
+export function useChangeUser(userId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (sharedAstra: boolean) => api.shareAstra(userId, sharedAstra),
+    mutationFn: (change: UserChange) => api.changeUser(userId, change),
     onSuccess: (user: UserView) =>
       client.setQueryData(usersQuery.queryKey, (users) =>
         users?.map((u) => (u.id === user.id ? user : u)),
       ),
+  });
+}
+
+export function useRemoveAudio(songId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.removeAudio(songId),
+    onSuccess: async () => {
+      // It may be a song of the admin.
+      void client.invalidateQueries({ queryKey: songKey(songId) });
+      await client.invalidateQueries({ queryKey: storageQuery.queryKey });
+    },
   });
 }

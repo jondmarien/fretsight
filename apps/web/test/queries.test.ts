@@ -23,6 +23,7 @@ const detail = (revision: number, title: string): SongDetail => ({
   analysis: { ...demoSong(), title },
   tracks: [],
   mediaExpiresAt: null,
+  audioRemoved: false,
   shared: false,
   astra: null,
 });

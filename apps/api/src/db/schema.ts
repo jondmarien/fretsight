@@ -37,6 +37,8 @@ export const user = sqliteTable("user", {
   createdAt: date("created_at").notNull(),
   updatedAt: date("updated_at").notNull(),
   role: text("role").$type<"admin" | "member">().notNull().default("member"),
+  /** The admin switched off the expiry of this user's audio. An admin's own never expires. */
+  keepAudio: integer("keep_audio", { mode: "boolean" }).notNull().default(false),
   /**
    * An invite is used when a user row points at it. The unique index is what makes consuming one
    * atomic: creating the account and spending the invite are the same insert.
@@ -131,7 +133,10 @@ export const song = sqliteTable(
     hiddenNotes: text("hidden_notes", { mode: "json" }).$type<HiddenNote[]>(),
     /** File the user sent, kept until a job has turned it into tracks. */
     sourceFile: text("source_file"),
+    /** Null without audio, and for owners whose audio is kept. */
     mediaExpiresAt: integer("media_expires_at"),
+    /** The admin deleted the audio, so the owner is told so instead of that it expired. */
+    audioRemoved: integer("audio_removed", { mode: "boolean" }).notNull().default(false),
     astra: text("astra", { mode: "json" }).$type<AstraRun>(),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),

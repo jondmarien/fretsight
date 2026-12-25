@@ -22,6 +22,20 @@
       "when": 1798141745662,
       "tag": "0002_hidden_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798161613143,
+      "tag": "0003_keep_audio",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798162020625,
+      "tag": "0004_audio_removed",
+      "breakpoints": true
     }
   ]
 }

@@ -16,6 +16,7 @@ import { type Db, type Tx, writeTransaction } from "../db/client.ts";
 import { job, share, song, stagedTrack, track } from "../db/schema.ts";
 import { HttpError, notFound } from "../errors.ts";
 import { type JobService, YTDLP_DISABLED } from "../jobs/service.ts";
+import { mediaExpiry } from "../media/expiry.ts";
 import type { MediaStore } from "../media/store.ts";
 import { songDetail, songSummary } from "./view.ts";
 
@@ -91,7 +92,6 @@ export class SongService {
         title,
         source,
         sourceFile: file,
-        mediaExpiresAt: this.#mediaExpiry(),
       }),
     );
   }
@@ -100,14 +100,14 @@ export class SongService {
    * Early refusal, so nobody sends a whole file only to learn that it was not wanted. `uploading` is
    * how many files the user is sending right now; each becomes a job when it has arrived.
    */
-  assertCanUpload(ownerId: string, uploading: number): void {
-    this.deps.jobs.assertCapacity(this.deps.db, ownerId, "analyze", uploading);
+  assertCanUpload(ownerId: string, uploading: number, songId?: string): void {
+    this.deps.jobs.assertCapacity(this.deps.db, ownerId, "analyze", { pending: uploading, songId });
   }
 
   assertCanAttachAudio(ownerId: string, id: string, uploading: number): void {
     const { db } = this.deps;
     db.transaction((tx) => this.#attachKind(tx, this.#owned(tx, ownerId, id)));
-    this.assertCanUpload(ownerId, uploading);
+    this.assertCanUpload(ownerId, uploading, id);
   }
 
   async attachAudio(ownerId: string, id: string, file: string): Promise<SongDetail> {
@@ -116,7 +116,11 @@ export class SongService {
       writeTransaction(db, (tx) => {
         const row = this.#owned(tx, ownerId, id);
         const kind = this.#attachKind(tx, row);
-        this.#update(tx, id, { sourceFile: file, mediaExpiresAt: this.#mediaExpiry() });
+        this.#update(tx, id, {
+          sourceFile: file,
+          mediaExpiresAt: this.#mediaExpiry(tx, ownerId),
+          audioRemoved: false,
+        });
         this.#startJob(tx, row, kind);
         return {
           detail: this.#detail(tx, this.#owned(tx, ownerId, id)),
@@ -234,6 +238,7 @@ export class SongService {
           id,
           ownerId,
           status: analyze ? "queued" : "needs_audio",
+          mediaExpiresAt: values.sourceFile ? this.#mediaExpiry(tx, ownerId) : null,
           createdAt: now(),
           updatedAt: now(),
         })
@@ -312,7 +317,7 @@ export class SongService {
       .run();
   }
 
-  #mediaExpiry(): number {
-    return this.deps.now() + this.deps.config.mediaTtlHours * 3_600_000;
+  #mediaExpiry(tx: Tx, ownerId: string): number | null {
+    return mediaExpiry(tx, ownerId, this.deps.now(), this.deps.config.mediaTtlHours);
   }
 }

@@ -62,6 +62,7 @@ export async function createHarness({ config, deps, unlink }: HarnessOptions = {
     maxUploadBytes: 1024 * 1024,
     maxDurationMs: 900_000,
     mediaTtlHours: 168,
+    maxAudioBytes: 1024 * 1024 * 1024,
     maxActiveJobsPerUser: 3,
     ...config,
   };

@@ -18,6 +18,8 @@ import { type Db, type Tx, writeTransaction } from "../db/client.ts";
 import { job, song, stagedTrack, track } from "../db/schema.ts";
 import { HttpError } from "../errors.ts";
 import type { Logger } from "../log.ts";
+import { mediaExpiry } from "../media/expiry.ts";
+import { assertRoom } from "../media/storage.ts";
 import type { MediaStore } from "../media/store.ts";
 import { findHiddenNotes, type HiddenNote, restoreHiddenNotes } from "../songs/hidden-notes.ts";
 import { newToken, secretsMatch, sha256 } from "../security.ts";
@@ -70,7 +72,10 @@ interface JobsDeps {
   db: Db;
   store: MediaStore;
   signal: JobSignal;
-  config: Pick<Config, "maxDurationMs" | "ytdlpEnabled" | "mediaTtlHours" | "maxActiveJobsPerUser">;
+  config: Pick<
+    Config,
+    "maxDurationMs" | "ytdlpEnabled" | "mediaTtlHours" | "maxActiveJobsPerUser" | "maxAudioBytes"
+  >;
   now: () => number;
   log: Logger;
 }
@@ -91,7 +96,7 @@ export class JobService {
       tx.delete(job)
         .where(and(eq(job.songId, songId), eq(job.kind, kind)))
         .run();
-    this.assertCapacity(tx, ownerId, kind);
+    this.assertCapacity(tx, ownerId, kind, { songId });
     tx.insert(job)
       .values({ id: crypto.randomUUID(), songId, kind, rearrange, createdAt: this.deps.now() })
       .run();
@@ -101,8 +106,16 @@ export class JobService {
     this.deps.signal.notify();
   }
 
-  /** `pending` counts jobs that are certain to follow but have no row yet. */
-  assertCapacity(tx: Tx | Db, ownerId: string, kind: JobKind, pending = 0): void {
+  /**
+   * For work, and for the audio it makes. `pending` counts jobs that are certain to follow but have no
+   * row yet. `songId` is the song it is for, if there is one already.
+   */
+  assertCapacity(
+    tx: Tx | Db,
+    ownerId: string,
+    kind: JobKind,
+    { pending = 0, songId }: { pending?: number; songId?: string | undefined } = {},
+  ): void {
     const lane = LIGHT.includes(kind) ? LIGHT : HEAVY;
     const active = tx
       .select({ total: count() })
@@ -116,6 +129,8 @@ export class JobService {
         "too_many_jobs",
         "You already have several songs in progress. Wait for one to finish.",
       );
+    const { store, config } = this.deps;
+    if (kind !== "rearrange") assertRoom(tx, store, config.maxAudioBytes, ownerId, songId);
   }
 
   /** Hands the oldest waiting job to a worker, or returns null when there is nothing to do. */
@@ -447,7 +462,9 @@ export class JobService {
       tx.insert(track).values({ songId: target.id, kind, file, createdAt: now() }).run();
     this.#touchSong(tx, target.id, {
       sourceFile: null,
-      mediaExpiresAt: staged.length > 0 ? now() + config.mediaTtlHours * 3_600_000 : null,
+      mediaExpiresAt:
+        staged.length > 0 ? mediaExpiry(tx, target.ownerId, now(), config.mediaTtlHours) : null,
+      ...(staged.length > 0 ? { audioRemoved: false } : {}),
     });
     return [...old.map((row) => row.file), ...(target.sourceFile ? [target.sourceFile] : [])];
   }

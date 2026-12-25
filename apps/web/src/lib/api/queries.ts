@@ -47,6 +47,8 @@ export const astraQuery = queryOptions({
 
 /** Only the admin may ask for this. */
 export const usersQuery = queryOptions({ queryKey: ["users"], queryFn: () => api.users() });
+/** Only the admin may ask for this. */
+export const storageQuery = queryOptions({ queryKey: ["storage"], queryFn: () => api.storage() });
 
 export const sharedQuery = (token: string) =>
   queryOptions({

@@ -19,6 +19,7 @@ const detail = {
   analysis: demoSong(),
   tracks: [{ kind: "original", url: "/api/songs/s1/tracks/original", mime: "audio/mp4" }],
   mediaExpiresAt: null,
+  audioRemoved: false,
   shared: false,
   astra: null,
 };
@@ -125,9 +126,10 @@ describe("Astra", () => {
       email: "r@example.com",
       admin: false,
       sharedAstra: true,
+      keepAudio: false,
     };
     const users = answering(200, user);
-    expect((await users.api.shareAstra("u 1", true)).sharedAstra).toBe(true);
+    expect((await users.api.changeUser("u 1", { sharedAstra: true })).sharedAstra).toBe(true);
     expect(users.calls[0]?.url).toBe("/api/users/u%201");
   });
 

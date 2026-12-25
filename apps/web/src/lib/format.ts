@@ -7,6 +7,7 @@ export function formatTime(ms: number): string {
 export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   const mb = bytes / (1024 * 1024);
+  if (mb >= 1000) return `${(mb / 1024).toFixed(1)} GB`;
   return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
 }
 
@@ -31,4 +32,11 @@ export function safeFileName(title: string): string {
 export function titleFromFileName(name: string): string {
   const base = name.replace(/\.[A-Za-z0-9]{1,5}$/, "").replace(/[_]+/g, " ");
   return base.replace(/\s+/g, " ").trim().slice(0, 200) || "Untitled song";
+}
+
+/** How long this server keeps recordings. */
+export function keptFor(hours: number | undefined): string {
+  if (hours === undefined) return "a limited time";
+  if (hours < 36) return hours === 24 ? "one day" : hours === 1 ? "one hour" : `${hours} hours`;
+  return `${Math.round(hours / 24)} days`;
 }
