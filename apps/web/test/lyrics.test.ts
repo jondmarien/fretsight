@@ -103,3 +103,9 @@ test("the words of a line are marked one after the other, long ones for longer",
   const at = (ms: number) => lyricWordAt(lines, lyricLineAt(lines, ms), ms);
   expect([0, 1000, 1199, 1200, 2199, 2200, 2399, 2400].map(at)).toEqual([-1, 0, 0, 1, 1, 2, 2, 0]);
 });
+
+test("measured word times are used where there are any", () => {
+  const lines = [{ atMs: 1000, text: "a b c", wordsMs: [1000, 1100, 6000] }];
+  const at = (ms: number) => lyricWordAt(lines, lyricLineAt(lines, ms), ms);
+  expect([1000, 1099, 1100, 5999, 6000, 6699, 6700].map(at)).toEqual([0, 0, 1, 1, 2, 2, -1]);
+});

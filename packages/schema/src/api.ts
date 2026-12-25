@@ -102,9 +102,15 @@ export const LyricLineSchema = z.object({
   atMs: z.number().min(0),
   /** Empty where the singing stops for a while. */
   text: z.string(),
+  /** When each word of the text starts, for the few songs where somebody has timed them. */
+  wordsMs: z.array(z.number().min(0)).optional(),
 });
-/** Empty when nobody has written down this song yet. */
-export const LyricsSchema = z.object({ lines: z.array(LyricLineSchema) });
+export const LyricsSchema = z.object({
+  /** Empty when nobody has written down this song yet. */
+  lines: z.array(LyricLineSchema),
+  /** Set when the words belong to another recording of the song. Then their times are only rough. */
+  otherVersion: z.object({ title: z.string(), durationMs: z.number() }).nullable(),
+});
 
 export const AstraRunSchema = z.object({
   outcome: z.enum(["used", "failed", "over_cap"]),

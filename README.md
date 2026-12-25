@@ -273,10 +273,12 @@ When is a CPU not enough? When several people queue songs at once, or you want a
 
 ## 🎤 Lyrics
 
-Press **Lyrics** above the tab to see the words between the lines of music, each under the beat it is sung on. The word being sung is marked. Only the start of each line is known, so the words within it are an estimate. They come from [LRCLIB](https://lrclib.net), a free collection that people write together, so not every song is there.
+Press **Lyrics** above the tab to see the words between the lines of music, each under the beat it is sung on. The word being sung is marked. For some songs LRCLIB knows the time of every word. For the others it only knows when a line starts, and the words within it are an estimate. They come from [LRCLIB](https://lrclib.net), a free collection that people write together, so not every song is there.
 
 - **Nothing is asked until you turn it on.** Then your server sends LRCLIB the title, the artist and the name of the YouTube channel. Your browser does not talk to it.
-- **Only words that fit.** The recording must have the same length, within two seconds, and the same artist. Without an artist, there must be only one song like it. If nothing is found, a line above the tab says so. Then check the title and artist under **Edit**. The server log says whether lyrics were found, not found, or could not be loaded.
+- **Words that fit come first.** The recording must have the same length, within two seconds, and the same artist. Without an artist, there must be only one song like it.
+- **Otherwise, another version by the same artist.** A line above the tab then says so. The words are right, but their timing is stretched to your recording and can be 5 to 15 seconds off.
+- **If nothing is found,** a line above the tab says that too. Check the title and artist under **Edit**. The server log says what each search came to.
 - **Not stored, and not shared.** They are looked up again each time, and shared pages never show them.
 
 ## 🤚 Finger placements and other shapes

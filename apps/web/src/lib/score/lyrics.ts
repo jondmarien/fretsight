@@ -43,7 +43,9 @@ const wordsOf = ({ text }: LyricLine): string[] => text.split(" ").filter(Boolea
 const endOf = (line: LyricLine, next: LyricLine | undefined): number =>
   Math.min(
     next?.atMs ?? Number.POSITIVE_INFINITY,
-    line.atMs + wordsOf(line).length * LONGEST_WORD_MS,
+    line.wordsMs
+      ? (line.wordsMs.at(-1) ?? line.atMs) + LONGEST_WORD_MS
+      : line.atMs + wordsOf(line).length * LONGEST_WORD_MS,
   );
 
 /** A moment of the recording as a bar and a share of it, by the measured beats, like the cursor. */
@@ -64,12 +66,17 @@ export function lyricLineAt(lines: readonly LyricLine[], ms: number): number {
 }
 
 /**
- * Index of the word being sung in this line. Only the start of a line is known, so its words share the
- * time by their length.
+ * Index of the word being sung in this line. Mostly only the start of a line is known, and then its
+ * words share the time by their length.
  */
 export function lyricWordAt(lines: readonly LyricLine[], index: number, ms: number): number {
   const line = lines[index];
   if (!line) return -1;
+  if (line.wordsMs)
+    return Math.max(
+      0,
+      line.wordsMs.findLastIndex((start) => start <= ms),
+    );
   const words = wordsOf(line);
   const lengths = words.map((word) => word.length + 1);
   const total = lengths.reduce((sum, length) => sum + length, 0);

@@ -30,7 +30,7 @@ test("a song without lyrics says so above the tab, and the tab keeps its place",
   });
   await page.route(/\/api\/songs\/[\w-]+\/lyrics$/, async (route) => {
     await asked;
-    await route.fulfill({ json: { lines: [] } });
+    await route.fulfill({ json: { lines: [], otherVersion: null } });
   });
   await page.getByTestId("lyrics-toggle").click();
   const note = page.getByTestId("lyrics-note");
