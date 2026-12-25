@@ -11,11 +11,17 @@ from importlib import import_module
 from typing import Any
 
 from fretsight_worker.settings import Settings, SettingsError
-from fretsight_worker.types import BeatTracker, ChordDetector, Separator, Stages
+from fretsight_worker.types import (
+    BeatTracker,
+    ChordDetector,
+    NoteTranscriber,
+    Separator,
+    Stages,
+)
 
 log = logging.getLogger(__name__)
 
-_NEEDS_TORCH = {"demucs", "beat_this", "lv_chordia"}
+_NEEDS_TORCH = {"demucs", "beat_this", "lv_chordia", "guitar_gaps"}
 
 
 def build_stages(settings: Settings) -> Stages:
@@ -24,13 +30,18 @@ def build_stages(settings: Settings) -> Stages:
         separator=_separator(settings.separator, device),
         beats=_beats(settings.beat_tracker, device),
         chords=_chords(settings.chord_detector, device),
-        notes=_adapter("basic_pitch", "BasicPitchTranscriber")(),
+        notes=_notes(settings.note_transcriber, device),
         device=device,
     )
 
 
 def _pick_device(settings: Settings) -> str:
-    chosen = {settings.separator, settings.beat_tracker, settings.chord_detector}
+    chosen = {
+        settings.separator,
+        settings.beat_tracker,
+        settings.chord_detector,
+        settings.note_transcriber,
+    }
     if not chosen & _NEEDS_TORCH:
         return "cpu"
     try:
@@ -63,6 +74,12 @@ def _chords(name: str, device: str) -> ChordDetector:
     if name == "template":
         return _adapter("template_chords", "TemplateChordDetector")()
     return _adapter("lv_chordia", "LvChordiaDetector")(device)
+
+
+def _notes(name: str, device: str) -> NoteTranscriber:
+    if name == "basic_pitch":
+        return _adapter("basic_pitch", "BasicPitchTranscriber")()
+    return _adapter("guitar_gaps", "GuitarGapsTranscriber")(device)
 
 
 def _adapter(module: str, name: str) -> Any:

@@ -26,6 +26,7 @@ from fretsight_worker.models.demucs import (
     separate_mix,
 )
 from fretsight_worker.models.device import pick_device
+from fretsight_worker.models.guitar_gaps import GuitarGapsTranscriber
 from fretsight_worker.models.librosa_beats import LibrosaBeatTracker
 from fretsight_worker.models.lv_chordia import LvChordiaDetector
 from fretsight_worker.models.pcm import read_stereo, write_stereo
@@ -188,6 +189,23 @@ def test_template_chords(clip: Clip) -> None:
     assert share_of_time_correct(chords, clip.chords) > 0.6
 
 
+def test_guitar_gaps(clip: Clip, recorder) -> None:
+    report = recorder()
+    notes = GuitarGapsTranscriber(pick_device()).transcribe(clip.guitar, report)
+    right = [
+        any(note.midi == midi and abs(note.start_ms - at) <= 50 for note in notes)
+        for at, midi in clip.notes
+    ]
+    found = [
+        any(note.midi == midi and abs(note.start_ms - at) <= 50 for at, midi in clip.notes)
+        for note in notes
+    ]
+    assert np.mean(right) > 0.85
+    assert np.mean(found) > 0.9
+    assert max(note.end_ms for note in notes) <= clip.guitar.duration_ms
+    assert len(report.values) > 3
+
+
 def test_basic_pitch(clip: Clip, recorder) -> None:
     report = recorder()
     notes = BasicPitchTranscriber().transcribe(clip.guitar, report)
@@ -294,6 +312,7 @@ except StageError as error:
     [
         "basic_pitch BasicPitchTranscriber transcribe onnxruntime ImportError",
         "basic_pitch BasicPitchTranscriber transcribe soundfile OSError",
+        "guitar_gaps GuitarGapsTranscriber transcribe torch OSError",
         "lv_chordia LvChordiaDetector detect soundfile OSError",
         "beat_this BeatThisTracker track torch OSError",
         "librosa_beats LibrosaBeatTracker track soundfile OSError",
@@ -323,11 +342,12 @@ def test_real_checkpoints_hold_only_tensors() -> None:
         assert load_checkpoint(Path(CACHE_DATA_PATH) / f"{name}.sdict")["net"]
 
 
+@pytest.mark.parametrize("arrays", [True, False])
 @pytest.mark.parametrize("zipped", [True, False])
-def test_unsafe_checkpoints_are_refused(tmp_path: Path, zipped: bool) -> None:
+def test_unsafe_checkpoints_are_refused(tmp_path: Path, zipped: bool, arrays: bool) -> None:
     import torch
 
     path = tmp_path / "bad.ckpt"
     torch.save({"net": Path("x")}, path, _use_new_zipfile_serialization=zipped)
     with pytest.raises(pickle.UnpicklingError):
-        load_checkpoint(path)
+        load_checkpoint(path, arrays=arrays)
