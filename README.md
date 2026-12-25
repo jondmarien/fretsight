@@ -105,7 +105,7 @@ flowchart TB
         direction TB
         SEP["Separate<br/><i>Demucs</i>"] --> BEAT["Beats and bars<br/><i>Beat This!</i>"]
         BEAT --> CHORD["Chords<br/><i>lv-chordia</i>"]
-        CHORD --> NOTE["Notes<br/><i>Basic Pitch</i>"]
+        CHORD --> NOTE["Notes<br/><i>guitar-gaps</i>"]
         NOTE --> FRET["Strings, frets, tuning and capo<br/><i>our own search</i>"]
         FRET --> ARR["Original + simplified versions"]
     end
@@ -253,30 +253,30 @@ Most assistants tell you how a part could be easier. This one writes it:
 
 ## 🎯 How accurate is it?
 
-Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Astra, 10 with it. Songs with a full band are harder, and we have not measured those.
+Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Astra, 10 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80.
 
 | What | Without Astra, 60 recordings | With Astra, 22 of them |
 | --- | --- | --- |
 | Right chord root | 83% | 93% (87% without, on the same ones) |
 | Major or minor right | 89% | 96% (92% without) |
-| Notes: pitch and timing (F1) | 0.81 | 0.80 |
-| Same string as the player, for the right notes | 56% | not compared |
+| Notes: pitch and timing (F1) | 0.86 | not measured again yet |
+| Same string as the player, for the right notes | 62% | not compared |
 
 - **The string is a choice, not a mistake.** We prefer open positions. The players often sat around frets 6 to 10, so the same notes land elsewhere.
-- **Capos are guesses.** None of these recordings used one, and Fretsight still started 23% of them with a capo or another tuning, mostly in keys like Eb. One click changes it.
+- **Capos are guesses.** None of these recordings used one, and Fretsight still started 27% of them with a capo or another tuning, mostly in keys like Eb. One click changes it.
 
 You can repeat this yourself: see [the research notes](docs/research/2026-12-24-stack.md).
 
 ## 🖥️ Hardware & models
 
-A 4-minute song should take about **2 to 3 minutes on a 4-core CPU**. That is extrapolated: a real recording of just under a minute took 33 seconds, including loading the models. With an NVIDIA RTX 3070 Ti, a real 4-minute song went from YouTube link to finished tab in 24 to 27 seconds.
+A 4-minute song should take about **3 to 4 minutes on a 4-core CPU**. That is extrapolated. About one of those minutes goes into finding the notes. If that is too long, put `NOTE_TRANSCRIBER=basic_pitch` in `.env`: it takes 5 seconds, but gets fewer notes right. With an NVIDIA RTX 3070 Ti, a real 4-minute song went from YouTube link to finished tab in 24 to 27 seconds, measured before the present note model.
 
 | Stage | Default | Weights licence | Alternatives |
 | --- | --- | --- | --- |
 | Separation | Demucs `htdemucs_6s` | Unclear, probably non-commercial | Modal GPU, or none |
 | Beats | Beat This! | MIT | librosa |
 | Chords | lv-chordia | MIT | chroma templates |
-| Notes | Basic Pitch (ONNX) | Apache-2.0 | |
+| Notes | [guitar-gaps](https://huggingface.co/xavriley/midi-transcription-models), trained on guitar | MIT | Basic Pitch |
 | Strings and frets | Our own search | MIT | |
 
 > [!WARNING]

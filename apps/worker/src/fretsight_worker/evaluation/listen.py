@@ -8,18 +8,19 @@ from pathlib import Path
 from fretsight_worker.models.basic_pitch import BasicPitchTranscriber
 from fretsight_worker.models.beat_this import BeatThisTracker
 from fretsight_worker.models.demucs import DemucsSeparator
+from fretsight_worker.models.guitar_gaps import GuitarGapsTranscriber
 from fretsight_worker.models.lv_chordia import LvChordiaDetector
 from fretsight_worker.process import run
 from fretsight_worker.types import SAMPLE_RATE, Audio, BeatGrid, RawChord, RawNote, Stems
 
 
 class Listener:
-    def __init__(self, folder: Path, *, separate: bool) -> None:
+    def __init__(self, folder: Path, *, notes: str, separate: bool) -> None:
         self._folder = folder
         self._separator = DemucsSeparator() if separate else None
         self._beats = BeatThisTracker()
         self._chords = LvChordiaDetector()
-        self._notes = BasicPitchTranscriber()
+        self._notes = BasicPitchTranscriber() if notes == "basic_pitch" else GuitarGapsTranscriber()
 
     def hear(self, path: Path) -> tuple[BeatGrid, list[RawChord], list[RawNote], float]:
         audio = self._normalize(path)

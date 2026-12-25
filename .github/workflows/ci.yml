@@ -81,7 +81,11 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: ./.github/actions/ffmpeg
       - uses: actions/cache@v6
-        with: { path: ~/.cache/torch, key: "models-${{ hashFiles('apps/worker/uv.lock') }}" }
+        with:
+          {
+            path: ~/.cache/torch,
+            key: "models-${{ hashFiles('apps/worker/uv.lock', 'apps/worker/src/fretsight_worker/models/*.py') }}",
+          }
       - working-directory: apps/worker
         run: |
           uv sync --frozen --extra cpu --extra youtube

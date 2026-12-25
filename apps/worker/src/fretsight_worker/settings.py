@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     separator: Literal["demucs", "modal", "none"] = "demucs"
     beat_tracker: Literal["beat_this", "librosa"] = "beat_this"
     chord_detector: Literal["lv_chordia", "template"] = "lv_chordia"
+    note_transcriber: Literal["guitar_gaps", "basic_pitch"] = "guitar_gaps"
+    """`basic_pitch` finds fewer of the right notes, but is much faster without a graphics card."""
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
 
     ytdlp_enabled: bool = True

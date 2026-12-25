@@ -15,7 +15,7 @@ def settings(**changes: object) -> Settings:
 def test_builds_the_defaults() -> None:
     stages = registry.build_stages(settings())
     names = [stages.separator.name, stages.beats.name, stages.chords.name, stages.notes.name]
-    assert names == ["demucs-htdemucs_6s", "beat-this-final0", "lv-chordia", "basic-pitch-onnx"]
+    assert names == ["demucs-htdemucs_6s", "beat-this-final0", "lv-chordia", "guitar-gaps"]
     assert stages.device == "cpu"
 
 
@@ -25,10 +25,16 @@ def test_builds_every_alternative() -> None:
             separator="modal",
             beat_tracker="librosa",
             chord_detector="template",
+            note_transcriber="basic_pitch",
         )
     )
-    names = [stages.separator.name, stages.beats.name, stages.chords.name]
-    assert names == ["modal-htdemucs_6s", "librosa-beats", "chroma-templates"]
+    names = [stages.separator.name, stages.beats.name, stages.chords.name, stages.notes.name]
+    assert names == [
+        "modal-htdemucs_6s",
+        "librosa-beats",
+        "chroma-templates",
+        "basic-pitch-onnx",
+    ]
     assert registry.build_stages(settings(separator="none")).separator.name == "none"
 
 
@@ -65,7 +71,11 @@ def test_missing_model_packages_are_explained(monkeypatch: pytest.MonkeyPatch) -
     with pytest.raises(SettingsError, match="PIPELINE=fixture"):
         registry.build_stages(settings(device="auto"))
     light = settings(
-        device="auto", separator="none", beat_tracker="librosa", chord_detector="template"
+        device="auto",
+        separator="none",
+        beat_tracker="librosa",
+        chord_detector="template",
+        note_transcriber="basic_pitch",
     )
     assert registry.build_stages(light).device == "cpu"
 
