@@ -47,7 +47,7 @@ function SettingsPage() {
             {user?.isAdmin ? <ServerKeyUsers hasServerKey={status.source !== "none"} /> : null}
             {user?.isAdmin ? <AudioStorage /> : null}
           </div>
-          <AstraFacts />
+          <AstraFacts sendsAudio={status.sendsAudio} />
         </div>
       ) : (
         <div className="grid gap-3" aria-label="Loading your settings" role="status">

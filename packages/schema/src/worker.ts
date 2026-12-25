@@ -15,6 +15,10 @@ import { CapoSchema, ChordSymbolSchema, SongAnalysisShape } from "./song.ts";
  *   POST /jobs/{id}/complete             Complete -> 204
  *   POST /jobs/{id}/fail                 Fail -> 204
  *
+ * If the lease says `wantsRecording`, `interpret` also takes multipart/form-data with two parts:
+ * `evidence`, the InterpretRequest as JSON, and `recording`, the original sound as bare signed 16-bit
+ * little-endian samples, mono at 16 kHz, at most 20 minutes.
+ *
  * 409 means the lease is gone: stop working on the job.
  */
 export const LeaseRequestSchema = z
@@ -31,6 +35,8 @@ export const LeaseSchema = z
     title: z.string(),
     artist: z.string().nullable(),
     maxDurationMs: z.int(),
+    /** Whether `interpret` can use the recording too. */
+    wantsRecording: z.boolean(),
     /** Null for `rearrange`. */
     source: z
       .discriminatedUnion("type", [

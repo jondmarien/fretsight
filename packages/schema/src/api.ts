@@ -190,6 +190,8 @@ export const AstraStatusSchema = z.object({
   capUsd: z.number().min(0).nullable(),
   /** Set when the last call failed because of the key, until one succeeds. */
   problem: z.enum(["key_rejected", "no_credit", "over_cap"]).nullable(),
+  /** Whether this server sends the recording to OpenAI when it checks a song. */
+  sendsAudio: z.boolean(),
 });
 export const SaveAstraKeySchema = z.strictObject({
   key: z

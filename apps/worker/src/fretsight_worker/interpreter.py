@@ -36,12 +36,14 @@ class ApiInterpreter:
         self._lease = lease
         self._check = check
 
-    def interpret(self, evidence: InterpretRequest) -> Interpretation | None:
+    def interpret(
+        self, evidence: InterpretRequest, recording: bytes | None = None
+    ) -> Interpretation | None:
         answers: SimpleQueue[Interpretation | Exception | None] = SimpleQueue()
 
         def ask() -> None:
             try:
-                answers.put(self._client.interpret(self._lease, evidence))
+                answers.put(self._client.interpret(self._lease, evidence, recording))
             except Exception as error:  # handed to the thread that waits
                 answers.put(error)
 

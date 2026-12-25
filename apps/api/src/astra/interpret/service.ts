@@ -24,13 +24,16 @@ export class Interpreter {
   async interpret(
     lease: LeaseCredentials,
     evidence: InterpretRequest,
+    recording: Uint8Array | null = null,
   ): Promise<Interpretation | null> {
     const { jobs } = this.deps;
     const evidenceHash = sha256(JSON.stringify(evidence));
     const song = jobs.beginInterpretation(lease, evidenceHash);
     if (song?.known) return song.known;
     if (!song || !isWorthAsking(evidence)) return null;
-    const { run, interpretation } = await this.#ask(song, evidence, () => jobs.isLeased(lease));
+    const { run, interpretation } = await this.#ask(song, evidence, recording, () =>
+      jobs.isLeased(lease),
+    );
     jobs.finishInterpretation(lease, song.songId, run, { evidenceHash, interpretation });
     return interpretation;
   }
@@ -38,6 +41,7 @@ export class Interpreter {
   async #ask(
     song: { ownerId: string; title: string; artist: string | null },
     evidence: InterpretRequest,
+    recording: Uint8Array | null,
     isWanted: () => boolean,
   ): Promise<{ run: AstraRun | null; interpretation: Interpretation | null }> {
     const { accounts, log } = this.deps;
@@ -46,7 +50,12 @@ export class Interpreter {
       if (account === "astra_unavailable") return { run: null, interpretation: null };
       if (account === "astra_key_rejected") return { run: failed, interpretation: null };
       const mayContinue = (): boolean => isWanted() && account.isCurrent();
-      const outcome = await runInterpretation(this.deps, account, evidence, song, mayContinue);
+      const outcome = await runInterpretation(
+        this.deps,
+        account,
+        { evidence, recording, song },
+        mayContinue,
+      );
       const { costUsd } = outcome;
       accounts.note(account, outcome.ok ? null : outcome.code);
       if (outcome.ok) {

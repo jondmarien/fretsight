@@ -56,6 +56,7 @@ export async function createHarness({ config, deps, unlink, dataDir }: HarnessOp
     secretsKey: "secrets-key-for-tests-0123456789abcdef",
     openaiApiKey: null,
     astraMonthlyBudgetUsd: 5,
+    astraSendAudio: true,
     host: "127.0.0.1",
     port: 3000,
     webDist: null,

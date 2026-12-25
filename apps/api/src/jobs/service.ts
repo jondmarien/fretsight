@@ -74,7 +74,12 @@ interface JobsDeps {
   signal: JobSignal;
   config: Pick<
     Config,
-    "maxDurationMs" | "ytdlpEnabled" | "mediaTtlHours" | "maxActiveJobsPerUser" | "maxAudioBytes"
+    | "maxDurationMs"
+    | "ytdlpEnabled"
+    | "astraSendAudio"
+    | "mediaTtlHours"
+    | "maxActiveJobsPerUser"
+    | "maxAudioBytes"
   >;
   now: () => number;
   log: Logger;
@@ -363,6 +368,7 @@ export class JobService {
       title: target.title,
       artist: target.artist,
       maxDurationMs: config.maxDurationMs,
+      wantsRecording: row.kind === "analyze" && config.astraSendAudio,
       source: isRearrange
         ? null
         : target.sourceFile || !target.youtubeId

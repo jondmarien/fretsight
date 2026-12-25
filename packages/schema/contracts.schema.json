@@ -692,6 +692,9 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         },
+        "wantsRecording": {
+          "type": "boolean"
+        },
         "source": {
           "anyOf": [
             {
@@ -776,6 +779,7 @@
         "title",
         "artist",
         "maxDurationMs",
+        "wantsRecording",
         "source",
         "rearrange"
       ],

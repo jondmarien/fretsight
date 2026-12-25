@@ -1,6 +1,7 @@
 import {
   CompleteSchema,
   FailSchema,
+  type InterpretRequest,
   InterpretRequestSchema,
   type JobKind,
   type Lease,
@@ -10,6 +11,7 @@ import {
 } from "@fretsight/schema";
 import { type Context, Hono } from "hono";
 import type { z } from "zod";
+import { maxRecordingBytes } from "../astra/interpret/recording.ts";
 import { evidenceProblem, type Interpreter } from "../astra/interpret/service.ts";
 import type { Config } from "../config.ts";
 import { HttpError, invalidRequest, notFound } from "../errors.ts";
@@ -36,14 +38,18 @@ export const maxTrackBytes = (maxDurationMs: number): number =>
 
 /** The largest body any worker request may have. The server's own limit must not be lower. */
 export const maxWorkerBodyBytes = (maxDurationMs: number): number =>
-  Math.max(ANALYSIS_JSON, maxTrackBytes(maxDurationMs));
+  Math.max(ANALYSIS_JSON, maxTrackBytes(maxDurationMs), maxInterpretBytes(maxDurationMs));
+
+/** The measurements, and with them maybe the recording. */
+const maxInterpretBytes = (maxDurationMs: number): number =>
+  EVIDENCE_JSON + maxRecordingBytes(maxDurationMs);
 
 interface WorkerRoutesDeps {
   jobs: JobService;
   interpreter: Interpreter;
   signal: JobSignal;
   store: MediaStore;
-  config: Pick<Config, "workerToken" | "maxDurationMs">;
+  config: Pick<Config, "workerToken" | "maxDurationMs" | "astraSendAudio">;
   leasePollMs?: number;
 }
 
@@ -104,12 +110,16 @@ export function workerRoutes(deps: WorkerRoutesDeps) {
       await jobs.stageTrack(lease, kind.data, file);
       return c.body(null, 204);
     })
-    .post("/jobs/:id/interpret", limitBody(EVIDENCE_JSON), async (c) => {
+    .post("/jobs/:id/interpret", limitBody(maxInterpretBytes(config.maxDurationMs)), async (c) => {
       allowSlowReply(c);
-      const evidence = await readJson(c, InterpretRequestSchema);
+      const { evidence, recording } = await readEvidence(c);
       const problem = evidenceProblem(evidence);
       if (problem) throw new HttpError(400, "invalid_request", problem);
-      const answer = await interpreter.interpret(credentials(c), evidence);
+      const answer = await interpreter.interpret(
+        credentials(c),
+        evidence,
+        config.astraSendAudio ? recording : null,
+      );
       return answer ? c.json(answer) : c.body(null, 204);
     })
     .post("/jobs/:id/complete", limitBody(ANALYSIS_JSON), async (c) => {
@@ -127,10 +137,30 @@ const credentials = (c: Context): LeaseCredentials => ({
   leaseToken: c.req.header("x-lease-token") ?? "",
 });
 
-async function readJson<T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> {
+/** The measurements alone, or in a form together with the recording. */
+async function readEvidence(
+  c: Context,
+): Promise<{ evidence: InterpretRequest; recording: Uint8Array | null }> {
+  if (!c.req.header("content-type")?.startsWith("multipart/form-data"))
+    return { evidence: await readJson(c, InterpretRequestSchema), recording: null };
+  const form = await c.req.formData().catch(() => null);
+  const evidence = form?.get("evidence");
+  const recording = form?.get("recording");
+  if (typeof evidence !== "string" || !(recording instanceof Blob))
+    throw new HttpError(400, "invalid_request", "The form needs evidence and a recording.");
+  return {
+    evidence: parseJson(evidence, InterpretRequestSchema),
+    recording: await recording.bytes(),
+  };
+}
+
+const readJson = async <T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> =>
+  parseJson(await c.req.text(), schema);
+
+function parseJson<T extends z.ZodType>(text: string, schema: T): z.output<T> {
   let value: unknown;
   try {
-    value = await c.req.json();
+    value = JSON.parse(text);
   } catch {
     throw new HttpError(400, "invalid_request", "The body is not valid JSON.");
   }

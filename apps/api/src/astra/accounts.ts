@@ -39,7 +39,10 @@ interface AccountsDeps {
   vault: KeyVault;
   ledger: Ledger;
   client: OpenAiClient;
-  config: Pick<Config, "openaiApiKey" | "astraMonthlyBudgetUsd" | "mediaTtlHours">;
+  config: Pick<
+    Config,
+    "openaiApiKey" | "astraMonthlyBudgetUsd" | "astraSendAudio" | "mediaTtlHours"
+  >;
   now: () => number;
 }
 
@@ -96,6 +99,7 @@ export class AstraAccounts {
       spentUsd: toUsd(ledger.spentBy(userId)),
       capUsd: settings?.cap == null ? null : toUsd(settings.cap),
       problem: own || server ? this.#currentProblem(settings) : null,
+      sendsAudio: config.astraSendAudio,
     };
   }
 
