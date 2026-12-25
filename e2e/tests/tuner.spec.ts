@@ -40,3 +40,34 @@ test("tells which string it hears, and when it is in tune", async ({ page }) => 
   await expect(note).toHaveText("D2");
   await expect(advice).toHaveText("In tune");
 });
+
+test("says what to do when the microphone is blocked", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () =>
+      Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+  });
+  await signUp(page);
+  await page.getByTestId("nav-tuner").click();
+  await expect(page.getByRole("alert")).toContainText("microphone is blocked");
+});
+
+test("the button of a string wins over a nearer one", async ({ page }) => {
+  await page.addInitScript(() => {
+    const context = new AudioContext();
+    // A low E that is four semitones too high, so it is nearer to the A.
+    const tone = new OscillatorNode(context, { type: "sawtooth", frequency: 103.83 });
+    const out = context.createMediaStreamDestination();
+    tone.connect(new GainNode(context, { gain: 0.3 })).connect(out);
+    tone.start();
+    navigator.mediaDevices.getUserMedia = async () => {
+      await context.resume();
+      return out.stream.clone();
+    };
+  });
+  await signUp(page);
+  await page.getByTestId("nav-tuner").click();
+  await expect(page.getByTestId("tuner-note")).toHaveText("A2");
+  await page.getByTestId("tuner-string").filter({ hasText: "E2" }).click();
+  await expect(page.getByTestId("tuner-note")).toHaveText("E2");
+  await expect(page.getByTestId("tuner-advice")).toContainText("Too high");
+});

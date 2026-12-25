@@ -3,7 +3,7 @@ import { formatBytes, formatSigned, formatTime, safeFileName } from "../src/lib/
 import { titleFromFileName } from "../src/lib/format.ts";
 import { MediaClock } from "../src/lib/player/media-clock.ts";
 import { hintFor, levelOf, pickRecordingType } from "../src/lib/record/level.ts";
-import { type KeyPress, shortcutFor } from "../src/lib/shortcuts.ts";
+import { type KeyPress, ownsKey, shortcutFor } from "../src/lib/shortcuts.ts";
 
 const press = (key: string, extra: Partial<KeyPress> = {}): KeyPress => ({
   key,
@@ -98,5 +98,37 @@ describe("recording level", () => {
   test("takes the first format the browser supports", () => {
     expect(pickRecordingType((type) => type.startsWith("audio/mp4"))).toContain("audio/mp4");
     expect(pickRecordingType(() => false)).toBeNull();
+  });
+});
+
+describe("who gets a key press", () => {
+  /** Only what `ownsKey` asks an element. */
+  const element = (tag: string, type?: string, inside = false): Element =>
+    ({
+      closest: () => (inside ? {} : null),
+      matches: (selector: string) => selector.split(",").some((part) => part.trim() === tag),
+      getAttribute: () => type ?? null,
+    }) as unknown as Element;
+
+  test("typing beats playing", () => {
+    for (const field of [element("textarea"), element("input"), element("input", "text")])
+      expect(ownsKey(field, "l", false)).toBe(true);
+    expect(ownsKey(element("div", undefined, true), "l", false)).toBe(true);
+    expect(ownsKey(null, "l", false)).toBe(false);
+    expect(ownsKey(element("div"), "l", false)).toBe(false);
+  });
+  test("a slider only keeps the keys that move it", () => {
+    const slider = element("input", "range");
+    expect(["ArrowLeft", "Home", "End"].map((key) => ownsKey(slider, key, false))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect([" ", "l"].map((key) => ownsKey(slider, key, false))).toEqual([false, false]);
+  });
+  test("space plays after a mouse click on a button, and presses it for keyboard users", () => {
+    expect(ownsKey(element("button"), " ", false)).toBe(false);
+    expect(ownsKey(element("button"), " ", true)).toBe(true);
+    expect(ownsKey(element("button"), "l", true)).toBe(false);
   });
 });
