@@ -11,6 +11,7 @@ import { JobProgress } from "./job-progress.tsx";
 /** What a song's page shows until there is something to play. */
 export function SongStatusPage({ song }: { song: SongDetail }) {
   useTitle(song.title);
+  const byline = song.artist ?? song.youtube?.channel;
   return (
     <main
       className="grid min-h-dvh grid-rows-[auto_1fr] px-4 pt-2 pb-6 sm:px-6"
@@ -22,7 +23,10 @@ export function SongStatusPage({ song }: { song: SongDetail }) {
         Your songs
       </Link>
       <div className="mx-auto grid w-full max-w-xl content-center gap-6 pb-20">
-        <h1 className="text-3xl">{song.title}</h1>
+        <div className="grid gap-1">
+          <h1 className="text-3xl">{song.title}</h1>
+          {byline ? <p className="text-lg text-soft">{byline}</p> : null}
+        </div>
         <Body song={song} />
       </div>
     </main>

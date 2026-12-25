@@ -69,6 +69,8 @@ export class SongService {
     const { ytdlpEnabled } = this.deps.config;
     return this.#create(ownerId, ytdlpEnabled, {
       title: youtube.title,
+      // YouTube makes these channels itself, one for each artist. Other channels can be anybody.
+      artist: /^(.+) - Topic$/.exec(youtube.channel)?.[1] ?? null,
       source: "youtube",
       youtubeId: youtube.videoId,
       youtubeTitle: youtube.title,
