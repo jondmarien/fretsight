@@ -30,9 +30,8 @@ export function worthResuming(
   return atStart && place.rate === 1 && !loop ? null : place;
 }
 
-/** Where somebody is again, in words: `bar 12, looping bars 9 to 12 at 75%`. */
+/** Where somebody is again, in words: `bar 12 at 75%`. The loop is on the screen anyway. */
 export function placeText(place: PracticePlace, bars: readonly TimelineBar[]): string {
-  const loop = place.loop ? `, looping ${barsName(place.loop)}` : "";
   const speed = place.rate === 1 ? "" : ` at ${Math.round(place.rate * 100)}%`;
-  return `bar ${barIndexAt(bars, place.positionMs) + 1}${loop}${speed}`;
+  return `bar ${barIndexAt(bars, place.positionMs) + 1}${speed}`;
 }

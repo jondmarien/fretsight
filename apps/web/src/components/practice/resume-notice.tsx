@@ -11,8 +11,8 @@ export function ResumeNotice({ session }: { session: PracticeSession }) {
   if (!place) return null;
   return (
     <div className="notice resume-notice" role="status" data-testid="resume-notice">
-      <p className="min-w-0 flex-1 basis-56">
-        You are back at {placeText(place, timeline.bars)}, where you stopped.
+      <p className="min-w-0 flex-1">
+        You are back where you stopped: {placeText(place, timeline.bars)}.
       </p>
       <button
         type="button"

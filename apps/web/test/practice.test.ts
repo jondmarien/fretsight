@@ -272,10 +272,10 @@ describe("going back to it", () => {
   });
 
   test("says where that is", () => {
-    expect(placeText(HARD_PART, bars)).toBe("bar 5, looping bars 4 to 6 at 75%");
+    expect(placeText(HARD_PART, bars)).toBe("bar 5 at 75%");
     expect(placeText({ ...START, positionMs: 4100 }, bars)).toBe("bar 3");
     const one = { positionMs: 2000, rate: 1, loop: { startBar: 1, endBar: 2 } };
-    expect(placeText(one, bars)).toBe("bar 2, looping bar 2");
+    expect(placeText(one, bars)).toBe("bar 2");
   });
 });
 

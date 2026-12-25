@@ -33,7 +33,7 @@ It shows while a loop is on, as today. New in it:
 
 - The list of parts has two groups, **Sections** and **Your loops**.
 - **Save loop** asks for a name, with "Bars 9 to 12" filled in. On a saved loop the button is **Edit loop**, to rename or delete it. Up to 50 for each song.
-- **Speed trainer** opens a dialog. While it runs, the bar shows for example "Round 3 of 18, 65%, next 70%" and a Stop button.
+- **Speed trainer** opens a dialog. While it runs, the bar shows only "Round 3 of 18 at 65%, then 70%" and a Stop button, so that a phone has room for the tab.
 
 ### Speed trainer
 | | Speed up | Slow and fast |
@@ -52,7 +52,7 @@ It shows while a loop is on, as today. New in it:
 - The last settings are remembered in this browser.
 
 ### Resume
-A song opens at the bar where you stopped, with that loop and speed, but silent. A notice says so: "You are back at bar 12, looping bars 9 to 12 at 75%." **Start over** goes to the start, at full speed, without a loop. The notice goes away with a press on its cross or when you play.
+A song opens at the bar where you stopped, with that loop and speed, but silent. A notice says so: "You are back where you stopped: bar 12 at 75%." **Start over** goes to the start, at full speed, without a loop. The notice goes away with a press on its cross or when you play.
 
 - A place is saved only after 5 seconds of playing since this song was opened. Just looking at a song changes nothing.
 - It is sent only when something was played or moved since the last time. So an old tab that is closed later does not win over the phone.

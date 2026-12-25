@@ -637,11 +637,14 @@
   }
   .trainer-status {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 1rem;
+    gap: 1rem;
     font-size: var(--text-lg);
     font-variant-numeric: tabular-nums;
+  }
+  .trainer-status > p {
+    min-width: 0;
+    flex: 1;
   }
   .trainer-form {
     display: grid;
@@ -741,7 +744,7 @@
     border-bottom: 1px solid var(--line);
   }
 
-  @media (max-width: 79.9375rem) {
+  @media (max-width: 87.4375rem) {
     .transport-row {
       grid-template-columns: minmax(0, 1fr) auto auto;
     }
@@ -903,7 +906,32 @@
       order: -1;
     }
     .loop-editor > label {
+      order: -3;
+      flex: 1;
+    }
+    .loop-editor > label > select {
+      width: 100%;
+      min-width: 0;
+    }
+    .loop-action {
       order: -2;
+      width: 2.75rem;
+      padding: 0;
+    }
+    .loop-action > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .resume-notice {
+      flex-wrap: nowrap;
+      padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+      font-size: var(--text-sm);
+    }
+    .resume-notice > .btn {
+      flex: none;
     }
     .workspace-dock {
       gap: 0.5rem;

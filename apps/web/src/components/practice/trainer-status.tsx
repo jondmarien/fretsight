@@ -17,7 +17,12 @@ export function TrainerStatus() {
   const next = nextSpeed(trainer, (speed) => clampRate(speed, rates));
 
   return (
-    <div className="trainer-status" data-testid="trainer-status">
+    <div
+      className="trainer-status"
+      role="group"
+      aria-label="Speed trainer"
+      data-testid="trainer-status"
+    >
       <p aria-live="polite">
         {isDone ? (
           <strong>All rounds done</strong>
@@ -39,7 +44,7 @@ export function TrainerStatus() {
         onClick={() => player.stopTrainer()}
         data-testid="trainer-stop"
       >
-        Stop trainer
+        Stop
       </button>
     </div>
   );

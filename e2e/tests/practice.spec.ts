@@ -154,7 +154,7 @@ test("a song opens where you stopped, and its time is in the log", async ({ song
   await page.reload();
   await scoreReady(page);
   const notice = page.getByTestId("resume-notice");
-  await expect(notice).toContainText("looping bars 2 to 3 at 90%");
+  await expect(notice).toContainText("at 90%");
   await expect(page.getByTestId("speed")).toContainText("90%");
   await expect(page.getByTestId("loop-from-value")).toHaveText("2");
   await expect(page.getByTestId("play")).toHaveAccessibleName("Play");
@@ -186,5 +186,39 @@ test("leaving a song through a link keeps the place", async ({ songPage: page })
   const report = (await stored).request().postDataJSON() as { place: { loop: object } };
   expect(report.place.loop).toEqual({ startBar: 1, endBar: 3 });
   await page.goto(url);
-  await expect(page.getByTestId("resume-notice")).toContainText("looping bars 2 to 3");
+  await expect(page.getByTestId("resume-notice")).toBeVisible();
+  await expect(page.getByTestId("loop-to-value")).toHaveText("3");
+});
+
+test("on a phone the practice tools leave room for the tab", async ({ songPage: page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tabHeight = async (): Promise<number> =>
+    (await page.locator(".workspace-score").boundingBox())?.height ?? 0;
+  await loopBars(page, 2, 3);
+  const looping = await tabHeight();
+  await page.getByTestId("speed-trainer").click();
+  await page.getByTestId("trainer-start").click();
+  await expect(page.getByTestId("trainer-status")).toBeVisible();
+  // While the hands are busy there is more of the tab, not less.
+  expect(await tabHeight()).toBeGreaterThan(looping);
+  await page.waitForTimeout(6000);
+  const stored = reported(page);
+  await page.getByTestId("play").click();
+  await stored;
+  await page.reload();
+  await scoreReady(page);
+  await expect(page.getByTestId("resume-notice")).toBeVisible();
+  expect(looping - (await tabHeight())).toBeLessThan(70);
+});
+
+test("no button of the player lies on top of another, at any width of a laptop", async ({
+  songPage: page,
+}) => {
+  await page.getByTestId("slower").click();
+  for (const width of [1024, 1280, 1366, 1400, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const forward = await page.getByTestId("bar-forward").boundingBox();
+    const slower = await page.getByTestId("slower").boundingBox();
+    expect(forward!.x + forward!.width).toBeLessThanOrEqual(slower!.x);
+  }
 });

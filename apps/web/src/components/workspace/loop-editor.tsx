@@ -4,7 +4,7 @@ import { useStore } from "../../lib/use-store.ts";
 import { SaveLoopDialog } from "../practice/save-loop-dialog.tsx";
 import { TrainerDialog } from "../practice/trainer-dialog.tsx";
 import { TrainerStatus } from "../practice/trainer-status.tsx";
-import { CloseIcon } from "../ui/icons.tsx";
+import { CloseIcon, SaveIcon, SpeedIcon } from "../ui/icons.tsx";
 import { Stepper } from "../ui/stepper.tsx";
 import { useWorkspace } from "./context.ts";
 
@@ -13,7 +13,10 @@ export function LoopEditor() {
   const { player, song, savedLoops, detail } = useWorkspace();
   const loop = useStore(player.state, (state) => state.loop);
   const [dialog, setDialog] = useState<"save" | "trainer" | null>(null);
+  const isTraining = useStore(player.state, (state) => state.trainer !== null);
   if (!loop) return null;
+  // Both hands are on the guitar now, and on a phone the tab needs the room.
+  if (isTraining) return <TrainerStatus />;
   const set = (range: BarRange): void => player.setLoop(clampRange(range, song.bars.length));
   const isThis = ({ startBar, endBar }: BarRange): boolean =>
     startBar === loop.startBar && endBar === loop.endBar;
@@ -62,22 +65,25 @@ export function LoopEditor() {
       />
       <button
         type="button"
-        className="btn"
+        className="btn loop-action"
+        title={saved ? "Edit loop" : "Save loop"}
         onClick={() => setDialog("save")}
         data-testid="save-loop"
       >
-        {saved ? "Edit loop" : "Save loop"}
+        <SaveIcon />
+        <span>{saved ? "Edit loop" : "Save loop"}</span>
       </button>
       <button
         type="button"
-        className="btn"
+        className="btn loop-action"
+        title="Speed trainer"
         disabled={player.sources.length === 0}
         onClick={() => setDialog("trainer")}
         data-testid="speed-trainer"
       >
-        Speed trainer
+        <SpeedIcon />
+        <span>Speed trainer</span>
       </button>
-      <TrainerStatus />
       <button
         type="button"
         className="btn btn-quiet btn-square loop-stop"
