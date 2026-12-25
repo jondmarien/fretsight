@@ -1,6 +1,12 @@
 import { applyEdits, shapeMatches } from "@fretsight/score";
 import { describe, expect, test } from "bun:test";
-import { beatsUntil, chordTrack, nextChangeAfter, spanIndexAt } from "../src/lib/chord-track.ts";
+import {
+  beatsUntil,
+  chordTrack,
+  lastChangeBefore,
+  nextChangeAfter,
+  spanIndexAt,
+} from "../src/lib/chord-track.ts";
 import {
   fingeringOf,
   shapeFor,
@@ -31,6 +37,29 @@ describe("now and next", () => {
     const secondLast = spans.find((s) => s.chord.bar === 8);
     const next = spans[nextChangeAfter(spans, (secondLast?.startMs ?? 0) + 10)];
     expect(next?.chord).toMatchObject({ bar: 10, symbol: "A" });
+  });
+  test("looks back to the last different chord", () => {
+    const [first, second] = spans;
+    expect(lastChangeBefore(spans, 500)).toBe(-1);
+    expect(lastChangeBefore(spans, first!.startMs + 10)).toBe(-1);
+    expect(lastChangeBefore(spans, second!.startMs + 10)).toBe(0);
+    // Bar 8 repeats a chord, so the one before it is further back.
+    const repeat = spans.findIndex((s) => s.chord.bar === 8);
+    const before = spans[lastChangeBefore(spans, spans[repeat]!.startMs + 10)];
+    expect(before?.chord.symbol).not.toBe(spans[repeat]!.chord.symbol);
+    // Once the music is over, the last chord is the one that was just played.
+    expect(lastChangeBefore(spans, 999_000)).toBe(spans.length - 1);
+  });
+  test("a rest is never the chord before", () => {
+    const [g, rest] = spans.slice(-2).map((span, i) => ({
+      ...span,
+      startMs: i * 1000,
+      endMs: (i + 1) * 1000,
+      chord: { ...span.chord, symbol: i === 0 ? "G" : "N.C." },
+    }));
+    const ending = [g!, rest!];
+    // During the rest, right at its end, and long after it.
+    expect([1500, 2000, 9000].map((ms) => lastChangeBefore(ending, ms))).toEqual([0, 0, 0]);
   });
   test("after the last chord there is none", () => {
     expect(nextChangeAfter(spans, 41_000)).toBe(-1);
