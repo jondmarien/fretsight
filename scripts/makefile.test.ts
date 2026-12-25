@@ -59,7 +59,8 @@ test.skipIf(!has("make"))("a script gets a path exactly as it was typed", async 
       return JSON.parse(stdout.toString().trim().split("\n").at(-1) ?? "");
     };
     for (const name of ["TO", "FROM", "EMAIL"]) {
-      for (const value of ["/media/Archive$2026", "E:/my $(backups) `x` 'y' & %z%", "$HOME"])
+      // With a drive, because Git's shell on Windows turns a path from the root into a Windows path.
+      for (const value of ["D:/Archive$2026", "E:/my $(backups) `x` 'y' & %z%", "$HOME"])
         expect(given(name, `${name}=${value}`)).toEqual(["--flag", value]);
       expect(given(name)).toEqual(["--flag"]);
     }
