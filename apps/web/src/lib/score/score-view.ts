@@ -35,6 +35,11 @@ export interface ScoreViewOptions {
 }
 
 const FOLLOW_MS = 50;
+/**
+ * Left, top, right and bottom, in pixels at any scale. The sheet has margins of its own, and a phone has
+ * no width to give away.
+ */
+const PADDING = [16, 8, 8, 8] as const;
 /** Below a line of music, before it is scaled. */
 const ROW_GAP = 20;
 const TEXT_LINE = 17.5;
@@ -52,6 +57,8 @@ const STAFF_LINE = "#a89c88";
  * Owns one alphaTab instance. alphaTab only draws and moves its cursor here: it never controls the
  * audio, so every seek it asks for on its own (while loading, on a speed change) can be ignored.
  */
+type Api = alphaTab.AlphaTabApi;
+
 export class ScoreView {
   readonly #api: alphaTab.AlphaTabApi;
   readonly #element: HTMLElement;
@@ -188,8 +195,11 @@ export class ScoreView {
     const { score, settings } = this.#api;
     // Before the first drawing nobody knows how wide a bar is. Then this is called again.
     if (!score || this.#barWidths.length === 0) return false;
-    const rowWidth = Math.max(...this.lyricRows().map(({ left, right }) => right - left));
-    const fit = this.#fitLyrics?.(this.#barWidths, rowWidth / settings.display.scale) ?? NO_LYRICS;
+    // That of the page, not of a drawn row: a short last row grows as soon as it is broken, and then
+    // the words would fit without the break, and so on for ever.
+    const { left, right } = this.#page;
+    const rowWidth = (right - left) / settings.display.scale;
+    const fit = this.#fitLyrics?.(this.#barWidths, rowWidth) ?? NO_LYRICS;
     const isSame =
       fit.textLines === this.#fit.textLines &&
       String(fit.rowStarts) === String(this.#fit.rowStarts);
@@ -205,6 +215,11 @@ export class ScoreView {
     return true;
   }
 
+  /** Where a full row starts and ends. */
+  get #page(): { left: number; right: number } {
+    return { left: PADDING[0], right: this.#drawnWidth - PADDING[2] };
+  }
+
   #measureBars(): number[] {
     const { score, settings, boundsLookup } = this.#api;
     return (score?.masterBars ?? []).map(
@@ -216,8 +231,7 @@ export class ScoreView {
   lyricRows(): LyricRow[] {
     const systems = this.#api.boundsLookup?.staffSystems ?? [];
     // The last line of music is often a short one, but its words may use the whole page.
-    const right = Math.max(...systems.map(({ visualBounds: { x, w } }) => x + w));
-    return systems.map(({ visualBounds: { x, y, h } }) => ({ left: x, right, top: y + h }));
+    return systems.map(({ visualBounds: { y, h } }) => ({ ...this.#page, top: y + h }));
   }
 
   /** Where the music is after a share of a bar, from 0 to 1. */
@@ -269,14 +283,13 @@ export class ScoreView {
 
   /** Throws when the browser blocks the print window. */
   print(): void {
-    const { score } = this.#api;
-    // On paper there are no words, so the rows can be as long as they like.
-    if (score) breakRows(score, []);
-    try {
-      this.#api.print();
-    } finally {
-      if (score) breakRows(score, this.#fit.rowStarts);
-    }
+    // On paper there are no words, so nothing makes room for them. The window draws later, so it gets
+    // music of its own, without the breaks that the words needed.
+    const { tracks } = alphaTab.importer.ScoreLoader.loadAlphaTex(this.#tex, this.#api.settings);
+    const printer = Object.create(this.#api, { tracks: { value: tracks.slice(0, 1) } }) as Api;
+    printer.print(undefined, {
+      display: { systemPaddingBottom: ROW_GAP, lastSystemPaddingBottom: 0 },
+    });
   }
 
   /** A Guitar Pro 7 file of the given alphaTex, which may hold more tracks than are on screen. */
@@ -344,8 +357,7 @@ function settingsFor({
     core: { fontDirectory: `${import.meta.env.BASE_URL}font/`, includeNoteBounds: true },
     display: {
       scale,
-      // The sheet has margins of its own, and a phone has no width to give away.
-      padding: [16, 8, 8, 8],
+      padding: [...PADDING],
       systemPaddingBottom: ROW_GAP,
       lastSystemPaddingBottom: 0,
       // Frets on the top string stick out above the staff, where the chord names stand.
