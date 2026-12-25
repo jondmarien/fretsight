@@ -24,7 +24,7 @@ const TAUGHT = new Set(
       "320003 x32010 xx0232 x02220 022100 x02210 022000 xx0231 320001 x32310 xx0212 x02020 020100".split(
         " ",
       ),
-      "x21202 x02010 020000 xx0211 x32000 320002 xx0222 x02120 021100 x02230 022200 x02200 x32030".split(
+      "x21202 x02010 020000 xx0211 x32000 320002 xx0222 x02120 021100 x02230 022200 x02200 x32030 x20202 x20201".split(
         " ",
       ),
     ),
@@ -100,16 +100,32 @@ function* shapesAt(position: number, symbol: string, tuning: Tuning, capo: numbe
   yield* fill();
 }
 
-/** Ways to hold a sounding chord, from the nut up the neck, with the best ones of every position. */
-export function voicings(symbol: string, tuning: Tuning, capo: number): Shape[] {
+/** The best shapes of every position, from the nut up the neck. */
+function ranked(symbol: string, tuning: Tuning, capo: number): { shape: Shape; cost: number }[] {
   return Array.from({ length: HIGHEST_POSITION }, (_, i) => i + 1).flatMap((position) =>
     [...shapesAt(position, symbol, tuning, capo)]
       .flatMap((shape) => {
         const cost = effort(shape, position, tuning);
-        return cost === null || cost > HARDEST ? [] : [{ shape, cost }];
+        return cost === null || cost > HARDEST ? [] : [{ shape, cost: cost + position * 0.4 }];
       })
       .sort((a, b) => a.cost - b.cost)
-      .slice(0, PER_POSITION)
-      .map(({ shape }) => shape),
+      .slice(0, PER_POSITION),
   );
+}
+
+/** Ways to hold a sounding chord, from the nut up the neck. */
+export const voicings = (symbol: string, tuning: Tuning, capo: number): Shape[] =>
+  ranked(symbol, tuning, capo).map(({ shape }) => shape);
+
+/** Asked for every chord of a chart at once, and finding one takes a few milliseconds. */
+const usual = new Map<string, Shape | null>();
+
+/** The way most players would hold it, or null when there is none. */
+export function usualVoicing(symbol: string, tuning: Tuning, capo: number): Shape | null {
+  const key = `${symbol} ${tuning.strings.join()} ${capo}`;
+  const known = usual.get(key);
+  if (known !== undefined) return known;
+  const best = ranked(symbol, tuning, capo).sort((a, b) => a.cost - b.cost)[0]?.shape ?? null;
+  usual.set(key, best);
+  return best;
 }

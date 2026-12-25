@@ -5,6 +5,7 @@ import {
   playedSymbol,
   shapeMatches,
   transposeSymbol,
+  usualVoicing,
 } from "@fretsight/score";
 
 type ChordSong = Pick<SongAnalysis, "chords" | "capo" | "tuning">;
@@ -48,7 +49,7 @@ export const soundingSymbol = (song: Pick<SongAnalysis, "capo">, shown: string):
 
 /**
  * The fingering to draw. An edited chord loses its own shape, so borrow one from elsewhere in the
- * song that really gives this chord.
+ * song that really gives this chord, or work out the usual one.
  */
 export function shapeFor(song: ChordSong, chord: ChordEvent): ChordEvent["shape"] {
   if (chord.shape || chord.symbol === NO_CHORD) return chord.shape;
@@ -56,7 +57,7 @@ export function shapeFor(song: ChordSong, chord: ChordEvent): ChordEvent["shape"
   if (twin) return twin.shape;
   return (
     song.chords.find((c) => c.shape && shapeMatches(c.shape, chord.symbol, song.tuning, song.capo))
-      ?.shape ?? null
+      ?.shape ?? usualVoicing(chord.symbol, song.tuning, song.capo)
   );
 }
 

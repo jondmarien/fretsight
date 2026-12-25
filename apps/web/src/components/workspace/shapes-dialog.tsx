@@ -1,8 +1,7 @@
 import type { ChordEvent } from "@fretsight/schema";
-import { voicings } from "@fretsight/score";
 import { useMemo, useState } from "react";
 import { shapeFor, shownSymbol, songChords, spokenShape } from "../../lib/chords.ts";
-import { shapeToHold } from "../../lib/own-shapes.ts";
+import { otherShapes, shapeToHold } from "../../lib/own-shapes.ts";
 import { ChordDiagram } from "../ui/chord-diagram.tsx";
 import { ChordName } from "../ui/chord-name.tsx";
 import { Dialog } from "../ui/dialog.tsx";
@@ -28,12 +27,10 @@ export function ShapesDialog({ onClose }: { onClose: () => void }) {
   const [picked, setPicked] = useState(symbols[0]);
   const chord = song.chords.find(({ symbol }) => symbol === picked);
   const ofSong = chord ? shapeFor(song, chord) : null;
-  const others = useMemo(() => {
-    const known = ofSong && spokenShape(ofSong);
-    return picked
-      ? voicings(picked, song.tuning, song.capo).filter((shape) => spokenShape(shape) !== known)
-      : [];
-  }, [picked, ofSong, song.tuning, song.capo]);
+  const others = useMemo(
+    () => (chord ? otherShapes(song, ownShapes, chord) : []),
+    [chord, song, ownShapes],
+  );
 
   const held = chord ? shapeToHold(song, ownShapes, chord) : null;
   const isHeld = (shape: Shape): boolean =>
