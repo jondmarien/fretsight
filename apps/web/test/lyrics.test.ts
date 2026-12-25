@@ -109,3 +109,29 @@ test("measured word times are used where there are any", () => {
   const at = (ms: number) => lyricWordAt(lines, lyricLineAt(lines, ms), ms);
   expect([1000, 1099, 1100, 5999, 6000, 6699, 6700].map(at)).toEqual([0, 0, 1, 1, 2, 2, -1]);
 });
+
+test("a word stands in the row it is sung in, however the line is spread over the page", () => {
+  const lines = [
+    { atMs: 9000, text: "a b c d", wordsMs: [9000, 9100, 9200, 10_500] },
+    { atMs: 11_000, text: "e" },
+  ];
+  expect(
+    placeLyrics(lines, rows, spotOf).map(({ text, firstWord, top }) => [text, firstWord, top]),
+  ).toEqual([
+    ["a b c", 0, 100],
+    ["d", 3, 300],
+    ["e", 0, 300],
+  ]);
+});
+
+test("words at the end of a row stay on the page", () => {
+  const lines = [
+    { atMs: 9300, text: "unforgettable" },
+    { atMs: 9600, text: "go" },
+  ];
+  const [first, second] = placeLyrics(lines, rows, spotOf);
+  expect(second!.left + second!.width).toBeLessThanOrEqual(1000);
+  expect(second!.width).toBeGreaterThan(20);
+  expect(first!.left + first!.width).toBeLessThanOrEqual(second!.left);
+  expect(first!.width).toBeGreaterThan(110);
+});

@@ -228,3 +228,30 @@ test("without this recording, the words come from the closest version by the sam
   ])
     expect(await fetchLyrics(lrclib([wrong]), mine)).toEqual({ lines: [], otherVersion: null });
 });
+
+test("timed words of another take do not win over the take itself", async () => {
+  const live = { ...song, title: "Porch Light (Live)", artist: "Ann" };
+  const acoustic = {
+    ...record("Porch Light (Acoustic)", "Ann", 201),
+    hasWordSync: true,
+    lyricsfile: WORD_SYNC,
+  };
+  const both = await fetchLyrics(
+    lrclib([acoustic, record("Porch Light (Live)", "Ann", 200)]),
+    live,
+  );
+  expect(both.otherVersion).toBeNull();
+  expect(both.lines[0]?.text).toBe("Ann sings");
+  const other = await fetchLyrics(lrclib([acoustic]), live);
+  expect(other.otherVersion?.title).toBe("Porch Light (Acoustic)");
+});
+
+test("a song that is called live something is not taken for a live version", async () => {
+  const studio = lrclib([record("Live Forever", "Oasis", 190)]);
+  for (const asked of [
+    video("Oasis - Live Forever (Live)", "Some Channel"),
+    { ...song, title: "Oasis - Live Forever (Live)", artist: "Oasis" },
+    { ...song, title: "Live Forever - Remastered", artist: "Oasis" },
+  ])
+    expect((await fetchLyrics(studio, asked)).otherVersion?.title).toBe("Live Forever");
+});

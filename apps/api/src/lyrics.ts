@@ -100,9 +100,17 @@ const undecorated = (title: string): string =>
     " ",
   );
 const plainTitle = (title: string): string => plain(undecorated(title));
-/** Without what only names the version, such as "(Study Version)" or "- Live at Home". */
-const baseTitle = (title: string): string => {
-  const base = undecorated(title)
+/** `Ann - Porch Light` without Ann, as the titles of videos often are. */
+const withoutArtist = (title: string, artist: string): string => {
+  const [first, ...rest] = title.split(/\s[-–—|]\s/);
+  return rest.length > 0 && first && plain(first) === plain(artist) ? rest.join(" - ") : title;
+};
+/**
+ * Without what only names the version, such as "(Study Version)" or "- Live at Home". The artist goes
+ * first, so that "Oasis - Live Forever" does not look like a live take of "Oasis".
+ */
+const baseTitle = (title: string, artist = ""): string => {
+  const base = withoutArtist(undecorated(title), artist)
     .replace(/[([][^)\]]*[)\]]/g, " ")
     .replace(
       /\s-\s[^-]*\b(?:acoustic|live|version|remaster(?:ed)?|remix|edit|demo|session)\b.*$/i,
@@ -130,11 +138,14 @@ export function pickRecord(records: readonly LyricsRecord[], song: Wanted): Lyri
   const title = plainTitle(song.title);
   const fitting = records
     .filter(
-      (r) =>
-        r.syncedLyrics && off(r) <= SAME_LENGTH_MS && within(plain(baseTitle(r.trackName)), title),
+      (r) => r.syncedLyrics && off(r) <= SAME_LENGTH_MS && within(plainTitle(r.trackName), title),
     )
     .sort(
-      (a, b) => Number(b.hasWordSync ?? false) - Number(a.hasWordSync ?? false) || off(a) - off(b),
+      (a, b) =>
+        // The more of our title it has, the surer it is the same take. Only then do timed words count.
+        plainTitle(b.trackName).length - plainTitle(a.trackName).length ||
+        Number(b.hasWordSync ?? false) - Number(a.hasWordSync ?? false) ||
+        off(a) - off(b),
     );
 
   if (artist) return fitting.find(({ artistName }) => sameArtist(artist, artistName)) ?? null;
@@ -156,21 +167,17 @@ export function pickOtherVersion(
   const { durationMs, artist } = song;
   if (durationMs === null) return null;
   const about = plain(`${song.title} ${channelOf(song)}`);
-  const title = plain(baseTitle(song.title));
   /** How many times longer the longer of the two is. */
   const ratio = ({ duration }: LyricsRecord): number =>
     duration ? Math.max((duration * 1000) / durationMs, durationMs / (duration * 1000)) : Infinity;
   return (
     records
-      .filter(({ syncedLyrics, artistName, trackName }) => {
-        const name = plain(artistName);
-        if (!syncedLyrics || !(artist ? sameArtist(artist, artistName) : within(name, about)))
-          return false;
-        // The title of a video often starts with the artist.
-        const wanted =
-          title.startsWith(name) && title !== name ? title.slice(name.length - 1) : title;
-        return plain(baseTitle(trackName)) === wanted;
-      })
+      .filter(
+        ({ syncedLyrics, artistName, trackName }) =>
+          syncedLyrics &&
+          (artist ? sameArtist(artist, artistName) : within(plain(artistName), about)) &&
+          plain(baseTitle(trackName, artistName)) === plain(baseTitle(song.title, artistName)),
+      )
       .filter((r) => ratio(r) <= OTHER_VERSION_RATIO)
       .sort((a, b) => ratio(a) - ratio(b))[0] ?? null
   );
@@ -189,8 +196,11 @@ const searchable = (text: string): string =>
 export async function fetchLyrics(fetcher: FetchLike, song: Wanted, log?: Logger): Promise<Lyrics> {
   const title = searchable(song.title);
   if (!title || song.durationMs === null) return { lines: [], otherVersion: null };
-  const base = searchable(baseTitle(song.title));
   const channel = searchable(channelOf(song));
+  // Without an artist, what stands after a dash may be the song itself, so only brackets go.
+  const base = searchable(
+    song.artist ? baseTitle(song.title, song.artist) : song.title.replace(/[([][^)\]]*[)\]]/g, " "),
+  );
   const artist = song.artist ? searchable(song.artist) : "";
   const queries = new Set(
     artist

@@ -66,28 +66,38 @@ export function lyricLineAt(lines: readonly LyricLine[], ms: number): number {
 }
 
 /**
- * Index of the word being sung in this line. Mostly only the start of a line is known, and then its
- * words share the time by their length.
+ * When each word of a line starts. Mostly only the start of a line is known, and then its words share
+ * the time by their length.
  */
-export function lyricWordAt(lines: readonly LyricLine[], index: number, ms: number): number {
+function wordStarts(lines: readonly LyricLine[], index: number): number[] {
   const line = lines[index];
-  if (!line) return -1;
-  if (line.wordsMs)
-    return Math.max(
-      0,
-      line.wordsMs.findLastIndex((start) => start <= ms),
-    );
+  if (!line) return [];
+  if (line.wordsMs) return line.wordsMs;
   const words = wordsOf(line);
-  const lengths = words.map((word) => word.length + 1);
-  const total = lengths.reduce((sum, length) => sum + length, 0);
-  let left = ((ms - line.atMs) / (endOf(line, lines[index + 1]) - line.atMs)) * total;
-  const at = lengths.findIndex((length) => (left -= length) < 0);
-  return at === -1 ? words.length - 1 : at;
+  const total = words.reduce((sum, word) => sum + word.length + 1, 0);
+  const lasts = endOf(line, lines[index + 1]) - line.atMs;
+  let before = 0;
+  return words.map((word) => {
+    const start = line.atMs + Math.round((before / total) * lasts);
+    before += word.length + 1;
+    return start;
+  });
+}
+
+/** Index of the word being sung in this line, or -1. */
+export function lyricWordAt(lines: readonly LyricLine[], index: number, ms: number): number {
+  const starts = wordStarts(lines, index);
+  return starts.length === 0
+    ? -1
+    : Math.max(
+        0,
+        starts.findLastIndex((start) => start <= ms),
+      );
 }
 
 /**
  * Every line starts under the beat it is sung on. Where the music goes on in the next row, so do the
- * words. A line that comes too soon after a short one moves over, so that both can be read.
+ * words, each in the row it is sung in.
  */
 export function placeLyrics(
   lines: readonly LyricLine[],
@@ -100,36 +110,52 @@ export function placeLyrics(
     const start = spotOf(line.atMs);
     if (words.length === 0 || !start) return [];
     const following = lines[i + 1];
-    const end = spotOf(endOf(line, following)) ?? start;
     const next = following ? spotOf(following.atMs) : null;
+    const rowOf = wordStarts(lines, i).map((ms) => spotOf(ms)?.row ?? start.row);
+    const firstRow = Math.min(start.row, ...rowOf);
 
-    const parts = rows.slice(start.row, end.row + 1).map((row, n) => {
-      const left = n === 0 ? start.x : row.left;
-      return { ...row, left, sungTo: start.row + n === end.row ? end.x : row.right };
-    });
-    const total = parts.reduce((sum, { left, sungTo }) => sum + sungTo - left, 0);
-    let covered = 0;
-    let used = 0;
-    return parts.flatMap(({ left, right, top, sungTo }, n) => {
-      covered += sungTo - left;
-      const upTo =
-        n === parts.length - 1 ? words.length : Math.round((words.length * covered) / total);
-      const firstWord = used;
-      const text = words.slice(used, upTo).join(" ");
-      used = upTo;
-      const until = next?.row === start.row + n ? next.x : right;
-      return text ? [{ line: i, text, firstWord, left, top, width: until - left }] : [];
+    return rows.slice(firstRow, Math.max(...rowOf) + 1).flatMap(({ left, right, top }, n) => {
+      const row = firstRow + n;
+      const firstWord = rowOf.indexOf(row);
+      if (firstWord === -1) return [];
+      const text = words.slice(firstWord, rowOf.lastIndexOf(row) + 1).join(" ");
+      const from = row === start.row ? start.x : left;
+      const until = next?.row === row ? next.x : right;
+      return [{ line: i, text, firstWord, left: from, top, width: until - from }];
     });
   });
-  for (const [i, piece] of pieces.entries()) {
-    const before = pieces[i - 1];
-    if (before?.top !== piece.top) continue;
-    const free = before.left + leastWidth(before.text, scale);
-    if (free <= piece.left) continue;
-    piece.width -= free - piece.left;
-    piece.left = free;
-  }
+  for (const { left, right, top } of rows)
+    spread(
+      pieces.filter((piece) => piece.top === top),
+      { left, right },
+      scale,
+    );
   return pieces;
+}
+
+/**
+ * Moves the words in one row apart where they would lie on each other: later ones to the right, and
+ * back to the left where the row ends.
+ */
+function spread(
+  row: LyricPiece[],
+  { left, right }: Pick<LyricRow, "left" | "right">,
+  scale: number,
+) {
+  const ends = row.map((piece) => piece.left + piece.width);
+  for (const [i, piece] of row.entries()) {
+    const before = row[i - 1];
+    if (before) piece.left = Math.max(piece.left, before.left + leastWidth(before.text, scale));
+  }
+  let limit = right;
+  for (const piece of row.toReversed()) {
+    piece.left = Math.max(left, Math.min(piece.left, limit - leastWidth(piece.text, scale)));
+    limit = piece.left;
+  }
+  for (const [i, piece] of row.entries()) {
+    const end = Math.max(ends[i]!, piece.left + leastWidth(piece.text, scale));
+    piece.width = Math.min(end, row[i + 1]?.left ?? right) - piece.left;
+  }
 }
 
 /** One choice for each account: it lets the server tell LRCLIB what somebody is playing. */
