@@ -428,7 +428,8 @@ test("neither questions, answers nor song texts reach the log", async () => {
     answer(coaching({ text: "private second answer" })),
   );
   await ask({ message: "private question" });
-  const log = harness.logs.join("\n");
+  // Without the time, which can contain "6:1" as well.
+  const log = harness.logs.join("\n").replaceAll(/"time":"[^"]+"/g, "");
   expect(log).toContain('"purpose":"coach"');
   for (const secret of ["private", "Porch Light", SERVER_KEY, "6:1"])
     expect(log).not.toContain(secret);
