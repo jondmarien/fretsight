@@ -67,7 +67,10 @@ def describe_device(device: str) -> str:
         return device
     import torch
 
-    return f"cuda ({torch.cuda.get_device_name()})"
+    try:
+        return f"cuda ({torch.cuda.get_device_name()})"
+    except RuntimeError:  # The driver is there but does not start. `run_on_device` handles that.
+        return "cuda"
 
 
 def run_on_device[T](device: str, work: Callable[[str], T], *, task: str) -> tuple[T, str]:
