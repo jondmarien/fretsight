@@ -1,4 +1,3 @@
-/* oxlint-disable -- one-off script for the launch video, not part of the app */
 // Opens the running app (scratch server, fixture mode) for filming.
 import { createRequire } from "node:module";
 import { existsSync, readFileSync } from "node:fs";
