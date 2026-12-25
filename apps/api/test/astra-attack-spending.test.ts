@@ -37,7 +37,7 @@ const question = { revision: 1, arrangement: "original", message: "Hi", history:
 const ask = (client: Client, id: string, range: object | null = { startBar: 1, endBar: 3 }) =>
   client.json("POST", `/api/songs/${id}/coach`, { ...question, range });
 const coaching = (bars: object[] = []) =>
-  answer({ text: "Hello.", summary: null, bars, chords: [] });
+  answer({ onTopic: true, text: "Hello.", summary: null, bars, chords: [] });
 /** Impossible to play, so it is sent back for a correction. */
 const badBar = { bar: 2, beats: ["0+4 6:1 1:9"] };
 

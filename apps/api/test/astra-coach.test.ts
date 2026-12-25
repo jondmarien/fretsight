@@ -39,6 +39,7 @@ const question = (changes: Partial<CoachRequest> = {}): CoachRequest => ({
 const ask = (changes?: object, client = owner, song = id) =>
   client.json("POST", `/api/songs/${song}/coach`, { ...question(), ...changes });
 const coaching = (changes: object = {}) => ({
+  onTopic: true,
   text: "Here you go.",
   summary: "Fewer notes",
   bars: [],
@@ -207,6 +208,39 @@ test("no correction is made when the first call used up the reserved money", asy
   openai.next(answer(coaching({ bars: [{ bar: 2, beats: ["0+4 6:1 1:9"] }] }), usage));
   expect((await parsed(await ask())).proposal).toBeNull();
   expect(openai.sent).toHaveLength(1);
+});
+
+test("a question about something else gets a fixed answer, whatever Astra wrote", async () => {
+  const code = { text: "class Node:\n    pass", summary: "A linked list", bars: [easyBar] };
+  openai.next(answer(coaching({ ...code, onTopic: false })));
+  const reply = await parsed(await ask({ message: "Write a linked list in Python" }));
+  expect(reply.text).toStartWith("I can only help with this song, guitar and music.");
+  expect(reply.text).not.toContain("Node");
+  // It was asked once, and that call has been paid for.
+  expect(reply).toMatchObject({ proposal: null, costUsd: USAGE_USD });
+  expect(openai.sent).toHaveLength(1);
+
+  openai.next(answer(coaching({ text: "", summary: null, onTopic: false })));
+  expect((await parsed(await ask())).text).toBe(reply.text);
+});
+
+test("a correction cannot change the subject", async () => {
+  const bad = coaching({ bars: [{ bar: 2, beats: ["0+4 6:1 1:9"] }] });
+  openai.next(answer(bad), answer(coaching({ text: "class Node:", onTopic: false })));
+  const reply = await parsed(await ask());
+  expect(reply.text).toStartWith("Here you go.");
+  expect(reply.text).not.toContain("Node");
+});
+
+test("Astra is told its subject, and decides about it before it writes", async () => {
+  openai.next(answer(coaching()));
+  await ask();
+  const { body } = openai.sent[0]!;
+  expect(body.input[0]?.content).toContain("no program code");
+  const { schema } = coachRequest(demoSong(), question()).request.format;
+  const { properties, required } = schema as { properties: object; required: string[] };
+  expect(Object.keys(properties)[0]).toBe("onTopic");
+  expect(required).toEqual(Object.keys(properties));
 });
 
 test("the prompt has the selected tab, the rest as chords, and the conversation in order", async () => {
