@@ -8,4 +8,4 @@ export * from "./sync.ts";
 export * from "./locate-note.ts";
 export * from "./share.ts";
 export * from "./playable.ts";
-export { voicings } from "./voicings.ts";
+export { usualVoicing, voicings } from "./voicings.ts";

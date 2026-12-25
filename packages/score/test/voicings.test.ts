@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { shapeMatches, TUNING_PRESETS, voicings } from "../src/index.ts";
+import { shapeMatches, TUNING_PRESETS, usualVoicing, voicings } from "../src/index.ts";
 
 const standard = TUNING_PRESETS.find(({ id }) => id === "standard")!;
 /** The way players write a shape: string 6 first. */
@@ -32,3 +32,24 @@ test.each(["C", "F#", "A#m", "Fmaj7", "F#/A#", "C#m7b5", "E5", "Dsus4", "Bdim7"]
     expect(voicings(symbol, standard, 0).length).toBeGreaterThan(1);
   },
 );
+
+test.each([
+  "x32010",
+  "320003",
+  "xx0232",
+  "x02220",
+  "022100",
+  "133211",
+  "x24432",
+  "244222",
+  "x20202",
+])("the usual shape is the one from the chord book: %s", (book) => {
+  const names = ["C", "G", "D", "A", "E", "F", "Bm", "F#m", "Bm7"];
+  const usual = names.map((name) =>
+    [...(usualVoicing(name, standard, 0) ?? [])]
+      .reverse()
+      .map((fret) => fret ?? "x")
+      .join(""),
+  );
+  expect(usual).toContain(book);
+});

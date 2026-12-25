@@ -1,4 +1,4 @@
-import { applyEdits } from "@fretsight/score";
+import { applyEdits, shapeMatches } from "@fretsight/score";
 import { describe, expect, test } from "bun:test";
 import {
   beatsUntil,
@@ -89,10 +89,18 @@ describe("chord shapes", () => {
     expect(edited?.shape).toBeNull();
     expect(edited && shapeFor(song, edited)).toEqual(other?.shape ?? null);
   });
-  test("an unknown chord has no diagram instead of a wrong one", () => {
+  test("a chord that is new to the song gets the usual shape for its tuning and capo", () => {
     const song = applyEdits(demoSong(), [{ type: "setChord", chordId: "c-1", symbol: "Cm7b5" }]);
-    const edited = song.chords.find((c) => c.id === "c-1");
-    expect(edited && shapeFor(song, edited)).toBeNull();
+    const edited = song.chords.find((c) => c.id === "c-1")!;
+    const shape = shapeFor(song, edited);
+    expect(edited.shape).toBeNull();
+    expect(shape && shapeMatches(shape, "Cm7b5", song.tuning, song.capo)).toBe(true);
+  });
+  test("an unknown chord and a rest have no diagram instead of a wrong one", () => {
+    const song = demoSong();
+    const chord = { ...song.chords[0]!, shape: null };
+    expect(shapeFor(song, { ...chord, symbol: "Czz" })).toBeNull();
+    expect(shapeFor(song, { ...chord, symbol: "N.C." })).toBeNull();
   });
   test("open shapes start at the nut, high ones at their lowest fret", () => {
     expect(fingeringOf([3, 0, 0, 0, 2, 3])).toEqual({
