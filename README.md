@@ -22,7 +22,7 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 [![Platforms](https://img.shields.io/badge/runs_on-Windows_%C2%B7_Linux_%C2%B7_Apple_Silicon-2b6cb0)](#-quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [Backups](#-backups) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
+[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Practising](#-practising) · [Tuner](#-tuner) · [Backups](#-backups) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
 
 </div>
 
@@ -36,6 +36,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - 🤚 **Chords your hand likes.** Show the finger placement of every chord in the song. If one is too hard, pick another shape of the same chord. It is marked as yours, and the song stays as it is.
 - 🎤 **Lyrics in time.** The words stand between the lines of the tab, each line under the beat it is sung on, and the word being sung is marked.
 - 🎧 **Real play-along.** Switch between the original, the version without vocals, and the version without guitar, without losing your place. Slow it down, or type the tempo you want: the page always shows what you hear and how far it is from the song, like `72 BPM (−24)`. Loop a section, set the volume, add a count-in or a metronome.
+- 🔁 **Practice that remembers.** Save the bars you work on, let the loop speed itself up, open the song where you stopped, and see which days you played.
 - 🎚️ **Any six-string tuning.** Standard, Drop D, DADGAD, open tunings, or your own. Change the tuning or capo and the tab is fingered again to fit. The built-in tuner gets your guitar there.
 - 💬 **A coach that rewrites the tab for you.** Say "make this easier" or "turn these bars into Travis picking". It writes new notes into the tab, shows and plays them as a preview, and you keep them or not.
 - ✏️ **Everything is editable.** Fix a chord, move a note to another string, nudge the sync. Share a read-only link that shows the music and never the audio.
@@ -55,6 +56,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - [Lyrics](#-lyrics)
 - [Finger placements and other shapes](#-finger-placements-and-other-shapes)
 - [YouTube links](#-youtube-links)
+- [Practising](#-practising)
 - [Tuner](#-tuner)
 - [Backups](#-backups)
 - [Non-negotiables](#-non-negotiables)
@@ -318,6 +320,19 @@ When YouTube refuses, Fretsight can try once more with the YouTube sign-in of th
 - **Nothing is stored or logged.** `yt-dlp` reads the cookies itself, for that one download.
 - **More than one Firefox profile?** Then `yt-dlp` takes the one used last, which may be the wrong account. Name the right one: `YTDLP_COOKIES_FROM_BROWSER=firefox:abcd1234.spare`. The names are on the `about:profiles` page, as the last part of "Root Directory".
 - **Not in Docker,** which cannot see your browser. Other browsers are not supported, because `yt-dlp` often cannot read them on Windows.
+
+## 🔁 Practising
+
+Switch on **Loop**, and the bar above the player has everything for the part you are learning:
+
+- **Save loop** keeps those bars with a name, on all your devices.
+- **Speed trainer** changes the speed for you while your hands stay on the guitar. **Speed up** goes from, say, 60% to 100% in small steps. **Slow and fast** takes turns between two speeds. Set how many rounds each speed gets. With **Count-in** on, you hear each new tempo first.
+- **It opens where you stopped,** with that loop and speed. **Start over** takes you back to the beginning.
+- **Your practice,** linked above your songs, shows how long you played on each of the last 28 days, and which songs.
+
+Which way of speeding up is better? A [study with 60 students](https://doi.org/10.2307/3345868) found no significant difference between a steady increase, taking turns, and full speed from the start. So pick the one you like.
+
+There are no streaks, on purpose. A day off is not a failure.
 
 ## 🎯 Tuner
 

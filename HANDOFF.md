@@ -45,6 +45,12 @@ Jon likes the result but has not checked it note by note. Do these with Jon and 
 
 Any change to `music/` must be scored on GuitarSet before and after. Last result, 60 takes without Astra: notes F1 0.862, chord root 0.833, same string 0.619, standard without capo 0.733. The note model changed on 2026-12-25 from Basic Pitch to guitar-gaps ([why](docs/research/2026-12-24-stack.md)). Unneeded capos went up with it, from 14 to 16 of 60 takes. Astra has not been measured with the new model, and the songs in this list were made with the old one.
 
+## Practice tools
+- [Design](docs/superpowers/specs/2026-12-25-practice-tools-design.md). Loops, the last place and playing time are on the server, so they are in the backup.
+- The trainer is in `player.ts`: a loop played to its end is one round. The speeds are pure, in `trainer.ts`.
+- `PracticeSession` lives above the player, because new audio files mean a new player. It reads the place before the old one is destroyed.
+- Not tried yet with a real guitar, on a real phone, or with a YouTube video.
+
 ## Tuner
 `apps/web/src/lib/tuner/`. The pitch comes from YIN, written here in about 25 lines: on 488 single notes of GuitarSet it was as close as the `pitchy` library, so there is no new dependency. GuitarTuna's own method is not public. It has only been tried with recordings and made-up tones, not yet with a real guitar in front of a microphone.
 
