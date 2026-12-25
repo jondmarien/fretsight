@@ -121,10 +121,13 @@
     background: var(--now);
     color: var(--on-now);
   }
-  /* Takes the room beside the diagram, and the name inside is never larger than that. */
+  /*
+   * Takes the room beside the diagram, and the name inside is never larger than that. Where there is
+   * little room the name keeps at least 1rem type and the diagram gets smaller.
+   */
   .now-name {
     display: grid;
-    min-width: 0;
+    min-width: min(100%, calc(var(--width, 1) * 1rem));
     flex: 1;
     container-type: inline-size;
   }
@@ -132,8 +135,8 @@
     font-size: min(1em, 100cqw / var(--width));
   }
   .now-diagram {
+    min-width: 0;
     height: 8.25rem;
-    flex-shrink: 0;
   }
   .now-empty {
     color: var(--ink-soft);
@@ -237,8 +240,11 @@
   }
   .chart-chord {
     display: grid;
-    /* However short the chord, its name keeps at least 0.875rem type, plus the padding. */
-    min-width: calc(var(--width, 1) * 0.875rem + 0.875rem);
+    /*
+     * However short the chord, its name keeps at least 0.875rem type, plus the padding. Only a name
+     * that is too long for a whole bar gets smaller.
+     */
+    min-width: min(100%, calc(var(--width, 1) * 0.875rem + 0.875rem));
     flex: var(--beats, 1) 1 0;
     place-items: center start;
     padding: 0 0.375rem 0 0.5rem;
@@ -776,6 +782,10 @@
 
   /* Small phones. Everything a notch narrower, so that nothing needs a line more. */
   @media (max-width: 23.9375rem) {
+    /* No room for both, and the name is what to get ready for. */
+    .now-next .now-diagram {
+      display: none;
+    }
     .transport-step,
     .speed > .btn {
       width: 2.5rem;
