@@ -32,13 +32,15 @@ export interface HarnessOptions {
     Pick<AppDeps, "fetcher" | "openAiFetcher" | "leasePollMs" | "uploadTimeouts" | "clientAddress">
   >;
   unlink?: (path: string) => Promise<void>;
+  /** Uses this data folder, with its database on disk, and leaves it there. */
+  dataDir?: string;
 }
 
 /** The whole app on an in-memory database and a temporary media folder, with a clock tests can move. */
-export async function createHarness({ config, deps, unlink }: HarnessOptions = {}) {
-  const folder = await mkdtemp(join(tmpdir(), "fretsight-api-"));
+export async function createHarness({ config, deps, unlink, dataDir }: HarnessOptions = {}) {
+  const folder = dataDir ?? (await mkdtemp(join(tmpdir(), "fretsight-api-")));
   const media = join(folder, "media");
-  const database = openDatabase(":memory:");
+  const database = openDatabase(dataDir ? join(dataDir, "fretsight.db") : ":memory:");
   runMigrations(database.db);
   const { db } = database;
 
@@ -122,7 +124,8 @@ export async function createHarness({ config, deps, unlink }: HarnessOptions = {
     async [Symbol.asyncDispose](): Promise<void> {
       signal.close();
       database.close();
-      await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      if (!dataDir)
+        await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     },
   };
 }

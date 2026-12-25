@@ -57,7 +57,7 @@ Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Mo
 3. Triplets, then hammer-ons, slides and bends.
 
 ## Working on Jon's PC
-- **`data/` and `.env` are Jon's real account, songs and secrets.** Never delete, overwrite, print or commit them. Database changes need a migration that keeps the data.
+- **`data/`, `backups/` and `.env` are Jon's real account, songs and secrets.** Never delete, overwrite, print or commit them. Run `bun scripts/backup.ts` before anything that touches `data/`. Database changes need a migration that keeps the data.
 - **Do not run `setup.ts --fixture` there.** It switches Jon's own app to the demo song. The browser tests start their own server on port 8799 with their own data, so they can run beside the real app.
 - Checks, from the project folder:
 

@@ -194,6 +194,70 @@ test("a forgotten password can be reset from the command line, which signs out e
   });
 }, 60_000);
 
+test("a backup is made while the server runs, and restored only once it has stopped", async () => {
+  await withFolder(async (folder) => {
+    const env = { DATA_DIR: join(folder, "data") };
+    const cli = async (...args: string[]) => {
+      const child = run("cli.ts", args, env);
+      const [code, out, errors] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+      return { code, out: out.trim(), errors };
+    };
+    expect(await cli("backup", join(folder, "backups"))).toMatchObject({ code: 1, out: "" });
+    await cli("invite");
+
+    const port = await freePort();
+    const origin = `http://127.0.0.1:${port}`;
+    const server = run("main.ts", [], {
+      ...secrets,
+      ...env,
+      PORT: String(port),
+      HOST: "127.0.0.1",
+    });
+    let backup: string;
+    try {
+      await untilHealthy(origin);
+      const made = await cli("backup", join(folder, "backups"));
+      expect(made.code).toBe(0);
+      backup = made.out;
+      expect(made.errors).toContain("0 accounts, 0 songs, 0 audio files");
+      const refused = await cli("restore", backup);
+      expect(refused.code).toBe(1);
+      expect(refused.errors).toContain("still running");
+      expect((await fetch(`${origin}/healthz`)).ok).toBe(true);
+    } finally {
+      server.kill();
+      await server.exited;
+    }
+    await cli("invite");
+    const invites = (): number => {
+      const { db, close } = openDatabase(join(env.DATA_DIR, "fretsight.db"));
+      try {
+        return db.select().from(schema.invite).all().length;
+      } finally {
+        close();
+      }
+    };
+    expect(invites()).toBe(2);
+    const restored = await cli("restore", backup);
+    expect(restored.errors).toContain("before-restore-");
+    expect(restored.code).toBe(0);
+    expect(invites()).toBe(1);
+    for (const wrong of [
+      ["backup"],
+      ["restore"],
+      ["backup", "a", "b"],
+      ["backup", "--no-audio"],
+      ["backup", "a", "--quiet"],
+      ["restore", "a", "--no-audio"],
+    ])
+      expect((await cli(...wrong)).code).toBe(2);
+  });
+}, 90_000);
+
 test("an unknown command prints the usage", async () => {
   const cli = run("cli.ts", ["frobnicate"], {});
   expect(await cli.exited).toBe(2);

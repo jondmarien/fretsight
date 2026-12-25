@@ -52,6 +52,13 @@ e2e          Playwright, run on the Bun runtime against API + web + fixture work
 `queued -> processing -> ready`, or `failed`, or `needs_audio` (YouTube with yt-dlp off or blocked).
 Media expires after `MEDIA_TTL_HOURS` (default 168), except for the admin and users the admin switched on: their songs have no expiry date. The admin sees how much audio everybody has and can delete the audio of a single song; its owner is told. Everybody but the admin can have `MAX_AUDIO_MB_PER_USER` (default 1024) of audio; above it new audio is refused and nothing is deleted. The analysis stays; attaching audio again rebuilds the stems only.
 
+## Backups
+`cli.ts backup` and `restore` (`apps/api/src/backup.ts`). A backup is a folder with the database, the audio and `backup.json`, a list with checksums.
+- The database is copied with `VACUUM INTO`, before the audio, so it can be made while the server runs. Sign-ins are left out.
+- A restore copies and checks everything inside the data folder first, then only changes names. The old data is moved aside, never deleted.
+- SQLite refuses to leave WAL mode while anybody else has the database open. That is how a running server is noticed.
+- Expiry dates move by the age of the backup. Otherwise the sweeper would delete old audio within a minute.
+
 ## Jobs
 
 Kinds: `analyze` (full), `separate` (stems only, for a ready song), `rearrange` (new tuning, capo or transpose; no audio).
