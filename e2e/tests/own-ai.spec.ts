@@ -88,7 +88,7 @@ test("the coach answers through an own AI, and no money is mentioned", async ({
     onTopic: true,
     text: "Strum it once and let it ring.",
     summary: "One slow strum.",
-    bars: [{ bar: 1, beats: ["0+16 down 3:0 2:0 1:0"] }],
+    bars: [{ bar: 2, beats: ["0+16 down 3:0 2:0 1:0"] }],
     chords: [],
   }));
   try {
@@ -102,7 +102,7 @@ test("the coach answers through an own AI, and no money is mentioned", async ({
     await scoreReady(page);
     if (!(await page.getByTestId("coach").isVisible()))
       await page.getByTestId("toggle-coach").click();
-    await page.getByTestId("coach-input").fill("Make the first bar very easy");
+    await page.getByTestId("coach-input").fill("Make the second bar very easy");
     await page.getByTestId("coach-ask").click();
     await expect(page.getByTestId("coach-answer")).toHaveText("Strum it once and let it ring.");
     await expect(page.getByTestId("proposal-preview")).toBeVisible();

@@ -93,8 +93,9 @@ export function OwnAiFacts() {
           <dt>If it does not answer</dt>
           <dd>
             Most of these programs only listen to their own computer. If Plucksight runs in Docker
-            or on another machine, allow others in. For Ollama that is OLLAMA_HOST=0.0.0.0, and in
-            LM Studio the switch "Serve on Local Network". Your firewall has to allow it too.
+            or on another machine, allow others in. In the settings of the Ollama app that is
+            "Expose Ollama to the network", or OLLAMA_HOST=0.0.0.0 without the app. In LM Studio it
+            is "Serve on Local Network". Your firewall has to allow it too.
           </dd>
         </div>
         <div>

@@ -27,8 +27,19 @@ describe("a test of the connection", () => {
     const { tone, message } = testResult({ ...fine, contextTokens: 4096 }, "small:4b");
     expect(tone).toBe("bad");
     expect(message).toContain("4,096");
-    expect(message).toContain("OLLAMA_CONTEXT_LENGTH=8192");
+    // The app of Ollama overrules the variable, so its own setting comes first.
+    expect(message).toMatch(/Context length.*8k.*OLLAMA_CONTEXT_LENGTH=8192/);
     expect(testResult({ ...fine, contextTokens: 8192 }, "small:4b").tone).toBe("good");
+  });
+
+  test("never advises the room that the model has already", () => {
+    const { message } = testResult({ ...fine, problem: "endpoint_context" }, "small:4b");
+    expect(message).toContain("16,384");
+  });
+
+  test("names the firewall, because nothing else tells a silent computer from a missing one", () => {
+    const { message } = testResult({ ...fine, problem: "endpoint_unreachable" }, "small:4b");
+    expect(message).toContain("firewall");
   });
 
   test("names the problem", () => {
