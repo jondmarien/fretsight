@@ -4,8 +4,10 @@
    * Wide: chords left, tab right. Narrow: chord strip on top, then tab or chart.
    */
   .workspace {
+    /* Holds the labels for screen readers, which would otherwise make the page itself scroll. */
+    position: relative;
     display: grid;
-    height: 100dvh;
+    height: calc(100dvh - var(--demo-bar, 0px));
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     overflow: hidden;

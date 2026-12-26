@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "bun --bun vite",
     "build": "bun --bun vite build",
+    "build:demo": "vite build --mode demo --outDir dist-demo",
     "preview": "bun --bun vite preview"
   },
   "dependencies": {

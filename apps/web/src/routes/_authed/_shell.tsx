@@ -5,6 +5,7 @@ import { SettingsIcon, TuningIcon } from "../../components/ui/icons.tsx";
 import { Problem } from "../../components/ui/screens.tsx";
 import { ThemeButton } from "../../components/ui/theme-button.tsx";
 import { sessionQuery, signOut } from "../../lib/auth.ts";
+import { DEMO } from "../../lib/demo.ts";
 
 export const Route = createFileRoute("/_authed/_shell")({ component: ShellLayout });
 
@@ -48,26 +49,30 @@ function ShellLayout() {
           </span>
           <span className="max-sm:sr-only">Tuner</span>
         </Link>
-        <Link
-          to="/settings"
-          className="btn btn-quiet max-sm:px-2.5"
-          title="Settings"
-          data-testid="nav-settings"
-        >
-          <span className="sm:hidden">
-            <SettingsIcon />
-          </span>
-          <span className="max-sm:sr-only">Settings</span>
-        </Link>
-        <button
-          type="button"
-          className="btn btn-quiet max-sm:px-2.5"
-          disabled={leave.isPending}
-          onClick={() => leave.mutate()}
-          data-testid="sign-out"
-        >
-          Sign out
-        </button>
+        {DEMO ? null : (
+          <>
+            <Link
+              to="/settings"
+              className="btn btn-quiet max-sm:px-2.5"
+              title="Settings"
+              data-testid="nav-settings"
+            >
+              <span className="sm:hidden">
+                <SettingsIcon />
+              </span>
+              <span className="max-sm:sr-only">Settings</span>
+            </Link>
+            <button
+              type="button"
+              className="btn btn-quiet max-sm:px-2.5"
+              disabled={leave.isPending}
+              onClick={() => leave.mutate()}
+              data-testid="sign-out"
+            >
+              Sign out
+            </button>
+          </>
+        )}
         <ThemeButton />
         {leave.error ? (
           <div className="basis-full">

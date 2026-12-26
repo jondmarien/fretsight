@@ -30,6 +30,7 @@ const FAILURES: Record<FailureCode, string> = {
   astra_failed: "Plucky did not give a usable answer. Try again.",
   internal: "Something broke on the server.",
   offline: "The server cannot be reached. Check your connection.",
+  demo_only: "This demo cannot do that. Your own copy of Plucksight can.",
   unexpected: "The server sent an answer we do not understand. Reload the page.",
 };
 

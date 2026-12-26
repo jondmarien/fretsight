@@ -1,7 +1,10 @@
 import { ApiErrorSchema, type ErrorCode } from "@fretsight/schema";
 
-/** `offline`: the request never got an answer. `unexpected`: the answer made no sense. */
-export type FailureCode = ErrorCode | "offline" | "unexpected";
+/**
+ * `offline`: the request never got an answer. `unexpected`: the answer made no sense. `demo_only`: the
+ * demo has no server that could do it.
+ */
+export type FailureCode = ErrorCode | "offline" | "unexpected" | "demo_only";
 
 export class RequestError extends Error {
   readonly code: FailureCode;

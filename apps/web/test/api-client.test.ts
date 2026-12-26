@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createApi, type Fetch } from "../src/lib/api/client.ts";
+import { createApi } from "../src/lib/api/client.ts";
 import { RequestError } from "../src/lib/api/errors.ts";
+import type { Fetch } from "../src/lib/api/transport.ts";
 import { demoSong } from "./demo-song.ts";
 
 const detail = {

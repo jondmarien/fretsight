@@ -5,7 +5,8 @@
   "type": "module",
   "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
-    "test": "bun --bun playwright test"
+    "test": "bun --bun playwright test",
+    "test:demo": "bun --bun playwright test --config demo.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"
