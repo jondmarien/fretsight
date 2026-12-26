@@ -2,6 +2,7 @@ import * as alphaTab from "@coderline/alphatab";
 import type { FlatSyncPoint } from "@fretsight/score";
 import type { BarRange } from "../player/loop.ts";
 import { renderHints } from "./first-change.ts";
+import { FONT_DIRECTORY } from "./font.ts";
 import type { LyricFit, LyricRow, Spot } from "./lyrics.ts";
 
 /** What the score follows. Our `Player` fits. */
@@ -354,7 +355,7 @@ function settingsFor({
   scrollElement,
 }: ScoreViewOptions): alphaTab.json.SettingsJson {
   return {
-    core: { fontDirectory: `${import.meta.env.BASE_URL}font/`, includeNoteBounds: true },
+    core: { fontDirectory: FONT_DIRECTORY, includeNoteBounds: true },
     display: {
       scale,
       padding: [...PADDING],
