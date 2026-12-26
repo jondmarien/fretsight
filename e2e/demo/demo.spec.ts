@@ -59,6 +59,24 @@ test("an edit works, and a new visit starts afresh", async ({ page }) => {
   await expect(page.getByTestId("song-title")).toHaveText("Porch Light");
 });
 
+test("what the browser itself keeps is forgotten too, but not light or dark", async ({ page }) => {
+  await openSong(page);
+  await page.getByTestId("other-shapes").click();
+  await page.getByTestId("shapes-dialog").getByTestId("shape-card").nth(1).click();
+  await page.keyboard.press("Escape");
+  const kept = () => page.evaluate(() => Object.keys(localStorage).toSorted());
+  await page.evaluate(() => localStorage.setItem("fretsight-theme", "dark"));
+  expect((await kept()).length).toBeGreaterThan(1);
+  await page.reload();
+  await expect(page.getByTestId("play")).toBeEnabled();
+  expect(await kept()).toEqual(["fretsight-theme"]);
+  await page.getByTestId("other-shapes").click();
+  await expect(page.getByTestId("shapes-dialog").getByTestId("shape-card").first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
 test("the bar on top leaves the whole player on the screen", async ({ page }) => {
   for (const size of [
     { width: 1280, height: 800 },

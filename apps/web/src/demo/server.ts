@@ -74,6 +74,21 @@ let practice: Practice = { loops: [], place: null };
 /** Time played on each day, in case somebody plays past midnight. */
 const played = new Map<string, number>();
 
+/**
+ * Chord shapes, the speed trainer and the like are kept by the browser and not by a server, so they
+ * would still be there on the next visit. Only light or dark stays. This file is loaded with the first
+ * question, before any of them is read.
+ */
+function forgetLastVisit(): void {
+  try {
+    const keys = Object.keys(localStorage).filter((key) => key !== "fretsight-theme");
+    for (const key of keys) localStorage.removeItem(key);
+  } catch {
+    // Storage can be blocked, and then nothing was kept either.
+  }
+}
+forgetLastVisit();
+
 const refuse = (): never => {
   throw new RequestError("demo_only", 0, "Not in the demo");
 };
