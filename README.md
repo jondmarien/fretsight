@@ -141,7 +141,7 @@ The worker only needs an address and a token. It can sit on the same PC, or on a
 ### Path 1: Docker, the quickest (CPU only)
 
 > [!IMPORTANT]
-> **This path never uses a graphics card,** also when you have one. For a GPU, take [path 2](#path-2-without-docker-gpu-accelerated).
+> **This path never uses a graphics card,** even when you have one. For a GPU, take [path 2](#path-2-without-docker-gpu-accelerated).
 
 You need [Docker](https://docs.docker.com/get-started/get-docker/), and nothing else. The same commands work on Windows (in PowerShell), Linux and Mac:
 
