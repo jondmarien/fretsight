@@ -138,6 +138,28 @@ The worker only needs an address and a token. It can sit on the same PC, or on a
 
 ## 🚀 Quick start
 
+### Path 1: Docker, the quickest
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/), and nothing else. The same commands work on Windows (in PowerShell), Linux and Mac:
+
+```bash
+mkdir plucksight
+cd plucksight
+docker run --rm --user root -v "${PWD}:/out" ghcr.io/jondmarien/plucksight plucksight setup /out
+docker compose up -d
+docker compose exec app plucksight invite
+```
+
+The third line writes two files into the folder: `compose.yaml`, and `.env` with new secrets. The last one prints a one-time invite code. Open <http://localhost:8787> and sign up with it. The first account is the admin and can invite others from the app.
+
+- **It downloads about 1.3 GB,** because of PyTorch, and the models with the first song.
+- **Update:** `docker compose pull`, then `docker compose up -d`. Make a [backup](#-backups) first.
+- **Settings** go into `.env`. [This file](.env.example) has all of them.
+- **It uses the processor.** For an NVIDIA card, or on a Mac with Apple Silicon, path 2 is much faster.
+- **YouTube downloads are not in these images,** even when they are switched on. Paths 2 and 3 have them.
+
+### Path 2: without Docker
+
 You need [Bun 1.5](https://bun.sh), [uv](https://docs.astral.sh/uv/) and [ffmpeg](https://ffmpeg.org). On Windows:
 
 ```powershell
@@ -146,23 +168,21 @@ winget install --id astral-sh.uv -e
 winget install --id Gyan.FFmpeg -e
 ```
 
-### Path 1: run it on your computer
-
-The same commands work on Windows, Linux and Apple Silicon.
+The same commands work on Windows, Linux and Apple Silicon:
 
 ```bash
-git clone https://github.com/jondmarien/fretsight
-cd fretsight
+git clone https://github.com/jondmarien/Plucksight
+cd Plucksight
 bun scripts/setup.ts     # installs everything, writes .env with new secrets
 bun scripts/invite.ts    # prints a one-time invite code for your account
 bun scripts/start.ts     # starts the app on http://localhost:8787
 ```
 
-Open the address and sign up with the code. The first account is the admin and can invite others from the app. Setup picks the NVIDIA build when it finds a driver, and the CPU build otherwise. Force one with `--cuda` or `--cpu`. The first song also downloads the models, once.
+Setup picks the NVIDIA build when it finds a driver, and the CPU build otherwise. Force one with `--cuda` or `--cpu`. The first song also downloads the models, once.
 
-### Path 2: Docker Compose
+### Path 3: build the Docker images yourself
 
-Needs only Docker. Copy the settings file and put a different random value, at least 32 characters long, in each of the three secrets (`openssl rand -hex 32` makes one):
+In a clone of this repository, copy the settings file and put a different random value, at least 32 characters long, in each of the three secrets (`openssl rand -hex 32` makes one):
 
 ```bash
 cp .env.example .env
@@ -173,12 +193,12 @@ docker compose up --build -d
 ```
 
 ```bash
-docker compose exec app bun apps/api/src/cli.ts invite
+docker compose exec app plucksight invite
 ```
 
-For an NVIDIA GPU, set `DEVICE=cuda` in `.env` and use `docker compose -f compose.yaml -f compose.gpu.yaml` instead. The worker image is large, about 1.3 GB to download for the CPU version, because of PyTorch.
+For an NVIDIA GPU, set `DEVICE=cuda` in `.env` and use `docker compose -f compose.yaml -f compose.gpu.yaml` instead.
 
-### Path 3: work on the code
+### Path 4: work on the code
 
 ```bash
 bun scripts/setup.ts --fixture     # no ML downloads
@@ -546,7 +566,6 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
 
 - [ ] **A demo to try in the browser,** with the demo song. No account and no uploads.
-- [ ] **A quicker install,** with ready-made Docker images.
 - [ ] **Desktop app.** One download that installs the rest itself. The plan is [here](docs/superpowers/plans/2026-12-24-web-mvp.md).
 - [ ] **Triplets, hammer-ons, slides and bends.** Rhythm is written in sixteenths, and playing techniques are not detected yet.
 - [ ] **Accuracy with a full band,** measured and improved.

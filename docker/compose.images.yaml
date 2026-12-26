@@ -1,0 +1,51 @@
+# Plucksight from ready-made images. `setup` puts this file next to a .env with your secrets.
+# Update:    docker compose pull, then docker compose up -d
+# Settings:  add them to .env, see https://github.com/jondmarien/Plucksight/blob/main/.env.example
+
+# The app's old name. Docker names the volume after it, so with a new one all songs would seem gone.
+name: fretsight
+
+services:
+  app:
+    image: ghcr.io/jondmarien/plucksight:${PLUCKSIGHT_VERSION:-latest}
+    restart: unless-stopped
+    ports: ["127.0.0.1:${PORT:-8787}:8787"]
+    environment:
+      AUTH_SECRET: ${AUTH_SECRET:?is missing in .env}
+      WORKER_TOKEN: ${WORKER_TOKEN:?is missing in .env}
+      SECRETS_KEY: ${SECRETS_KEY:?is missing in .env}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${PORT:-8787}}
+      PUBLIC_SERVER: ${PUBLIC_SERVER:-false}
+      YTDLP_ENABLED: ${YTDLP_ENABLED:-false}
+      LYRICS_ENABLED: ${LYRICS_ENABLED:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-200}
+      MAX_DURATION_MIN: ${MAX_DURATION_MIN:-15}
+      MEDIA_TTL_HOURS: ${MEDIA_TTL_HOURS:-168}
+      MAX_AUDIO_MB_PER_USER: ${MAX_AUDIO_MB_PER_USER:-1024}
+      MAX_ACTIVE_JOBS_PER_USER: ${MAX_ACTIVE_JOBS_PER_USER:-3}
+    volumes: ["data:/data"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  worker:
+    image: ghcr.io/jondmarien/plucksight-worker:${PLUCKSIGHT_VERSION:-latest}
+    restart: unless-stopped
+    depends_on: { app: { condition: service_healthy } }
+    environment:
+      API_URL: http://app:8787
+      WORKER_TOKEN: ${WORKER_TOKEN:?is missing in .env}
+      YTDLP_ENABLED: ${YTDLP_ENABLED:-false}
+      PIPELINE: ${PIPELINE:-real}
+      NOTE_TRANSCRIBER: ${NOTE_TRANSCRIBER:-guitar_gaps}
+    volumes: ["models:/models"]
+    # Untrusted media is decoded here, so the root is read-only and scratch space is capped.
+    read_only: true
+    tmpfs: ["/tmp:size=4g,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+
+volumes:
+  data:
+  models:

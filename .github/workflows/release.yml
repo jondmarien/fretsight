@@ -1,0 +1,58 @@
+# Publishes the ready-made Docker images. It runs when a version is tagged, such as v0.1.0, which also
+# happens when somebody makes a release with a new tag on GitHub.
+name: Release
+on:
+  push: { tags: ["v[0-9]+.[0-9]+.[0-9]+"] }
+permissions: { contents: read }
+concurrency: { group: release }
+defaults: { run: { shell: bash } }
+env: { REGISTRY: ghcr.io/jondmarien }
+
+jobs:
+  build:
+    name: ${{ matrix.image.name }} (${{ matrix.machine.arch }})
+    permissions: { contents: read, packages: write }
+    runs-on: ${{ matrix.machine.runner }}
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        image:
+          - { name: plucksight, file: docker/app.Dockerfile }
+          - { name: plucksight-worker, file: docker/worker.Dockerfile }
+        machine:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sign in
+        env: { TOKEN: "${{ github.token }}" }
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+      - name: Build and push
+        env:
+          {
+            IMAGE: "${{ matrix.image.name }}",
+            FILE: "${{ matrix.image.file }}",
+            ARCH: "${{ matrix.machine.arch }}",
+          }
+        run: |
+          tag="$REGISTRY/$IMAGE:${GITHUB_REF_NAME#v}-$ARCH"
+          docker build --file "$FILE" --build-arg YOUTUBE= --tag "$tag" .
+          docker push "$tag"
+
+  publish:
+    name: Publish ${{ matrix.image }}
+    needs: build
+    permissions: { packages: write }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy: { matrix: { image: [plucksight, plucksight-worker] } }
+    steps:
+      - name: Sign in
+        env: { TOKEN: "${{ github.token }}" }
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+      - name: One name for both kinds of computer
+        env: { IMAGE: "${{ matrix.image }}" }
+        run: |
+          version="$REGISTRY/$IMAGE:${GITHUB_REF_NAME#v}"
+          docker buildx imagetools create --tag "$version" --tag "$REGISTRY/$IMAGE:latest" \
+            "$version-amd64" "$version-arm64"

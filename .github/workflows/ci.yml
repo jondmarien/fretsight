@@ -99,7 +99,8 @@ jobs:
     name: Docker images
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env: { PIPELINE: fixture, OPENAI_API_KEY: "" }
+    # YOUTUBE is empty in the images we publish too.
+    env: { PIPELINE: fixture, OPENAI_API_KEY: "", YOUTUBE: "" }
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -129,5 +130,22 @@ jobs:
           grep "Restored 1 account," restore.log
           test "$(stat -c %a "./backups/$(basename "$made")")" = 700
           docker compose up --detach --wait --wait-timeout 120
+      - name: A new computer, with the commands from the README
+        run: |
+          docker compose down
+          for name in app worker; do
+            suffix=$([ "$name" = app ] || echo "-$name")
+            docker tag "fretsight-$name" "ghcr.io/jondmarien/plucksight$suffix:ci"
+          done
+          mkdir "$RUNNER_TEMP/plucksight" && cd "$RUNNER_TEMP/plucksight"
+          setup() { docker run --rm --user root -v "$PWD:/out" ghcr.io/jondmarien/plucksight:ci plucksight setup /out; }
+          setup
+          test "$(stat -c '%a %u' .env)" = "600 $(id -u)"
+          before="$(sha256sum .env)" && setup && test "$(sha256sum .env)" = "$before"
+          export PLUCKSIGHT_VERSION=ci COMPOSE_PROJECT_NAME=fresh
+          docker compose up --detach --wait --wait-timeout 120
+          bun "$GITHUB_WORKSPACE/scripts/smoke.ts" http://localhost:8787 "$(docker compose exec -T app plucksight invite)"
+          docker compose exec -T worker grep '^ffmpeg ' /usr/share/doc/SOURCES.txt
+          if docker compose exec -T worker .venv/bin/python -c "import yt_dlp"; then exit 1; fi
       - run: docker compose logs --tail 100
         if: failure()
