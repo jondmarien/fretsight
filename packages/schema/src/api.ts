@@ -125,7 +125,7 @@ export const SongDetailSchema = SongSummarySchema.extend({
 
 export const CreateYouTubeSongSchema = z.strictObject({
   url: z.string().min(1).max(500),
-  /** `UPLOAD_PROMISE.version`. Without it the answer is `promise_needed`. */
+  /** `UPLOAD_PROMISE.version`. Without it a public server answers `promise_needed`. */
   promise: z.unknown().optional(),
 });
 export const PatchSongSchema = z.strictObject({
@@ -135,6 +135,8 @@ export const PatchSongSchema = z.strictObject({
 export const RearrangeSongSchema = RearrangeRequestSchema.extend({ revision: z.int().min(0) });
 
 export const ServerConfigSchema = z.object({
+  /** Strangers can have an account, so every upload needs the promise. */
+  publicServer: z.boolean(),
   ytdlpEnabled: z.boolean(),
   /** Whether songs can show their words, which are looked up at LRCLIB. */
   lyricsEnabled: z.boolean(),

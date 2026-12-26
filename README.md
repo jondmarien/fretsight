@@ -495,7 +495,7 @@ In Docker, put `docker compose exec app` in front of it.
 <details>
 <summary><b>Can I put it behind a reverse proxy?</b></summary>
 
-Yes. Set `PUBLIC_URL` to the address people open, use HTTPS, set `TRUST_PROXY=true` so rate limits see real addresses, and allow requests to take up to 3 minutes, because the coach can think for a while. Leave YouTube downloads and lyrics off for anything public. If other people upload files, prefer Docker: it keeps the part that opens them away from your secrets.
+Yes. Set `PUBLIC_URL` to the address people open, use HTTPS, set `TRUST_PROXY=true` so rate limits see real addresses, and allow requests to take up to 3 minutes, because the coach can think for a while. If strangers can get an account, also set `PUBLIC_SERVER=true`: every upload then asks for a promise about the rights, and the server refuses to start with YouTube downloads or lyrics switched on. If other people upload files, prefer Docker: it keeps the part that opens them away from your secrets.
 </details>
 
 <details>

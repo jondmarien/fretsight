@@ -1,4 +1,4 @@
-import type { Promised, ServerConfig } from "@fretsight/schema";
+import type { ServerConfig } from "@fretsight/schema";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -6,12 +6,12 @@ import { api } from "../../lib/api/client.ts";
 import { songsQuery } from "../../lib/api/queries.ts";
 import { formatBytes } from "../../lib/format.ts";
 import { failureMessage } from "../../lib/messages.ts";
+import type { Given } from "../library/promise-check.tsx";
 
-interface Take {
+interface Take extends Given {
   file: Blob;
   title: string;
   source: "upload" | "recording";
-  promise: Promised;
 }
 
 const letGo = (): boolean => false;
@@ -31,7 +31,7 @@ export function useUpload(config: ServerConfig | undefined, onCreated: (id: stri
       return api.createFromFile(file, {
         title,
         source,
-        promise,
+        ...(promise ? { promise } : {}),
         onProgress: setProgress,
         signal: abort.current.signal,
       });

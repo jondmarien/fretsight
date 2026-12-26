@@ -86,13 +86,13 @@ function Take({ recorder, config, promise, onCreated }: NewSongProps & { recorde
               type="button"
               className="btn btn-main"
               onClick={() => {
-                const promised = promise.use();
-                if (promised)
+                const given = promise.use();
+                if (given)
                   upload.send({
                     file: mic.blob,
                     title: title.trim(),
                     source: "recording",
-                    promise: promised,
+                    ...given,
                   });
               }}
               data-testid="recording-use"

@@ -64,7 +64,6 @@ export async function upload(
   buffer = toneWav(),
 ): Promise<void> {
   await page.goto("/new");
-  await page.getByTestId("promise").check();
   await page
     .locator("input[type=file]")
     .first()

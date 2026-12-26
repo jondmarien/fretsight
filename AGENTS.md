@@ -7,7 +7,7 @@ Jon set these on 2026-12-26. They come before any feature. If a task would break
 
 1. **Always free.** No prices, paid plans, subscriptions or ads, and nothing that somebody only gets for money. Some models may only be used without making money, and the licence of this project says the same for everybody else.
 2. **Tabs are private, always.** No public library, no feed, no search over other people's songs, no public links to a tab.
-3. **A promise at every upload.** Before a song is taken, the person confirms that they have the right to use it. This is asked every time, not once. The text is `UPLOAD_PROMISE` in `packages/schema/src/promise.ts`.
+3. **A promise at every upload, on a public server.** Before a song is taken, the person confirms that they have the right to use it. This is asked every time, not once. Somebody's own server does not ask: `PUBLIC_SERVER` decides, and everything else that only a service for strangers needs belongs behind it too. The text is `UPLOAD_PROMISE` in `packages/schema/src/promise.ts`.
 4. **There is a way to complain, and it works.** One song can be removed quickly, and people who keep breaking the rules lose their account.
 5. **Never advertise with "any song", real song titles or real artists.** This goes for the README, pictures, videos, demos and posts. Show the demo song and invented lyrics.
 6. **Never use OpenAI's name or logo to advertise.** Saying plainly which service gets somebody's data is not advertising, and has to stay.

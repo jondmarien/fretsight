@@ -24,10 +24,10 @@ export function FromFile({ config, promise, onCreated }: NewSongProps) {
   }, []);
 
   const take = (file: File): void => {
-    const promised = promise.use();
-    if (!promised) return;
+    const given = promise.use();
+    if (!given) return;
     setName(file.name);
-    upload.send({ file, title: titleFromFileName(file.name), source: "upload", promise: promised });
+    upload.send({ file, title: titleFromFileName(file.name), source: "upload", ...given });
   };
 
   const minutes = config ? Math.round(config.maxDurationMs / 60_000) : null;

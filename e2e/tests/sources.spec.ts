@@ -1,6 +1,8 @@
+import type { Page } from "@playwright/test";
 import { expect, scoreReady, test, toneWav, upload } from "../helpers.ts";
 
 test("records from the microphone", async ({ player: page }) => {
+  await makePublic(page);
   await page.goto("/new");
   await page.getByTestId("record-start").click();
   await expect(page.getByTestId("recording")).toBeVisible();
@@ -34,6 +36,24 @@ test("rejects links that are not YouTube videos", async ({ player: page }) => {
   }
 });
 
+/** The test server is one for friends, and those do not ask. */
+async function makePublic(page: Page): Promise<void> {
+  await page.route(/\/api\/config$/, async (route) => {
+    const response = await route.fetch();
+    const config = (await response.json()) as object;
+    await route.fulfill({ response, json: { ...config, publicServer: true } });
+  });
+}
+
+test("a server of your own takes a song without asking for a promise", async ({ player: page }) => {
+  await page.goto("/new");
+  await expect(page.getByText("MP3, WAV, M4A")).toContainText("minutes");
+  await expect(page.getByTestId("promise")).toHaveCount(0);
+  const sent = page.waitForRequest(/\/api\/songs\/upload/);
+  await upload(page);
+  expect(new URL((await sent).url()).searchParams.has("promise")).toBe(false);
+});
+
 test("no song is taken without the promise, and it is asked again for the next one", async ({
   player: page,
 }) => {
@@ -41,6 +61,7 @@ test("no song is taken without the promise, and it is asked again for the next o
   page.on("request", (request) => {
     if (request.method() === "POST" && request.url().includes("/api/songs/")) sent++;
   });
+  await makePublic(page);
   await page.goto("/new");
   const box = page.getByTestId("promise");
   await expect(box).not.toBeChecked();
@@ -55,7 +76,13 @@ test("no song is taken without the promise, and it is asked again for the next o
   await expect(page).toHaveURL(/\/new/);
   expect([sent, pickers]).toEqual([0, 0]);
 
-  await upload(page);
+  await box.check();
+  const request = page.waitForRequest(/\/api\/songs\/upload/);
+  await page
+    .getByTestId("file-input")
+    .setInputFiles({ name: "Mine.wav", mimeType: "audio/wav", buffer: toneWav() });
+  expect(new URL((await request).url()).searchParams.get("promise")).toBe("1");
+  await page.waitForURL(/\/songs\//);
   expect(sent).toBe(1);
   await page.goto("/new");
   await expect(box).not.toBeChecked();
@@ -70,6 +97,7 @@ test("one promise is for one recording, also when that one did not work", async 
       json: { error: { code: "youtube_unavailable", message: "private" } },
     }),
   );
+  await makePublic(page);
   await page.goto("/new");
   const box = page.getByTestId("promise");
   await box.check();

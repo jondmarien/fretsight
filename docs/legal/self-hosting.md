@@ -5,7 +5,7 @@
 You may run this app for free, for yourself and for others, as long as nobody makes money with it. [The licence](../../LICENSE) has the exact words.
 
 ## Only for yourself
-You need none of the paperwork. Still:
+You need none of the paperwork, and the app does not ask for a promise at every upload. The same rules about music still hold for you:
 
 - **Use music that you may use.** Your own recordings, or songs that you got legally. That a program can open a file does not mean that you may copy it.
 - **YouTube downloads** break YouTube's terms, and courts have ruled against services that offer them. Leave them off.
@@ -24,7 +24,7 @@ You are now responsible for other people's data and for what they add.
 ## Open to the public
 Then you run a service, with duties of your own. We cannot help you with them, and the people who write this app are not responsible for your server.
 
+- Set `PUBLIC_SERVER=true` in `.env`. Then every upload asks for the promise, and the server refuses to start with YouTube downloads, lyrics or an address without https.
 - Fill in the [terms](terms.md), the [privacy policy](privacy.md) and the [copyright page](copyright.md) with **your** name and address, never ours. Have a lawyer read them.
 - Go through [the list](README.md#before-a-public-server-opens).
-- Keep YouTube downloads and lyrics off.
 - If you change the code, keep the licence, its "Required Notice" line and the [notices of others](../../apps/web/public/third-party-notices.txt).
