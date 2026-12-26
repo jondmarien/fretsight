@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EditSchema, RearrangeRequestSchema } from "./edits.ts";
+import { EndpointSchema, EndpointUrlSchema } from "./endpoint.ts";
 import { ArrangementIdSchema, SongAnalysisSchema } from "./song.ts";
 
 export const SongStatusSchema = z.enum(["queued", "processing", "ready", "failed", "needs_audio"]);
@@ -45,6 +46,13 @@ export const ErrorCodeSchema = z.enum([
   "astra_no_credit",
   "astra_over_cap",
   "astra_failed",
+  "endpoint_unreachable",
+  "endpoint_address",
+  "endpoint_key",
+  "endpoint_model",
+  "endpoint_context",
+  "endpoint_slow",
+  "endpoint_refused",
   "internal",
 ]);
 export const ApiErrorSchema = z.object({
@@ -148,12 +156,16 @@ export const ServerConfigSchema = z.object({
 });
 
 /**
- * Astra settings of the signed-in user. The key itself is write-only.
+ * Astra settings of the signed-in user. Keys are write-only.
  *
  *   GET    /api/astra                 AstraStatus
  *   PUT    /api/astra/key             SaveAstraKey -> AstraStatus (checked with a free request first)
  *   DELETE /api/astra/key             AstraStatus
  *   PATCH  /api/astra                 AstraSettings -> AstraStatus
+ *   PUT    /api/astra/endpoint        SaveEndpoint -> AstraStatus, and Plucky uses it from then on
+ *   DELETE /api/astra/endpoint        AstraStatus
+ *   POST   /api/astra/endpoint/test   TestEndpoint -> EndpointTest. Saves nothing
+ *   PUT    /api/astra/provider        AstraProvider -> AstraStatus
  *   GET    /api/users                 UserView[], admin only
  *   PATCH  /api/users/{id}            UserChange -> UserView, admin only
  *   GET    /api/storage               UserStorage[], admin only, nobody without audio
@@ -161,9 +173,9 @@ export const ServerConfigSchema = z.object({
  *   POST   /api/songs/{id}/coach      CoachRequest -> CoachReply
  */
 export const AstraStatusSchema = z.object({
-  /** Whether this user has a key. Everybody pays with their own. */
-  source: z.enum(["own", "none"]),
-  /** Last four characters of the user's own key. */
+  /** What answers this user: their own OpenAI key, their own AI, or nothing. */
+  source: z.enum(["own", "endpoint", "none"]),
+  /** Last four characters of the user's own OpenAI key, also while something else answers. */
   keyHint: z.string().length(4).nullable(),
   /** This calendar month (UTC). */
   spentUsd: z.number().min(0),
@@ -171,6 +183,8 @@ export const AstraStatusSchema = z.object({
   capUsd: z.number().min(0).nullable(),
   /** Set when the last call failed because of the key, until one succeeds. */
   problem: z.enum(["key_rejected", "no_credit", "over_cap"]).nullable(),
+  /** The user's own AI, also while something else answers. Always null on a public server. */
+  endpoint: EndpointSchema.extend({ hasKey: z.boolean() }).nullable(),
 });
 export const SaveAstraKeySchema = z.strictObject({
   key: z
@@ -178,6 +192,35 @@ export const SaveAstraKeySchema = z.strictObject({
     .trim()
     .regex(/^sk-[A-Za-z0-9_-]{20,300}$/, "Not an OpenAI API key"),
 });
+const EndpointKeySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(1000)
+  // It goes into a header.
+  .regex(/^[\x21-\x7e]+$/, "Not an API key")
+  .nullable()
+  // Left out: the saved one stays, as long as the address does.
+  .optional();
+export const SaveEndpointSchema = z.strictObject({
+  ...EndpointSchema.shape,
+  key: EndpointKeySchema,
+});
+export const TestEndpointSchema = z.strictObject({
+  url: EndpointUrlSchema,
+  /** Null = only ask which models there are. */
+  model: EndpointSchema.shape.model.nullable(),
+  key: EndpointKeySchema,
+});
+export const EndpointTestSchema = z.object({
+  /** What the server says it has. Empty when it does not say. */
+  models: z.array(z.string()),
+  /** Null = it works, as far as it was tried. */
+  problem: ErrorCodeSchema.nullable(),
+  /** Tokens the model has room for, if the server says so. */
+  contextTokens: z.int().nullable(),
+});
+export const AstraProviderSchema = z.strictObject({ provider: z.enum(["openai", "endpoint"]) });
 export const AstraSettingsSchema = z.strictObject({
   capUsd: z.number().min(0.5).max(1000).nullable(),
 });
@@ -256,6 +299,10 @@ export type Lyrics = z.infer<typeof LyricsSchema>;
 export type AstraRun = z.infer<typeof AstraRunSchema>;
 export type AstraStatus = z.infer<typeof AstraStatusSchema>;
 export type SaveAstraKey = z.infer<typeof SaveAstraKeySchema>;
+export type SaveEndpoint = z.infer<typeof SaveEndpointSchema>;
+export type TestEndpoint = z.infer<typeof TestEndpointSchema>;
+export type EndpointTest = z.infer<typeof EndpointTestSchema>;
+export type AstraProvider = z.infer<typeof AstraProviderSchema>["provider"];
 export type AstraSettings = z.infer<typeof AstraSettingsSchema>;
 export type UserView = z.infer<typeof UserViewSchema>;
 export type UserChange = z.infer<typeof UserChangeSchema>;
