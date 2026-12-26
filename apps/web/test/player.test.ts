@@ -574,6 +574,34 @@ describe("the sound of the tab", () => {
 });
 
 describe("sources", () => {
+  test("a new passage starts on the requested track in the same gesture", async () => {
+    void player.play();
+    await time.advance(3000);
+    player.setVolume(0.6);
+    player.cueTrack("instrumental", 1250);
+    void player.play();
+    expect(media.get("original")?.paused).toBe(true);
+    expect(media.get("instrumental")).toMatchObject({
+      paused: false,
+      currentTime: 1.25,
+      muted: false,
+      volume: 0.6,
+    });
+    await time.advance(500);
+    expect(state()).toMatchObject({ playing: true, source: "instrumental", switchingTo: null });
+  });
+
+  test("cueing cancels a pending switch and stays paused until play", async () => {
+    void player.play();
+    await time.advance(3000);
+    void player.setSource("instrumental");
+    player.cueTrack("original", 1250);
+    await time.advance(700);
+    expect(player.positionMs).toBe(1250);
+    expect(state()).toMatchObject({ playing: false, source: "original", switchingTo: null });
+    expect(media.get("instrumental")?.paused).toBe(true);
+  });
+
   test("switching to another track keeps place and playing", async () => {
     void player.play();
     await time.advance(3025);

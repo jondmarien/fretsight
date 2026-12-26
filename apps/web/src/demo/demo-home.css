@@ -1,0 +1,226 @@
+.demo-home {
+  width: min(1200px, 92%);
+  margin: clamp(2rem, 7vh, 6rem) auto 3rem;
+}
+.demo-hero {
+  display: grid;
+  grid-template-columns: 1.04fr 1fr;
+  align-items: center;
+  gap: 5%;
+}
+.demo-copy h1 {
+  font-size: clamp(2.4rem, 4.22vw, 3.55rem);
+  line-height: 1.17;
+  letter-spacing: -0.04em;
+  text-wrap: initial;
+}
+.demo-copy em {
+  color: var(--now-strong);
+  font-style: normal;
+}
+.demo-copy p {
+  font-size: 1.24rem;
+  max-width: 42ch;
+  margin: 1.4rem 0;
+  color: var(--ink-soft);
+}
+.demo-copy .demo-note {
+  margin: 0.85rem 0 0;
+  font-size: 1rem;
+}
+.demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+.demo-actions .btn {
+  min-height: 3.2rem;
+  padding-inline: 1.25rem;
+  font-size: 1.08rem;
+}
+.demo-actions span {
+  font-size: 1.42rem;
+}
+.song-preview {
+  background: var(--paper);
+  color: var(--paper-ink);
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow:
+    0 1.2rem 2.5rem -1.4rem var(--shade),
+    0 0 0 1px var(--line);
+}
+.preview-art {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 600/262;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  padding: 4% 5%;
+  color: #fff9e9;
+  background: #102b25;
+}
+.preview-art > svg,
+.preview-art::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+}
+.preview-art::after {
+  content: "";
+  background: linear-gradient(30deg, #0a221f 4%, transparent 62%);
+  z-index: -1;
+}
+.preview-art h2 {
+  font: 650 clamp(1.9rem, 3vw, 2.75rem)/1.3 var(--font-song);
+  letter-spacing: -0.03em;
+}
+.preview-art p {
+  font-size: 1rem;
+  color: #f4ecd8;
+}
+.preview-art button {
+  width: 3.75rem;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: var(--now);
+  color: var(--on-now);
+  border-radius: 50%;
+  box-shadow: 0 2px 8px #0003;
+}
+.preview-art button:hover {
+  background: #ffb562;
+}
+.preview-chords {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2%;
+  padding: 4% 4% 0;
+}
+.preview-chords button {
+  border-radius: 0.55rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding-block: 0.5rem 0.75rem;
+  font: 650 1.55rem/1.35 var(--font-song);
+}
+.preview-chords button:hover {
+  background: var(--paper-line);
+}
+.preview-chords button[aria-current] {
+  color: var(--on-now);
+  background: var(--now);
+}
+.preview-diagram {
+  width: 65%;
+  max-width: 5rem;
+}
+.preview-time {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 3% 5%;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+.preview-time progress {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  height: 0.38rem;
+  accent-color: #b14505;
+  appearance: none;
+  border: none;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--paper-line);
+}
+.preview-time progress::-webkit-progress-bar {
+  background: var(--paper-line);
+}
+.preview-time progress::-webkit-progress-value {
+  background: #b14505;
+}
+.preview-time progress::-moz-progress-bar {
+  background: #b14505;
+}
+.demo-details {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5%;
+  margin: clamp(3rem, 8vh, 6rem) 0 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+.demo-details h2 {
+  font: 650 1.32rem/1.4 var(--font-song);
+  margin: 0.8rem 0 0.45rem;
+}
+.demo-details p {
+  color: var(--ink-soft);
+  font-size: 1.06rem;
+}
+.demo-repo {
+  font-weight: 600;
+}
+@media (max-width: 950px) {
+  .demo-home {
+    max-width: 610px;
+    margin-top: 1.7rem;
+  }
+  .demo-hero,
+  .demo-details {
+    grid-template-columns: 1fr;
+    gap: 1.6rem;
+  }
+  .demo-details section {
+    position: relative;
+    padding-left: 2.8rem;
+  }
+  .demo-details svg {
+    position: absolute;
+    left: 0;
+    top: 0.1rem;
+  }
+  .demo-details h2 {
+    margin-top: 0;
+  }
+  .demo-copy h1 {
+    font-size: clamp(1.85rem, 9vw, 3.3rem);
+  }
+  .demo-copy p {
+    margin: 0.85rem 0;
+    font-size: 1.12rem;
+  }
+  .demo-details {
+    margin: 2rem 0;
+  }
+  .demo-actions .btn {
+    padding-inline: 0.7rem;
+    font-size: 1rem;
+    flex: auto;
+  }
+  .preview-art button {
+    width: 3rem;
+  }
+  .preview-art p {
+    font-size: 0.9rem;
+  }
+  .preview-chords button {
+    font-size: 1.25rem;
+  }
+}
+@media (max-width: 370px) {
+  .demo-actions .btn {
+    min-height: 2.75rem;
+    padding-inline: 0.4rem;
+  }
+  .demo-actions span {
+    display: none;
+  }
+}
