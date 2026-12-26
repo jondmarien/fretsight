@@ -43,12 +43,11 @@ function Guide({ onArrangement }: Props) {
     const finish = next === steps.length;
     const stage = finish ? 0 : next;
     const loop = stage >= 3;
+    const source = stage === 4 ? "guitarless" : stage >= 2 ? "guitar" : "original";
+    player.cueTrack(source, timeline.bars[1]!.startMs);
     player.setLoop(loop ? { startBar: 1, endBar: 3 } : null);
     player.setRate(loop ? 0.75 : 1);
     onArrangement(stage === 4 ? "simple-strumming" : "original");
-    if (stage === 0) player.pause();
-    player.seek(timeline.bars[1]!.startMs);
-    void player.setSource(stage === 4 ? "guitarless" : stage >= 2 ? "guitar" : "original");
     if (stage !== 0) void player.play();
     if (finish) exit();
     else setIndex(stage);

@@ -62,6 +62,58 @@
     margin-right: 0.3rem;
   }
 }
+/* The guide sets the loop. Its editor can take three extra rows on a phone. */
+@media screen and (max-width: 39.9375rem) {
+  .demo-guide + .workspace .loop-editor {
+    display: none;
+  }
+}
+/* Keep the player in two rows and leave a scrollable tab below the chord. */
+@media screen and (max-width: 39.9375rem) and (max-height: 49.9375rem),
+  screen and (max-width: 23.9375rem) {
+  .demo-guide + .workspace {
+    .arrangement-picker,
+    .now-last {
+      display: none;
+    }
+    .now-current {
+      min-height: 5rem;
+      --diagram: 4.25rem;
+      font-size: 3.5rem;
+    }
+    .transport-main {
+      width: 3.5rem;
+      height: 3.25rem;
+    }
+    .transport-step,
+    .speed > .btn {
+      width: 2.5rem;
+      height: 3.25rem;
+    }
+    .workspace-dock {
+      padding-block: 0.25rem;
+    }
+    .transport {
+      gap: 0.125rem;
+    }
+  }
+}
+/* On short screens the tour replaces the song toolbar until the visitor exits. */
+@media screen and (max-width: 39.9375rem) and (max-height: 44rem) {
+  .demo-guide + .workspace:not([data-editing], [data-coach]) {
+    grid-template-rows: minmax(0, 1fr) auto;
+    .workspace-header {
+      display: none;
+    }
+    .workspace-main {
+      gap: 0.25rem;
+      padding-block: 0.25rem;
+    }
+    .workspace-score {
+      gap: 0.25rem;
+    }
+  }
+}
 @media print {
   .demo-guide {
     display: none;

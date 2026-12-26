@@ -7,8 +7,8 @@ Plucksight is a guitar practice app that people run themselves: **free to self-h
 ## Where things stand, 2026-12-26
 No feature is half done on `main`. What is open is below.
 
-**Check the link preview after deployment.** 
-The demo build now puts the description, Open Graph and X tags in the HTML and serves the README poster at `/plucksight.png`. 
+**Check the link preview after deployment.**
+The demo build now puts the description, Open Graph and X tags in the HTML and serves the README poster at `/plucksight.png`.
 Check a real share of [plucksight.app](https://www.plucksight.app/) once the change is live. Social sites can keep the previous preview for a while.
 
 ### Open tasks

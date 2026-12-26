@@ -271,6 +271,18 @@ export class Player {
     this.#store.patch({ countIn: on });
   }
 
+  /** Select and cue a recording synchronously so play() can follow in the same user gesture. */
+  cueTrack(source: TrackKind, ms: number): void {
+    if (!this.#deck || this.#active !== this.#deck) return;
+    this.#switchId++;
+    this.pause();
+    this.#stopTicking();
+    this.#deck.cue(source);
+    // A browser queues the old element's pause event. It may no longer be the active one.
+    this.#store.patch({ source, playing: false, switchingTo: null, failed: false });
+    this.#move(ms);
+  }
+
   /** Keeps position, speed and play state. YouTube only takes over once it is on the page. */
   async setSource(source: Source): Promise<void> {
     const state = this.#store.get();

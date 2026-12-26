@@ -61,6 +61,12 @@ for (const width of [1280, 390, 320]) {
     await fits();
     await page.getByTestId("start-tour").click();
     const action = page.getByTestId("tour-action");
+    const scoreFits = async () => {
+      const score = page.getByTestId("score");
+      await expect(score).toBeInViewport();
+      await expect.poll(() => score.evaluate((el) => el.clientHeight)).toBeGreaterThan(175);
+    };
+    await scoreFits();
     await expect(page.getByTestId("score-sheet").locator("svg").first()).toBeVisible();
     await action.click();
     await expect.poll(() => playedSeconds(page)).toBeGreaterThan(1.5);
@@ -71,9 +77,12 @@ for (const width of [1280, 390, 320]) {
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("loop")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("transport")).toContainText("75%");
+    await scoreFits();
     await action.click();
     await expect(page.getByTestId("source-select")).toHaveValue("guitarless");
     await expect(page.getByTestId("arrangement-strumming")).toHaveAttribute("aria-pressed", "true");
+    await scoreFits();
+    await expect(page.locator(".at-cursor-bar")).toBeInViewport({ ratio: 0.9 });
     await fits();
     await expect(page.getByTestId("play")).toBeInViewport();
     await page.getByRole("button", { name: "Previous step" }).click();
@@ -81,12 +90,46 @@ for (const width of [1280, 390, 320]) {
     await action.click();
     await action.click();
     await expect(page.getByTestId("demo-guide")).toHaveCount(0);
+    await expect(page.getByTestId("toggle-coach")).toBeInViewport();
     await expect(page.getByTestId("loop")).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByTestId("source-select")).toHaveValue("original");
     await expect(page.getByTestId("transport")).toContainText("100%");
     await expect(page.getByTestId("arrangement-original")).toHaveAttribute("aria-pressed", "true");
   });
 }
+
+test("the first audible track of each exercise starts on the opening chord", async ({ page }) => {
+  await page.goto("/");
+  // The deck uses detached Audio elements. Observe real playback, including any quiet warm-up.
+  const starts = await page.evaluateHandle(() => {
+    const events: { url: string; time: number; audible: boolean }[] = [];
+    window.Audio = new Proxy(Audio, {
+      construct(Track, args: [src?: string]) {
+        const audio = new Track(...args);
+        audio.addEventListener("playing", () => {
+          events.push({
+            url: audio.currentSrc,
+            time: audio.currentTime,
+            audible: !audio.muted && audio.volume > 0.01,
+          });
+        });
+        return audio;
+      },
+    });
+    return events;
+  });
+  await page.getByTestId("start-tour").click();
+  const action = page.getByTestId("tour-action");
+  for (const kind of ["original", "guitar", "guitar", "guitarless"]) {
+    await starts.evaluate((events) => events.splice(0));
+    await action.click();
+    await expect.poll(() => starts.evaluate((events) => events.length)).toBeGreaterThan(0);
+    const first = await starts.evaluate((events) => events[0]!);
+    expect(first.url).toContain("/" + kind + "-");
+    expect(first.audible).toBe(true);
+    expect(first.time).toBeCloseTo(1.25, 1);
+  }
+});
 
 test("the tour is optional and can be closed without changing the mix", async ({ page }) => {
   await openSong(page);

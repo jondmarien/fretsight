@@ -100,6 +100,13 @@ export class TrackDeck implements Transport {
     return this.#listeners.subscribe(listener);
   }
 
+  /** The player has stopped for a new passage. No running clock to align with. */
+  cue(kind: TrackKind): void {
+    this.#switchId++;
+    this.#dropIncoming();
+    if (kind !== this.#kind) this.#use(kind, this.#element(kind));
+  }
+
   /** Resolves to false when a newer switch replaced this one. */
   async select(kind: TrackKind): Promise<boolean> {
     const id = ++this.#switchId;
@@ -129,12 +136,17 @@ export class TrackDeck implements Transport {
       if (id !== this.#switchId) return false;
     }
     this.#incoming = null;
+    this.#use(kind, to);
+    return true;
+  }
+
+  #use(kind: TrackKind, to: MediaElement): void {
+    const from = this.#active;
     this.#active = to;
     this.#kind = kind;
     to.muted = false;
     to.volume = this.#volume;
     from.pause();
-    return true;
   }
 
   destroy(): void {
