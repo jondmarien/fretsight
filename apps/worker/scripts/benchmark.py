@@ -37,7 +37,7 @@ def main() -> None:
     parser.add_argument("--device", default="auto", choices=["auto", "cuda", "mps", "cpu"])
     args = parser.parse_args()
 
-    settings = Settings.model_validate({"worker_token": "x" * 32, "device": args.device})
+    settings = local_settings(args.device)
     media, stages = Media.from_settings(settings), build_stages(settings)
     first, *later = [run(args.song, media, stages) for _ in range(args.runs + 1)]
     sys.stdout.write(f"Models on {describe_device(stages.device)}\n\n")
@@ -45,6 +45,14 @@ def main() -> None:
     for name, seconds in first.items():
         median = f"{statistics.median(times[name] for times in later):.2f}" if later else ""
         sys.stdout.write(f"| {name} | {seconds:.2f} | {median} |\n")
+
+
+def local_settings(device: str) -> Settings:
+    """Those of the worker, except that nothing leaves this computer: Modal would get the song."""
+    settings = Settings.model_validate({"worker_token": "x" * 32, "device": device})
+    if settings.separator != "modal":
+        return settings
+    return settings.model_copy(update={"separator": "demucs"})
 
 
 def run(song: Path, media: Media, stages: Stages) -> dict[str, float]:
