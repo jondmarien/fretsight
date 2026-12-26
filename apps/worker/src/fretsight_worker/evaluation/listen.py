@@ -11,7 +11,15 @@ from fretsight_worker.models.demucs import DemucsSeparator
 from fretsight_worker.models.guitar_gaps import GuitarGapsTranscriber
 from fretsight_worker.models.lv_chordia import LvChordiaDetector
 from fretsight_worker.process import run
-from fretsight_worker.types import SAMPLE_RATE, Audio, BeatGrid, RawChord, RawNote, Stems
+from fretsight_worker.types import (
+    SAMPLE_RATE,
+    Audio,
+    BeatGrid,
+    RawChord,
+    RawNote,
+    Stages,
+    Stems,
+)
 
 
 class Listener:
@@ -23,7 +31,7 @@ class Listener:
         self._notes = BasicPitchTranscriber() if notes == "basic_pitch" else GuitarGapsTranscriber()
 
     def hear(self, path: Path) -> tuple[BeatGrid, list[RawChord], list[RawNote], float]:
-        audio = self._normalize(path)
+        audio = normalize(path, self._folder / "input.wav")
         stems = (
             self._separator.separate(audio, self._folder, _ignore)
             if self._separator
@@ -37,16 +45,27 @@ class Listener:
             audio.duration_ms,
         )
 
-    def _normalize(self, path: Path) -> Audio:
-        target = self._folder / "input.wav"
-        # The data set is trusted, so this skips the hardening that uploads get.
-        command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(path)]
-        run(
-            [*command, "-ac", "2", "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", str(target)],
-            timeout=60,
-        )
-        with wave.open(str(target)) as wav:
-            return Audio(target, wav.getnframes() * 1000 / wav.getframerate())
+
+def app_stages() -> Stages:
+    """What the app uses when nobody changes its settings, on the processor."""
+    return Stages(
+        DemucsSeparator(), BeatThisTracker(), LvChordiaDetector(), GuitarGapsTranscriber()
+    )
+
+
+def normalize(path: Path, target: Path) -> Audio:
+    # The data sets are trusted, so this skips the hardening that uploads get.
+    command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(path)]
+    run(
+        [*command, "-ac", "2", "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", str(target)],
+        timeout=60,
+    )
+    return opened(target)
+
+
+def opened(path: Path) -> Audio:
+    with wave.open(str(path)) as wav:
+        return Audio(path, wav.getnframes() * 1000 / wav.getframerate())
 
 
 def _ignore(_progress: float) -> None:
