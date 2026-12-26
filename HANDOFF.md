@@ -9,7 +9,14 @@ No feature is half done on `main`. What is open:
 
 1. **Release `v0.1.1`.** Jon published `v0.1.0` on 2026-12-26, but [its build failed](https://github.com/jondmarien/Plucksight/actions/runs/51900109260): the worker image for ARM needed a compiler for `sphn`. The fix is the branch `fix/arm-images`, which also makes CI test the images on ARM. After it is merged, Jon publishes `v0.1.1`: agents in a cloud session may not create releases (GitHub answers 403). Then watch the workflow "Release", whose last job has not run yet. Look at the [releases](https://github.com/jondmarien/Plucksight/releases) first, this may be done already.
 2. **Make both packages public,** after that workflow. Jon: profile > Packages > `plucksight` and `plucksight-worker` > Package settings > Change visibility. Until then path 1 of the README works for nobody else.
-3. **Put the demo online.** Jon: import the repository in Vercel with the root directory `./` and the application preset **Other**. Vercel suggests "Services" with the API and the worker, and a new `vercel.json` for that: **do not take it.** Only the demo goes there, and our `vercel.json` has all it needs. Then add the domain `plucksight.app`, and set the DNS records at name.com. **Do not move the nameservers to Vercel:** that would break the forwarding of `copyright@plucksight.app`.
+3. **A link preview for the demo.** [plucksight.app](https://plucksight.app/) is online since 2026-12-26, but a link to it on Discord, X, Reddit or LinkedIn shows no picture and no text: the page has a title and nothing else. To do:
+   - Open Graph and X tags: `og:title`, `og:description`, `og:type`, `og:url`, `og:image` with its size and alt text, and `twitter:card` set to `summary_large_image`. Also a normal `description`.
+   - A picture of 1200 x 630 as PNG, not SVG, with its full address. The site answers at `https://www.plucksight.app/`, and the address without `www` redirects there.
+   - The tags must be in the HTML file itself, because most of these sites run no JavaScript. **Only in the demo build:** somebody's own copy must not point to plucksight.app.
+   - Rules for the text: "free to self-host, source on GitHub", no real songs or artists, no OpenAI.
+   - Check with a real post, since these sites keep an old preview for a while.
+
+   About the hosting: Vercel builds `main` with the preset **Other** and our `vercel.json`. **Do not take the "Services" setup that Vercel suggests,** and do not move the nameservers away from name.com: that would break the forwarding of `copyright@plucksight.app`.
 
 Then, only when Jon says so: title, artist, album and cover read from the tags of an uploaded file. Later ideas: a desktop app, an Android app that is installed by hand, and Demucs in the browser if separation is too slow.
 
