@@ -26,13 +26,14 @@ export function Scrubber({ disabled }: { disabled: boolean }) {
     let shown = -1;
     return watchPosition(player, () => {
       const ms = player.positionMs;
+      // Always exact, because the arrow keys count from here.
+      if (input.current) input.current.value = String(ms);
       // The head crawls: on most frames it would not move by a visible amount, and every write makes
       // the browser work out the styles of the page again.
       const step = Math.round(Math.min(1, ms / duration) * STEPS);
       if (step !== shown) {
         shown = step;
         track.current?.style.setProperty("--at", String(step / STEPS));
-        if (input.current) input.current.value = String(ms);
       }
       // Text and labels change once a second; writing them every frame would be noise.
       const now = Math.floor(ms / 1000);
