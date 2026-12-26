@@ -2,7 +2,7 @@
 name = "fretsight-worker"
 version = "0.1.0"
 description = "Audio analysis worker for Fretsight"
-license = "MIT"
+license = "PolyForm-Noncommercial-1.0.0"
 requires-python = "==3.12.*"
 dependencies = ["httpx", "numpy", "psutil", "pydantic", "pydantic-settings"]
 
