@@ -7,6 +7,10 @@ Plucksight is a guitar practice app that people run themselves: **free to self-h
 ## Where things stand, 2026-12-26
 No feature is half done on `main`. What is open is below.
 
+**Check the link preview after deployment.**
+The demo build now puts the description, Open Graph and X tags in the HTML and serves the README poster at `/plucksight.png`.
+Check a real share of [plucksight.app](https://www.plucksight.app/) once the change is live. Social sites can keep the previous preview for a while.
+
 ### Open tasks
 **Take one that nobody works on, and read its [notes](docs/superpowers/plans/2026-12-26-next-tasks.md) first.** They have what was found out, what is left and the traps. The drafts are unfinished and reviewed by nobody: go on from them, but trust nothing in them. Write here when you start or stop.
 
@@ -121,6 +125,8 @@ Make a release with a new tag, such as `v0.1.0`, on GitHub. Cloud sessions of ag
 `bun run build:demo` makes the same app without a server, for [plucksight.app](https://plucksight.app). `apps/web/src/demo/server.ts` answers in the browser what the API would, for one song, and forgets everything with the page. Nothing of it may end up in the normal build: `e2e/demo` checks that, and that the demo sends nothing to anybody.
 - `vercel.json` has the build, the headers and the rewrites. `e2e/demo/serve.ts` reads the same file, so the tests run under the real Content-Security-Policy.
 - The four recordings come from `apps/worker/scripts/demo_tracks.py`. Run it again when `fixtures/demo-song.json` changes.
+- The home page plays the first four chords of Porch Light. The optional tour uses `#tour` on the demo song and controls the same player as the rest of the app.
+- Keep only the finished videos (the full tour and both 15-second social cuts), animated WebP and 1200 × 630 PNG poster in `docs/assets/demo/`. Brag working folders stay local and ignored. The demo build copies only the PNG.
 - What needs the worker or a key (another tuning, the coach, uploads) says that it only works in one's own copy.
 
 ## Working on Jon's PC

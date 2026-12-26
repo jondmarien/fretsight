@@ -396,7 +396,11 @@ function settingsFor({
       enableUserInteraction: false,
       enableCursor: clock !== null,
       scrollElement,
-      scrollMode: alphaTab.ScrollMode.OffScreen,
+      // After the tour changes arrangements a phone may show only the top of the active bar.
+      scrollMode:
+        import.meta.env.MODE === "demo" && matchMedia("(max-width: 39.9375rem)").matches
+          ? alphaTab.ScrollMode.Continuous
+          : alphaTab.ScrollMode.OffScreen,
       scrollOffsetY: -24,
       nativeBrowserSmoothScroll: !matchMedia("(prefers-reduced-motion: reduce)").matches,
     },

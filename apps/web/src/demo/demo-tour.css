@@ -1,0 +1,121 @@
+.demo-guide {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.4rem 0.75rem;
+  background: #103933;
+  color: #fff8e7;
+}
+.demo-guide strong {
+  color: #ffad59;
+  margin-right: 0.65rem;
+  white-space: nowrap;
+}
+.demo-guide div {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.demo-guide button {
+  display: grid;
+  place-items: center;
+  min-height: 2.5rem;
+  min-width: 2.5rem;
+  border-radius: 0.4rem;
+}
+.demo-guide button[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.demo-guide button[aria-disabled="false"]:hover {
+  background: #ffffff20;
+}
+.demo-guide .guide-action {
+  background: var(--now);
+  color: var(--on-now);
+  min-width: 8.25rem;
+  font-weight: 700;
+}
+.demo-guide .guide-action[aria-disabled="false"]:hover {
+  background: #ffb35c;
+}
+@media screen {
+  #root:has(.demo-guide) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+  .demo-guide + .workspace {
+    flex: 1;
+    min-height: 0;
+  }
+}
+@media (max-width: 760px) {
+  .demo-guide {
+    flex-direction: column;
+    gap: 0.3rem;
+    text-align: center;
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+  .demo-guide strong {
+    margin-right: 0.3rem;
+  }
+}
+/* The guide sets the loop. Its editor can take three extra rows on a phone. */
+@media screen and (max-width: 39.9375rem) {
+  .demo-guide + .workspace .loop-editor {
+    display: none;
+  }
+}
+/* Keep the player in two rows and leave a scrollable tab below the chord. */
+@media screen and (max-width: 39.9375rem) and (max-height: 49.9375rem),
+  screen and (max-width: 23.9375rem) {
+  .demo-guide + .workspace {
+    .arrangement-picker,
+    .now-last {
+      display: none;
+    }
+    .now-current {
+      min-height: 5rem;
+      --diagram: 4.25rem;
+      font-size: 3.5rem;
+    }
+    .transport-main {
+      width: 3.5rem;
+      height: 3.25rem;
+    }
+    .transport-step,
+    .speed > .btn {
+      width: 2.5rem;
+      height: 3.25rem;
+    }
+    .workspace-dock {
+      padding-block: 0.25rem;
+    }
+    .transport {
+      gap: 0.125rem;
+    }
+  }
+}
+/* On short screens the tour replaces the song toolbar until the visitor exits. */
+@media screen and (max-width: 39.9375rem) and (max-height: 44rem) {
+  .demo-guide + .workspace:not([data-editing], [data-coach]) {
+    grid-template-rows: minmax(0, 1fr) auto;
+    .workspace-header {
+      display: none;
+    }
+    .workspace-main {
+      gap: 0.25rem;
+      padding-block: 0.25rem;
+    }
+    .workspace-score {
+      gap: 0.25rem;
+    }
+  }
+}
+@media print {
+  .demo-guide {
+    display: none;
+  }
+}

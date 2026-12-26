@@ -4,13 +4,13 @@
 
 ### Hear a song. *See how to play it.*
 
-<a href="brag-output-2026-12-25-020000/brag.mp4?raw=true"><img alt="Plucksight turns a recording into guitar tab, previews the coach’s easier chorus, shows alternate chord shapes and tuning options, and tunes an A string." src="brag-output-2026-12-25-020000/demo.webp" width="880" /></a>
+<a href="https://www.plucksight.app/"><img alt="Follow Porch Light in guitar tab, slow down the G to D change and play along with the guitar muted. See alternate shapes, the tuner, capo choices and Plucky’s easier chorus." src="docs/assets/demo/plucksight.webp" width="880" /></a>
 
-**[Download the demo with sound](brag-output-2026-12-25-020000/brag.mp4?raw=true)** (50 seconds, 9 MB) · [Original tour](brag-output/brag.mp4?raw=true) (45 seconds, 9.8 MB)
+**[Try the interactive demo](https://www.plucksight.app/)** · [Download the video with sound](docs/assets/demo/plucksight.mp4?raw=true) (46 seconds)
 
-Listen for the chorus at 0:27. You’ll hear the same bar twice, first as written and then with the coach’s easier picking pattern.
+The demo has one song, **Porch Light**, with no accounts or uploads. Take the guided tour or jump straight into the player. At 0:36 in the video, listen for the same bar twice, first as written and then with Plucky’s easier picking pattern.
 
-Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time. Then ask the built-in coach to make it easier. **Free to self-host, source on GitHub.** It runs on a normal CPU.
+**Free to self-host, source on GitHub.** Run Plucksight on your own computer to turn a file or mic recording into chords, strumming and fingerpicking tabs. It suggests a tuning and capo and plays along in time. With your own AI key, you can ask the built-in coach to simplify a part. It runs on a normal CPU.
 
 [![CI](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml/badge.svg)](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml)
 [![Runtime: Bun 1.5](https://img.shields.io/badge/runtime-Bun_1.5-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
@@ -597,8 +597,8 @@ Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback
 
 Tabs rendered by [alphaTab](https://alphatab.net) · [PolyForm Noncommercial](LICENSE) · [Notices of others](apps/web/public/third-party-notices.txt)
 
+**Share the 15-second demo** · [Vertical (9:16)](docs/assets/demo/plucksight-vertical.mp4?raw=true) · [Horizontal (16:9)](docs/assets/demo/plucksight-horizontal.mp4?raw=true)
 
-
-<a href="brag-output-2026-12-25-020000/brag.jpg"><img alt="Plucksight poster with the words “Hear a song. See how to play it.” above a bar of guitar tab." src="brag-output-2026-12-25-020000/brag.jpg" width="880" /></a>
+<a href="docs/assets/demo/plucksight.png"><img alt="Plucksight — Hear a song. See how to play it. A cabin glows above the four chords of Porch Light." src="docs/assets/demo/plucksight.png" width="880" /></a>
 
 </div>

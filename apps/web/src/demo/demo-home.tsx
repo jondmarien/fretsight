@@ -1,63 +1,165 @@
 import { Link } from "@tanstack/react-router";
+import { useRef, useState } from "react";
+import song from "../../../../fixtures/demo-song.json";
+import { ChordDiagram } from "../components/ui/chord-diagram.tsx";
+import { PlayIcon, PauseIcon, LoopIcon, TuningIcon, CoachIcon } from "../components/ui/icons.tsx";
+import { shownSymbol } from "../lib/chords.ts";
 import { REPOSITORY } from "../lib/demo.ts";
 import { useTitle } from "../lib/use-title.ts";
+import original from "./audio/original.m4a";
 import { DEMO_SONG_ID } from "./song-id.ts";
+import { PorchLight } from "./porch-light.tsx";
+import "./demo-home.css";
 
-const TRY = [
-  "Play the tab in time with the recording, slow it down, loop a few bars.",
-  "Take the guitar or the voice out and play along.",
-  "Change a chord or a note, or pick another shape for a chord that is too hard.",
-  "Print the tab, or save it as a Guitar Pro file.",
-  "Tune your guitar. What the microphone hears stays in your browser.",
-];
+const verse = song.chords.slice(0, 4).map((chord) => ({
+  label: shownSymbol(song, chord.symbol),
+  shape: chord.shape,
+  start: song.bars[chord.bar]!.startMs / 1000,
+  end: song.bars[chord.bar]!.endMs / 1000,
+}));
+const start = verse[0]!.start;
+const end = verse[verse.length - 1]!.end;
 
-const OWN_COPY = [
-  "Your own songs, from a file, a link or the microphone.",
-  "Another tuning or capo, with the whole tab fingered again.",
-  "Plucky, the coach that rewrites the bars you name. It needs an AI key of your own.",
-];
+function SongPreview() {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(start);
+  const [failed, setFailed] = useState(false);
 
-/** The front page of the demo, in place of the list of songs. */
-export function DemoHome() {
-  useTitle("Hear a song. See how to play it.");
+  function listen(at: number) {
+    const track = audio.current;
+    if (!track) return;
+    setFailed(false);
+    track.currentTime = at;
+    setTime(at);
+    void track.play().catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name === "AbortError")) setFailed(true);
+    });
+  }
+
   return (
-    <main className="mx-auto grid w-full max-w-3xl content-start gap-8 px-4 pt-8 pb-16 sm:px-6 sm:pt-14">
-      <div className="grid gap-4">
-        <h1 className="text-4xl">Hear a song. See how to play it.</h1>
-        <p className="max-w-[58ch] text-lg text-soft">
-          Plucksight turns a recording into chords and a guitar tab, and plays along with you. This
-          demo has one song, which we wrote for it.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            to="/songs/$songId"
-            params={{ songId: DEMO_SONG_ID }}
-            className="btn btn-main min-h-12"
-            data-testid="open-demo-song"
-          >
-            Open the demo song
-          </Link>
-          <a className="btn min-h-12" href={REPOSITORY} data-testid="get-plucksight">
-            Get Plucksight
-          </a>
+    <section className="song-preview" aria-label="Porch Light preview">
+      <audio
+        ref={audio}
+        src={original}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onTimeUpdate={({ currentTarget: track }) => {
+          if (track.currentTime >= end) {
+            track.pause();
+            track.currentTime = start;
+          }
+          setTime(Math.max(start, track.currentTime));
+        }}
+      />
+      <div className="preview-art">
+        <PorchLight />
+        <div>
+          <h2>{song.title}</h2>
+          <p>
+            Verse · {song.tempoBpm} BPM · Capo {song.capo}
+          </p>
         </div>
-        <p className="text-soft">Free to self-host, source on GitHub.</p>
+        <button
+          type="button"
+          aria-label={playing ? "Pause preview" : "Play preview"}
+          onClick={() => (playing ? audio.current?.pause() : listen(time))}
+        >
+          {playing ? <PauseIcon size={32} /> : <PlayIcon size={32} />}
+        </button>
       </div>
-      <Points title="Try here" points={TRY} />
-      <Points title="Only in your own copy" points={OWN_COPY} />
-    </main>
+      <div className="preview-chords">
+        {verse.map(({ label, shape, start: at, end: until }) => (
+          <button
+            key={at}
+            type="button"
+            aria-label={`Play from ${label}`}
+            aria-current={time >= at && time < until ? "true" : undefined}
+            onClick={() => listen(at)}
+          >
+            <span>{label}</span>
+            <ChordDiagram shape={shape} className="preview-diagram" />
+          </button>
+        ))}
+      </div>
+      <div className="preview-time">
+        <span>0:{String(Math.floor(time - start)).padStart(2, "0")}</span>
+        <progress aria-label="Verse playback" max={end - start} value={time - start} />
+        <span>0:10</span>
+      </div>
+      {failed && <p role="alert">Couldn’t play the preview. Try opening the song.</p>}
+    </section>
   );
 }
 
-function Points({ title, points }: { title: string; points: string[] }) {
+export function DemoHome() {
+  useTitle("Hear a song. See how to play it.");
   return (
-    <section className="grid gap-3">
-      <h2 className="text-xl font-bold">{title}</h2>
-      <ul className="grid max-w-[62ch] list-disc gap-1.5 pl-5">
-        {points.map((point) => (
-          <li key={point}>{point}</li>
-        ))}
-      </ul>
-    </section>
+    <main className="demo-home">
+      <div className="demo-hero">
+        <div className="demo-copy">
+          <h1>
+            Hear a song.
+            <br />
+            <em>See how to play it.</em>
+          </h1>
+          <p>
+            Turn a recording into chords and guitar tab. Follow along with{" "}
+            <strong>Porch Light</strong>, a song we wrote for this demo.
+          </p>
+          <div className="demo-actions">
+            <Link
+              to="/songs/$songId"
+              params={{ songId: DEMO_SONG_ID }}
+              hash="tour"
+              className="btn btn-main"
+              data-testid="start-tour"
+            >
+              Take the tour <span aria-hidden="true">→</span>
+            </Link>
+            <Link
+              to="/songs/$songId"
+              params={{ songId: DEMO_SONG_ID }}
+              className="btn"
+              data-testid="open-demo-song"
+            >
+              Open the demo song
+            </Link>
+          </div>
+          <p className="demo-note">One song. No accounts or uploads.</p>
+        </div>
+        <SongPreview />
+      </div>
+      <div className="demo-details">
+        <section>
+          <LoopIcon size={28} />
+          <h2>Play at your pace</h2>
+          <p>Slow down a tricky change, loop a few bars or mute the guitar and take its place.</p>
+        </section>
+        <section>
+          <TuningIcon size={28} />
+          <h2>Find a better grip</h2>
+          <p>
+            Try another chord shape or edit a note. Use the{" "}
+            <Link to="/tuner" className="link">
+              tuner
+            </Link>{" "}
+            to check your strings in this browser.
+          </p>
+        </section>
+        <section>
+          <CoachIcon size={28} />
+          <h2>In your own copy</h2>
+          <p>
+            Bring your recordings, change the tuning or capo, and ask Plucky to rewrite a part with
+            your own AI key.
+          </p>
+        </section>
+      </div>
+      <a href={REPOSITORY} className="demo-repo link" data-testid="get-plucksight">
+        Free to self-host, source on GitHub <span aria-hidden="true">↗</span>
+      </a>
+    </main>
   );
 }

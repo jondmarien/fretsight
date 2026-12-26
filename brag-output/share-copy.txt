@@ -1,3 +1,0 @@
-Hear a song. See how to play it. Plucksight takes a link, a file or a mic recording and gives you the chords, the tab and a player that keeps time with you. Chorus too hard? Ask the coach, and it rewrites the bars.
-
-Turn the sound on: the guitar in this video is played from the tab on screen. Free to self-host, source on GitHub: https://github.com/jondmarien/fretsight

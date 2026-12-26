@@ -1,6 +1,6 @@
 import type { ArrangementId, LyricLine, SongAnalysis, SongDetail } from "@fretsight/schema";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { configQuery, lyricsQuery } from "../../lib/api/queries.ts";
 import { sessionQuery } from "../../lib/auth.ts";
 import { barOf } from "../../lib/edit/positions.ts";
@@ -41,6 +41,9 @@ import { useShortcuts } from "./use-shortcuts.ts";
 import { ArrangementPicker, LyricsToggle, ScalePicker, type SimpleStyle } from "./view-bar.tsx";
 import { type OpenDialog, WorkspaceHeader } from "./workspace-header.tsx";
 import { YouTubeFrame } from "./youtube-frame.tsx";
+
+const DemoTour =
+  import.meta.env.MODE === "demo" ? lazy(() => import("../../demo/demo-tour.tsx")) : null;
 
 interface SongWorkspaceProps {
   detail: SongDetail;
@@ -164,6 +167,11 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
   if (!workspace || !player) return null;
   return (
     <WorkspaceProvider value={workspace}>
+      {DemoTour && (
+        <Suspense fallback={null}>
+          <DemoTour onArrangement={showArrangement} />
+        </Suspense>
+      )}
       <div
         className="workspace"
         data-pane={pane}
