@@ -12,6 +12,8 @@ from fretsight_worker.contracts import Interpretation, InterpretRequest
 SAMPLE_RATE = 44_100
 TICKS_PER_QUARTER = 960
 GRID_TICKS = 240
+TRIPLET_TICKS = 320
+"""An eighth of a triplet. A beat is written on this grid or on that of the sixteenths."""
 
 Report = Callable[[float], None]
 """Called with 0..1 for progress inside one stage. May raise `JobCancelled`."""

@@ -18,7 +18,7 @@ from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
 
-from fretsight_worker.evaluation import guitarset, measure
+from fretsight_worker.evaluation import guitarset, measure, rhythm
 from fretsight_worker.evaluation.guitarset import Take
 from fretsight_worker.music.score import build_score
 from fretsight_worker.types import BeatGrid, RawChord, RawNote
@@ -39,6 +39,7 @@ def main() -> None:
     parser.add_argument("--notes", choices=CACHES, default="guitar_gaps", help="the note model")
     parser.add_argument("--shard", default="0/1", help="i/n: only listen to every n-th take")
     parser.add_argument("--listen-only", action="store_true", help="fill the cache, do not score")
+    parser.add_argument("--rhythm", action="store_true", help="also score the written rhythm")
     args = parser.parse_args()
 
     if args.download:
@@ -48,8 +49,12 @@ def main() -> None:
     cache.mkdir(exist_ok=True)
     index, count = map(int, args.shard.split("/"))
     listen(takes[index::count], cache, notes=args.notes, separate=args.separate)
-    if not args.listen_only:
-        print(report(takes, cache))
+    if args.listen_only:
+        return
+    print(report(takes, cache))
+    if args.rhythm:
+        found = {t.name: _heard(cache, t) for t in takes}
+        print(f"\n{rhythm.report(guitarset.load(args.folder), found, GHOST_CONFIDENCE)}")
 
 
 def choose(takes: list[Take], count: int, seed: int) -> list[Take]:
@@ -84,14 +89,17 @@ def listen(takes: Iterable[Take], cache: Path, *, notes: str, separate: bool) ->
 def report(takes: Iterable[Take], cache: Path) -> str:
     rows: dict[str, list[float]] = defaultdict(list)
     for take in takes:
-        heard = json.loads((cache / f"{take.name}.json").read_text(encoding="utf-8"))
-        for name, value in score_take(take, heard).items():
+        for name, value in score_take(take, _heard(cache, take)).items():
             rows[name].append(value)
     lines = ["| Measure | Takes | Mean | Worst tenth |", "|---|---|---|---|"]
     for name, values in rows.items():
         low = sorted(values)[len(values) // 10]
         lines.append(f"| {name} | {len(values)} | {statistics.fmean(values):.3f} | {low:.3f} |")
     return "\n".join(lines)
+
+
+def _heard(cache: Path, take: Take) -> dict:
+    return json.loads((cache / f"{take.name}.json").read_text(encoding="utf-8"))
 
 
 def score_take(take: Take, heard: dict) -> dict[str, float]:

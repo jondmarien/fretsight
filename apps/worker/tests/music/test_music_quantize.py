@@ -127,3 +127,82 @@ def test_a_note_halfway_goes_to_the_stronger_place() -> None:
     # 65 ms is a little past the middle between the beat and the first sixteenth.
     assert [n.tick for n in quantize_notes([raw(65, 60)], even_bars(1))] == [0]
     assert [n.tick for n in quantize_notes([raw(80, 60)], even_bars(1))] == [240]
+
+
+def played(*places: float, beat_ms: float = 500, late: float = 0, midi: int = 60) -> list[RawNote]:
+    """Short notes at these places, counted in beats, each a semitone above the one before."""
+    return [
+        raw(at * beat_ms + late, midi + i % 12, length=0.3 * beat_ms) for i, at in enumerate(places)
+    ]
+
+
+def ticks(notes: list[RawNote], beat_ms: float = 500) -> list[int]:
+    found = quantize_notes(notes, even_bars(4, beat_ms=beat_ms))
+    return [note.bar * 3840 + note.tick for note in found]
+
+
+THIRD = 1 / 3
+TRIPLETS = [beat + part * THIRD for beat in range(4, 8) for part in range(3)]
+
+
+def test_a_run_of_triplets_is_written_in_thirds() -> None:
+    assert ticks(played(0, 1, 2, 3, *TRIPLETS, 8)) == [
+        *(beat * 960 for beat in range(4)),
+        *(round(at * 960) for at in TRIPLETS),
+        8 * 960,
+    ]
+
+
+def test_one_clear_triplet_between_straight_eighths_is_found_at_a_slow_tempo() -> None:
+    straight = [0, 0.5, 1, 1.5, 3, 3.5]
+    found = ticks(played(*straight[:4], 2, 2 + THIRD, 2 + 2 * THIRD, *straight[4:], beat_ms=800), 800)
+    assert found == [0, 480, 960, 1440, 1920, 2240, 2560, 2880, 3360]
+
+
+def test_straight_rhythms_never_become_triplets() -> None:
+    rng = random.Random(3)
+    patterns = [(0,), (0, 0.5), (0, 0.75), (0, 0.25, 0.75), (0, 0.25, 0.5), (0, 0.5, 0.75), (0.5,)]
+    for beat_ms in (350, 500, 700, 900):
+        places = [
+            beat + at + rng.gauss(0, 15 / beat_ms)
+            for beat in range(1, 15)
+            for at in rng.choice(patterns)
+        ]
+        assert all(tick % 240 == 0 for tick in ticks(played(*places, beat_ms=beat_ms)))
+
+
+def test_swung_eighths_are_not_triplets() -> None:
+    swung = [beat + at for beat in range(12) for at in (0, 2 * THIRD)]
+    assert all(tick % 240 == 0 for tick in ticks(played(*swung)))
+
+
+def test_a_long_and_a_short_note_among_triplets_are_a_triplet_too() -> None:
+    found = ticks(played(*TRIPLETS[:6], 6, 6 + 2 * THIRD, *TRIPLETS[9:]))
+    assert found[6:8] == [6 * 960, 6 * 960 + 640]
+
+
+def test_a_player_who_is_late_throughout_still_plays_triplets() -> None:
+    assert ticks(played(0, 1, 2, 3, *TRIPLETS, late=35))[4:] == [round(at * 960) for at in TRIPLETS]
+
+
+def test_notes_end_where_the_beat_they_end_in_can_show_it() -> None:
+    notes = played(*TRIPLETS)
+    # From the last third of a triplet into a straight beat, and from a straight one into thirds.
+    notes[-1] = raw(TRIPLETS[-1] * 500, 71, length=(THIRD + 0.5) * 500)
+    notes.append(raw(3 * 500, 40, length=(1 + THIRD) * 500))
+    found = {n.midi: n for n in quantize_notes(notes, even_bars(4))}
+    assert (found[71].tick, found[71].duration_ticks) == (3520, 320)
+    # Notes never cross the bar line.
+    assert (found[40].tick, found[40].duration_ticks) == (2880, 960)
+    inside = [*played(*(at - 3 for at in TRIPLETS[:3])), raw(2 * 500, 40, length=500)]
+    inside[2] = raw((1 + 2 * THIRD) * 500, 62, length=(THIRD + 0.5) * 500)
+    inside.append(raw(0, 41, length=(1 + THIRD) * 500))
+    inside += played(0.02, 3, midi=70)
+    found = {n.midi: n for n in quantize_notes(inside, even_bars(1, beat_ms=500))}
+    assert (found[62].tick, found[62].duration_ticks) in {(1600, 800), (1680, 720)}
+
+
+def test_bars_of_six_eighths_keep_their_grid() -> None:
+    bars = even_bars(4, numerator=6, denominator=8, beat_ms=250)
+    notes = [raw(i * 250 / 3, 60 + i % 12, length=80) for i in range(60)]
+    assert all(note.tick % 240 == 0 for note in quantize_notes(notes, bars))

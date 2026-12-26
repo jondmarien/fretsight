@@ -27,11 +27,11 @@ class TimedNote:
     string: int | None = None
 
 
-def note_f1(take: Take, notes: Sequence[TimedNote], tolerance: float) -> dict[str, float]:
-    """Pitch and onset must match. `tab_f1` also needs the same string, and so the same fret."""
-    if not notes:
-        return {"precision": 0.0, "recall": 0.0, "f1": 0.0, "tab_f1": 0.0, "same_string": 0.0}
-    pairs = mir_eval.transcription.match_notes(
+def match(take: Take, notes: Sequence[TimedNote], tolerance: float) -> list[tuple[int, int]]:
+    """Pairs of a label and a note, by index, with the same pitch and nearly the same onset."""
+    if not take.notes or not notes:
+        return []
+    return mir_eval.transcription.match_notes(
         np.array([[n.start, max(n.end, n.start + 0.01)] for n in take.notes]),
         mir_eval.util.midi_to_hz(np.array([n.midi for n in take.notes])),
         np.array([[n.start, max(n.end, n.start + 0.01)] for n in notes]),
@@ -39,6 +39,13 @@ def note_f1(take: Take, notes: Sequence[TimedNote], tolerance: float) -> dict[st
         onset_tolerance=tolerance,
         offset_ratio=None,
     )
+
+
+def note_f1(take: Take, notes: Sequence[TimedNote], tolerance: float) -> dict[str, float]:
+    """Pitch and onset must match. `tab_f1` also needs the same string, and so the same fret."""
+    if not notes:
+        return {"precision": 0.0, "recall": 0.0, "f1": 0.0, "tab_f1": 0.0, "same_string": 0.0}
+    pairs = match(take, notes, tolerance)
     same = sum(take.notes[r].string == notes[e].string for r, e in pairs)
     total = len(take.notes) + len(notes)
     return {
@@ -97,8 +104,8 @@ def written_notes(score: Score) -> list[TimedNote]:
     original = next(a for a in score.arrangements if a.id == "original")
     return [
         TimedNote(
-            _seconds(score.bars[bar.index], beat.tick),
-            _seconds(score.bars[bar.index], beat.tick + beat.durationTicks),
+            seconds_at(score.bars[bar.index], beat.tick),
+            seconds_at(score.bars[bar.index], beat.tick + beat.durationTicks),
             note.midi,
             note.string,
         )
@@ -111,15 +118,15 @@ def written_notes(score: Score) -> list[TimedNote]:
 def written_chords(score: Score) -> tuple[list[tuple[float, float]], list[str]]:
     spans = [
         (
-            _seconds(score.bars[c.bar], c.tick),
-            _seconds(score.bars[c.bar], c.tick + c.durationTicks),
+            seconds_at(score.bars[c.bar], c.tick),
+            seconds_at(score.bars[c.bar], c.tick + c.durationTicks),
         )
         for c in score.chords
     ]
     return spans, [c.symbol for c in score.chords]
 
 
-def _seconds(bar: Bar, tick: int) -> float:
+def seconds_at(bar: Bar, tick: int) -> float:
     ticks_per_beat = 3840 / bar.denominator
     marks = [*bar.beatsMs, bar.endMs]
     return float(np.interp(tick / ticks_per_beat, range(len(marks)), marks)) / 1000
