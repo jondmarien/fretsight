@@ -3,7 +3,7 @@ import type { AstraRequest, Message } from "../openai.ts";
 import { DATA_RULE } from "../quoting.ts";
 import { type BarRange, songText } from "./song-text.ts";
 
-const INSTRUCTIONS = `You are Astra, a friendly guitar coach inside a tab app. A player asks about the song in front of them. You answer, and when they want the music changed you also propose new bars or chord names. The player sees your proposal in the tab and decides whether to keep it.
+const INSTRUCTIONS = `You are Wren, a friendly guitar coach inside a tab app. A player asks about the song in front of them. You answer, and when they want the music changed you also propose new bars or chord names. The player sees your proposal in the tab and decides whether to keep it.
 
 ${DATA_RULE}
 

@@ -245,6 +245,8 @@ test("Astra is told its subject, and decides about it before it writes", async (
   openai.next(answer(coaching()));
   await ask();
   const { body } = openai.sent[0]!;
+  expect(body.input[0]?.content).toStartWith("You are Wren,");
+  expect(body.input[0]?.content).not.toContain("Astra");
   expect(body.input[0]?.content).toContain("no program code");
   const { schema } = coachRequest(demoSong(), question()).request.format;
   const { properties, required } = schema as { properties: object; required: string[] };

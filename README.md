@@ -18,11 +18,11 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 [![React 19](https://img.shields.io/badge/UI-React_19-61dafb?logo=react&logoColor=black)](https://react.dev)
 [![Hono 5](https://img.shields.io/badge/API-Hono_5-e36002?logo=hono&logoColor=white)](https://hono.dev)
 [![alphaTab](https://img.shields.io/badge/tabs-alphaTab_1.9-4a5568)](https://alphatab.net)
-[![Coach: GPT-6.3 Astra](https://img.shields.io/badge/coach-GPT--6.3_Astra-111111)](#-astra-the-musician-in-the-room)
+[![Coach: Wren, on GPT-6.3 Astra](https://img.shields.io/badge/coach-GPT--6.3_Astra-111111)](#-wren-the-musician-in-the-room)
 [![Platforms](https://img.shields.io/badge/runs_on-Windows_%C2%B7_Linux_%C2%B7_Apple_Silicon-2b6cb0)](#-quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [Backups](#-backups) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
+[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Wren](#-wren-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [Backups](#-backups) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
 
 </div>
 
@@ -49,7 +49,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - [Quick start](#-quick-start)
 - [What's in this repo](#-whats-in-this-repo)
 - [Anatomy of a song](#-anatomy-of-a-song)
-- [Astra, the musician in the room](#-astra-the-musician-in-the-room)
+- [Wren, the musician in the room](#-wren-the-musician-in-the-room)
 - [How accurate is it?](#-how-accurate-is-it)
 - [Hardware & models](#%EF%B8%8F-hardware--models)
 - [Lyrics](#-lyrics)
@@ -64,7 +64,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 
 ## 📸 Screenshots
 
-The song is the built-in demo, and its lyrics are made up for these pictures. The coach's answer is one that Astra really gave, shown again in the current version.
+The song is the built-in demo, and its lyrics are made up for these pictures. The coach's answer is one that Wren really gave, shown again in the current version.
 
 <p align="center">
   <img alt="The coach's easier chorus shown as a preview in the tab, with Before, After, Hear it, Discard and Accept" src="docs/readme/preview.png" width="820" />
@@ -102,7 +102,7 @@ flowchart TB
         FRET --> ARR["Original + simplified versions"]
     end
     SONG[("📄 Song JSON<br/><b>single source of truth</b>")]
-    ASTRA["🧠 GPT-6.3 Astra, optional<br/>checks the chords · coaches you<br/><i>gets text, never audio</i>"]
+    ASTRA["🧠 Wren, optional, on GPT-6.3 Astra<br/>checks the chords · coaches you<br/><i>gets text, never audio</i>"]
     WEB["🎸 Web app: React + alphaTab<br/>play along · edit · practise"]
     SHARE["🔗 Share link<br/>tabs and chords only"]
     IN --> API
@@ -216,9 +216,9 @@ Every song is one JSON document, checked by the same schema in TypeScript and Py
 
 alphaTex, the format alphaTab reads, is always generated from this document and never edited by hand. A future Android app can use the same document and the same API.
 
-## 🧠 Astra, the musician in the room
+## 🧠 Wren, the musician in the room
 
-With an OpenAI key, GPT-6.3 Astra does two jobs:
+Wren is the coach in Fretsight. It is OpenAI's model GPT-6.3 Astra, given the notes and chords of your song. With an OpenAI key, it does two jobs:
 
 1. **It checks every song.** It reads what the models heard and fixes chords, removes notes that were not played, and names sections.
 2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?"
@@ -247,9 +247,9 @@ Most assistants tell you how a part could be easier. This one writes it:
 
 ## 🎯 How accurate is it?
 
-Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Astra, 10 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80.
+Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Wren, 10 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80.
 
-| What | Without Astra, 60 recordings | With Astra, 22 of them |
+| What | Without Wren, 60 recordings | With Wren, 22 of them |
 | --- | --- | --- |
 | Right chord root | 83% | 93% (87% without, on the same ones) |
 | Major or minor right | 89% | 96% (92% without) |
@@ -348,7 +348,7 @@ bun scripts/restore.ts backups/fretsight-2026-12-25-073512
 - **Checked first.** A damaged or incomplete backup, or one from a newer version, is refused before anything changes. So is a restore while Fretsight is running.
 - **Keep your `.env` file too.** It is not in the backup. Without its `SECRETS_KEY`, saved OpenAI keys have to be entered again. Everything else works.
 - **Treat a backup like a password.** It holds everybody's songs and password hashes. It holds no sign-ins, so everybody signs in again after a restore.
-- **It brings back everything as it was,** also old passwords, and share links you have stopped since. Only what Astra has cost stays counted, because OpenAI bills it all the same.
+- **It brings back everything as it was,** also old passwords, and share links you have stopped since. Only what Wren has cost stays counted, because OpenAI bills it all the same.
 - **Nothing happens by itself.** Make a backup before an update, and keep one on another disk.
 
 <details>

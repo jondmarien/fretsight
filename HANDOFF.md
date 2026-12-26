@@ -85,6 +85,7 @@ bun run test:e2e
 
 ## Decisions Jon made
 - yt-dlp on by default. Non-commercial model weights are fine. Invite-only, self-hosted. **Windows is a must.**
+- **The coach is called Wren** since 2026-12-25. "GPT-6.3 Astra" is only the model behind it, and is named where people add a key. In the code, the database and `ASTRA_MONTHLY_BUDGET_USD` it is still `astra`: renaming those would lose settings and gain players nothing.
 - Astra is central. **Only the API holds keys.** Users add their own; the server's key serves only the admin and people the admin allows.
 - README in the style of `ai-ugc-pipeline`, `cert-study`, `orca-discord-presence`. No em-dashes.
 

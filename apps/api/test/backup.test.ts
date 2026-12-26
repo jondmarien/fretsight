@@ -102,6 +102,18 @@ test("everything comes back: accounts, edits and audio, and what was there is ke
   expect((await readdir(dataDir)).filter((name) => name.startsWith("."))).toEqual([]);
 });
 
+test("two restores in the same second keep both of the folders they replace", async () => {
+  await readySong(await start(), ADMIN);
+  const now = Date.now();
+  const made = await backup();
+  await stop();
+  const first = await restore(made.folder, now);
+  const second = await restore(made.folder, now);
+  expect(second.replaced).toBe(`${first.replaced}-2`);
+  for (const { replaced } of [first, second])
+    expect(await Bun.file(join(replaced!, "fretsight.db")).exists()).toBe(true);
+});
+
 test("a backup moves to a new computer", async () => {
   await readySong(await start(), ADMIN);
   const made = await backup();
