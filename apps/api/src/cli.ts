@@ -67,7 +67,7 @@ async function backup(folder: string, audio: boolean): Promise<void> {
   process.stdout.write(`${summary.folder}\n`);
   process.stderr.write(
     `Saved ${contents(summary)}.
-Keep a copy on another disk, together with your .env file: saved OpenAI keys only work with its SECRETS_KEY.
+Keep a copy on another disk. Keep your .env file too, but somewhere else: its SECRETS_KEY opens the saved OpenAI keys.
 Whoever has the backup has everybody's songs, so treat it like a password.
 `,
   );

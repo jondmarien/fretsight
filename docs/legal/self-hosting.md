@@ -18,6 +18,7 @@ You are now responsible for other people's data and for what they add.
 
 - Tell them what is kept, who can read it (you can), and what goes to OpenAI.
 - Give accounts only to people you know, and remove songs when somebody has a good reason to ask.
+- If they add an OpenAI key, tell them that it is encrypted, but that you could read it. Never keep `.env` in the same place as the backups: together they open every key.
 - Use HTTPS, install updates, and make [backups](../../README.md#-backups).
 
 ## Open to the public

@@ -31,6 +31,7 @@ Checked on 2026-12-24 from Jon's home connection: every video is refused with "S
 **Off by default since 2026-12-26** (`LYRICS_ENABLED`), because LRCLIB gives no licence for the words. From LRCLIB, looked up by the server (`apps/api/src/lyrics.ts`) only when someone turns them on, and never stored. Compared on 2026-12-24:
 - **LRCLIB:** free, no key, synced by line. It has "backwoods", and its times are within 40 to 80 ms of the singing in Jon's recording.
 - **Musixmatch:** synced lyrics need a paid plan, which does not allow caching.
+- **For a public server** (looked up on 2026-12-26): LRCLIB's own [terms](https://lrclib.net/terms) leave the rights to whoever uses the words. Free and possible: people add their own words, pasted, as an `.lrc` file, or from the tags of their recording. Not built.
 - **Spotify:** no public lyrics API.
 - **Spicy Lyrics:** its own server, reached with the access token of a signed-in Spotify app. Its code is AGPL, so none of it is used here.
 
