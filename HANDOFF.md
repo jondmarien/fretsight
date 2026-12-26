@@ -18,10 +18,10 @@ Check a real share of [plucksight.app](https://www.plucksight.app/) once the cha
 | --- | --- | --- |
 | **Local models and other AI services** instead of an OpenAI key | **Taken:** a cloud session works on it since 2026-12-26 | `feat/local-models` |
 | Link preview, home page and tour of the demo | Done, waits for Jon | [48](https://github.com/jondmarien/Plucksight/pull/48) |
+| **Accuracy with a full band. Take this one next,** decided by Jon on 2026-12-26 | Draft: a way to measure, and first results on real recordings: **chords are good, single notes are not** | `feat/full-band-accuracy` |
 | Triplets | Draft: the worker's half. **Not fit for `main`**, the score writer cannot show them yet | `feat/triplets` |
 | Hammer-ons, slides and bends | Not started, needs the triplets | |
 | Graphics cards from Intel and AMD | Draft: packages and tests, no code | `feat/intel-amd-gpus` |
-| Accuracy with a full band | Draft: a way to measure, no results | `feat/full-band-accuracy` |
 | Test the whole app and polish it | Not started, best after the others | |
 | `ROADMAP.md`, and README and this file up to date | Not started, last | |
 
