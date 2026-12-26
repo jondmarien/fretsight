@@ -10,6 +10,7 @@ COPY apps/worker/pyproject.toml apps/worker/uv.lock apps/worker/.python-version 
 RUN uv sync --frozen --no-dev --no-install-project --extra $DEVICE --extra youtube
 COPY apps/worker .
 COPY fixtures /app/fixtures
+COPY LICENSE /app/LICENSE
 RUN uv sync --frozen --no-dev --extra $DEVICE --extra youtube
 USER worker
 VOLUME /models

@@ -91,7 +91,8 @@ bun run test:e2e
 - Large jumps between neighbouring beats are not refused in coach proposals.
 
 ## Decisions Jon made
-- yt-dlp on by default. Non-commercial model weights are fine. Invite-only, self-hosted. **Windows is a must.**
+- Non-commercial model weights are fine, because the app is free for good. Invite-only, self-hosted. **Windows is a must.**
+- **Since 2026-12-26: always free, tabs always private.** The rules are in [AGENTS.md](AGENTS.md). What still has to be built for them is in [the list](docs/legal/README.md#before-a-public-server-opens): among it yt-dlp and lyrics off by default, no recordings to OpenAI, no shared OpenAI budget, no share links.
 - **The coach is called Wren** since 2026-12-25. GPT-6.3 Astra (song check) and GPT-6.2 Sol (coach) are only the models behind it, chosen in [a test](docs/research/2026-12-25-models.md), and are named where people add a key. In the code, the database and `ASTRA_MONTHLY_BUDGET_USD` it is still `astra`: renaming those would lose settings and gain players nothing.
 - Astra is central. **Only the API holds keys.** Users add their own; the server's key serves only the admin and people the admin allows.
 - **The song check hears the recording** since 2026-12-25 ([test](docs/research/2026-12-25-audio.md)): a small gain on chords for about 6 cents a song. `ASTRA_SEND_AUDIO=false` turns it off. The coach reads only, because Sol takes no audio.

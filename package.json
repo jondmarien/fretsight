@@ -2,7 +2,7 @@
   "name": "fretsight",
   "private": true,
   "type": "module",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "packageManager": "bun@1.5.0",
   "engines": {
     "bun": "1.5.0"
@@ -31,6 +31,7 @@
     "test:unit": "bun test packages apps/api apps/web scripts",
     "test:worker": "cd apps/worker && uv run pytest -q",
     "test:e2e": "bun run --filter @fretsight/e2e test",
+    "gen:notices": "bun scripts/notices.ts",
     "gen:contracts": "bun packages/schema/scripts/export.ts && cd apps/worker && uv run python scripts/gen_models.py"
   },
   "devDependencies": {

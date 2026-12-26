@@ -1,7 +1,7 @@
 # API and web app.
 FROM oven/bun:1.5.0-slim AS build
 WORKDIR /app
-COPY package.json bun.lock bunfig.toml tsconfig.base.json ./
+COPY package.json bun.lock bunfig.toml tsconfig.base.json LICENSE ./
 COPY packages/schema/package.json packages/schema/
 COPY packages/score/package.json packages/score/
 COPY apps/api/package.json apps/api/

@@ -10,7 +10,7 @@
 
 Listen for the chorus at 0:27. You’ll hear the same bar twice, first as written and then with the coach’s easier picking pattern.
 
-Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time, with the lyrics if you like. Then ask the built-in coach to make it easier. Self-hosted, and it runs on a normal CPU.
+Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time, with the lyrics if you like. Then ask the built-in coach to make it easier. **Free to self-host, source on GitHub.** It runs on a normal CPU.
 
 [![CI](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml/badge.svg)](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml)
 [![Runtime: Bun 1.5](https://img.shields.io/badge/runtime-Bun_1.5-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
@@ -20,9 +20,9 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 [![alphaTab](https://img.shields.io/badge/tabs-alphaTab_1.9-4a5568)](https://alphatab.net)
 [![Coach: Wren, on GPT-6.3 Astra and GPT-6.2 Sol](https://img.shields.io/badge/coach-GPT--6.3_Astra_+_GPT--6.2_Sol-111111)](#-wren-the-musician-in-the-room)
 [![Platforms](https://img.shields.io/badge/runs_on-Windows_%C2%B7_Linux_%C2%B7_Apple_Silicon-2b6cb0)](#-quick-start)
-[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm_Noncommercial-yellow.svg)](LICENSE)
 
-[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Wren](#-wren-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [Backups](#-backups) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
+[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Wren](#-wren-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [Backups](#-backups) · [Free & Fair](#-free-private-and-fair) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
 
 </div>
 
@@ -59,6 +59,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - [Practising](#-practising)
 - [Tuner](#-tuner)
 - [Backups](#-backups)
+- [Free, private and fair](#-free-private-and-fair)
 - [Non-negotiables](#-non-negotiables)
 - [FAQ / troubleshooting](#-faq--troubleshooting)
 - [Status & roadmap](#-status--roadmap)
@@ -287,11 +288,11 @@ A 4-minute song takes about **1.5 minutes on 4 cores of a recent Xeon** (measure
 | Separation | Demucs `htdemucs_6s` | Unclear, probably non-commercial | Modal GPU, or none |
 | Beats | Beat This! | MIT | librosa |
 | Chords | lv-chordia | MIT | chroma templates |
-| Notes | [guitar-gaps](https://huggingface.co/xavriley/midi-transcription-models), trained on guitar | MIT | Basic Pitch |
-| Strings and frets | Our own search | MIT | |
+| Notes | [guitar-gaps](https://huggingface.co/xavriley/midi-transcription-models), trained on guitar | MIT, but trained on [data for non-commercial research](https://aim-qmul.github.io/GAPS) | Basic Pitch |
+| Strings and frets | Our own search | [Ours](LICENSE) | |
 
 > [!WARNING]
-> **The code here is MIT, but the default separation model probably is not free for commercial use.** Its author says the licence is ["not clear"](https://github.com/adefossez/demucs#license) and likely non-commercial. Weights are downloaded when you run the app and are never part of this repo. Swap that stage before you make money with it.
+> **The default separation model probably is not free for commercial use,** and neither is this app. The model's author says the licence is ["not clear"](https://github.com/adefossez/demucs#license) and likely non-commercial. Weights are downloaded when you run the app and are never part of this repo. That is one reason why this app is free and stays free.
 
 When is a CPU not enough? When several people queue songs at once, or you want a heavier model. [The research notes](docs/research/2026-12-24-stack.md) compare Modal, RunPod, Cloud Run and others, at roughly 2 cents a song.
 
@@ -429,6 +430,31 @@ docker compose run --rm --user root --cap-add CHOWN --cap-add DAC_READ_SEARCH ap
 
 </details>
 
+## 🤝 Free, private and fair
+
+This app helps you to learn songs you love. Musicians wrote those songs, so we want to do right by them and by you.
+
+**What you can count on**
+- **It is free, and it stays free.** No paid plan, no subscription, no ads. Host it yourself for as long as you like.
+- **Your tabs are yours alone.** There is no public library, and nobody can browse or search what you play.
+- **Your data is not for sale.** No trackers and no analytics. The app says which other service gets what, before you use it.
+
+**What we ask of you**
+- **Bring music that you may use:** your own recordings, or songs that you got legally.
+- **Keep the tabs to yourself.** They are for your own practice, not to publish, sell or pass on.
+- **Do not make money with this app.** [The licence](LICENSE) lets you use, change and share it for anything that is not commercial.
+
+**On every server that is open to the public**
+- You confirm at every upload that you may use the song.
+- Musicians and publishers have a way to complain, and get an answer.
+- People who keep breaking the rules lose their account.
+
+> **We are not done yet.** The confirmation, the complaints page, closing accounts and deleting your own account are still being built. The read-only links for sharing a tab are still in the app and will be removed. [This list](docs/legal/README.md#before-a-public-server-opens) shows what is left. Until then, please do not open a server to the public.
+
+Do you run a server for others? [Read this first](docs/legal/self-hosting.md). The [paperwork](docs/legal/README.md) has drafts of the terms, the privacy policy and the copyright page.
+
+**Is this open source?** We say "free to self-host, source on GitHub". The strict meaning of open source includes commercial use, and the licence does not allow that. You can read all of the code, change it and host it yourself for free. Versions from before 26 December 2026 were MIT, and copies of those stay MIT.
+
 ## 🔒 Non-negotiables
 
 1. **Share links never carry audio.** They show tabs, chords, tuning, capo and sections. The public page is built from an allow-list, field by field.
@@ -526,7 +552,7 @@ Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback
 
 **Built by Jon (chrono)** · [chron0.tech](https://chron0.tech) · *hear it, see it, play it*
 
-Tabs rendered by [alphaTab](https://alphatab.net) · [MIT](LICENSE)
+Tabs rendered by [alphaTab](https://alphatab.net) · [PolyForm Noncommercial](LICENSE) · [Notices of others](apps/web/public/third-party-notices.txt)
 
 
 
