@@ -6,13 +6,14 @@ import {
   type PracticeLog,
   type PracticeReport,
   type SavedLoop,
+  STREAK_DAY_MS,
 } from "@fretsight/schema";
-import { and, asc, between, count, desc, eq, sql, sum } from "drizzle-orm";
+import { and, asc, between, count, desc, eq, gte, sql, sum } from "drizzle-orm";
 import { type Db, type Tx, writeTransaction } from "../db/client.ts";
 import { practiceLoop, practicePlace, practiceTime, song } from "../db/schema.ts";
 import { HttpError, notFound } from "../errors.ts";
-
-const DAY_MS = 86_400_000;
+import { DAY_MS, dayAfter } from "./days.ts";
+import { streakOf } from "./streak.ts";
 
 const LOOP = {
   id: practiceLoop.id,
@@ -20,10 +21,6 @@ const LOOP = {
   startBar: practiceLoop.startBar,
   endBar: practiceLoop.endBar,
 };
-
-/** `day` moved by whole days. */
-const dayAfter = (day: string, days: number): string =>
-  new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
 
 /** Loops, the last place in a song, and time played. Everything belongs to the owner of the song. */
 export class PracticeService {
@@ -122,11 +119,23 @@ export class PracticeService {
     this.#assertNear(today);
     const { db } = this.deps;
     const total = sum(practiceTime.ms).mapWith(Number);
-    const recent = and(
-      eq(practiceTime.userId, userId),
-      between(practiceTime.day, dayAfter(today, 1 - PRACTICE_LOG_DAYS), today),
-    );
+    const start = dayAfter(today, 1 - PRACTICE_LOG_DAYS);
+    const mine = eq(practiceTime.userId, userId);
+    const recent = and(mine, between(practiceTime.day, start, today));
+    const played = db
+      .select({ day: practiceTime.day })
+      .from(practiceTime)
+      .where(mine)
+      .groupBy(practiceTime.day)
+      .having(gte(total, STREAK_DAY_MS))
+      .orderBy(asc(practiceTime.day))
+      .all();
     return {
+      streak: streakOf(
+        played.map(({ day }) => day),
+        today,
+        start,
+      ),
       days: db
         .select({ day: practiceTime.day, ms: total })
         .from(practiceTime)

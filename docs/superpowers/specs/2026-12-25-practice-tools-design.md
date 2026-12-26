@@ -20,7 +20,7 @@ Somebody who learns a hard part comes back to it for days. Today Fretsight forge
 | [Allingham and Wöllner 2022](https://journals.sagepub.com/doi/full/10.1177/03057356211073481) | Musicians use the gradual increase most, then alternating |
 | [Simmons 2012](https://journals.sagepub.com/doi/10.1177/0022429411424798), 29 musicians | Accuracy improved in the second session only when a night lay between |
 
-So: offer both ways and claim that neither is better. Show days in the log, because coming back tomorrow has better evidence behind it than any tempo plan. No streaks, goals or badges: nothing we read supports them, and a broken streak punishes a day off.
+So: offer both ways and claim that neither is better. Show days in the log, because coming back tomorrow has better evidence behind it than any tempo plan. No goals or badges: nothing we read supports them. Streaks were left out here too, and [came a day later](2026-12-26-streak-design.md) with rest days.
 
 ## Three ways to store it
 1. **In the browser.** Least work, but lost with the browser and not on the phone. Own chord shapes do this and have that problem.
@@ -113,4 +113,4 @@ Page `/practice`, linked from the song list once there is something to show: "42
 A saved loop can have the same bars as a section. The list then shows the saved loop, or it could not be renamed.
 
 ## Left out
-Goals, streaks and reminders. Several loops in a row. Tempo above 125%, the limit of the player. Trainer settings for each loop.
+Goals and reminders. Several loops in a row. Tempo above 125%, the limit of the player. Trainer settings for each loop.

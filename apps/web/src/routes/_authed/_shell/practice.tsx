@@ -2,6 +2,7 @@ import { PRACTICE_LOG_DAYS } from "@fretsight/schema";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PracticeChart } from "../../../components/practice/practice-chart.tsx";
+import { StreakPanel } from "../../../components/practice/streak-panel.tsx";
 import { ErrorScreen } from "../../../components/ui/screens.tsx";
 import { practiceLogQuery } from "../../../lib/api/queries.ts";
 import { formatPractice } from "../../../lib/format.ts";
@@ -29,6 +30,7 @@ function PracticePage() {
         </p>
       ) : (
         <>
+          <StreakPanel log={log} today={today} />
           <section className="grid gap-4" aria-label="Days">
             <p className="text-xl font-semibold" data-testid="practice-total">
               {formatPractice(total)} in the last {PRACTICE_LOG_DAYS} days

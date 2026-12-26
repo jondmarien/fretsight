@@ -1,20 +1,31 @@
-import type { SavedLoop } from "@fretsight/schema";
-import { useQuery } from "@tanstack/react-query";
+import type { PracticeLog, SavedLoop } from "@fretsight/schema";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client.ts";
-import { practiceQuery } from "../api/queries.ts";
+import { practiceLogQuery, practiceQuery } from "../api/queries.ts";
 import type { Player } from "../player/player.ts";
 import { dayOf } from "./days.ts";
 import { PracticeSession } from "./session.ts";
 
 const NO_LOOPS: readonly SavedLoop[] = [];
 
+/** Asks for the streak again while today does not count yet. After that it stays as it is. */
+function refreshStreak(client: QueryClient): void {
+  const { queryKey } = practiceLogQuery(dayOf(new Date()));
+  if (!client.getQueryData<PracticeLog>(queryKey)?.streak.playedToday)
+    void client.invalidateQueries({ queryKey });
+}
+
 /** One visit to a song. The component that uses it must be made again for another song. */
 export function usePracticeSession(songId: string): PracticeSession {
+  const client = useQueryClient();
   const [session] = useState(
     () =>
       new PracticeSession({
-        send: (report, leaving) => api.reportPractice(songId, report, leaving),
+        send: async (report, leaving) => {
+          await api.reportPractice(songId, report, leaving);
+          if (report.played) refreshStreak(client);
+        },
         now: () => performance.now(),
         today: () => dayOf(new Date()),
       }),

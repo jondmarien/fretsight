@@ -230,7 +230,18 @@ test("no button of the player lies on top of another, at any width of a laptop",
 
 test("the log can still be found when the last song is deleted", async ({ player: page }) => {
   const day = new Date().toISOString().slice(0, 10);
-  const log = { days: [{ day, ms: 600_000 }], songs: [{ songId: null, title: null, ms: 600_000 }] };
+  const streak = {
+    days: 1,
+    since: day,
+    playedToday: true,
+    restDays: 2,
+    comeback: null,
+    best: 1,
+    total: 1,
+    rested: [],
+  };
+  const songs = [{ songId: null, title: null, ms: 600_000 }];
+  const log = { days: [{ day, ms: 600_000 }], songs, streak };
   await page.route(/\/api\/songs$/, (route) => route.fulfill({ json: [] }));
   await page.route(/\/api\/practice\?/, (route) => route.fulfill({ json: log }));
   await page.goto("/");

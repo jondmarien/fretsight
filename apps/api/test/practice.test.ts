@@ -8,6 +8,7 @@ import {
   type SavedLoop,
 } from "@fretsight/schema";
 import { practiceTime } from "../src/db/schema.ts";
+import { dayAfter } from "../src/practice/days.ts";
 import { type Client, createHarness, type Harness, readySong } from "./harness.ts";
 
 const NOON = new Date("2027-03-01T12:00:00Z");
@@ -93,7 +94,7 @@ test("a report moves the place and adds to the day", async () => {
   await owner.json("POST", pathOf(), { place: later, played: null });
   expect((await practice()).place).toEqual(later);
   const { title } = await owner.song(id);
-  expect(await log()).toEqual({
+  expect(await log()).toMatchObject({
     days: [{ day: TODAY, ms: 42_000 }],
     songs: [{ songId: id, title, ms: 42_000 }],
   });
@@ -181,7 +182,7 @@ test("nobody can see or change what somebody else practises", async () => {
     other.send("DELETE", pathOf(id, `/loops/${loop.id}`)),
   ];
   for (const attempt of attempts) expect((await attempt).status).toBe(404);
-  expect(await log(TODAY, other)).toEqual({ days: [], songs: [] });
+  expect(await log(TODAY, other)).toMatchObject({ days: [], songs: [], streak: { total: 0 } });
   // Nor reach a loop through a song of their own.
   const theirs = await other.upload("Theirs");
   const detour = pathOf(theirs.id, `/loops/${loop.id}`);
@@ -189,4 +190,34 @@ test("nobody can see or change what somebody else practises", async () => {
   expect((await practice()).loops).toEqual([loop]);
   expect((await harness.request(pathOf())).status).toBe(401);
   expect((await harness.request("/api/practice?today=2027-03-01")).status).toBe(401);
+});
+
+test("a day counts for the streak after a minute, over all songs, also deleted ones", async () => {
+  const { id: other } = await owner.upload("Other");
+  await harness.worker.finishAnalysis();
+  await report(30_000, { day: "2027-02-28" });
+  await report(29_999, { day: "2027-02-28", songId: other });
+  await report(60_000);
+  expect((await log()).streak).toMatchObject({ days: 1, total: 1, playedToday: true });
+  await report(1, { day: "2027-02-28" });
+  expect((await log()).streak).toMatchObject({ days: 2, since: "2027-02-28" });
+
+  await owner.send("DELETE", `/api/songs/${id}`);
+  expect((await log()).streak).toMatchObject({ days: 2, best: 2, total: 2 });
+});
+
+test("a streak goes back further than the log, and has only one's own days", async () => {
+  await report(60_000);
+  const [{ userId } = { userId: "" }] = harness.db.select().from(practiceTime).all();
+  for (let i = 1; i <= 40; i++)
+    harness.db
+      .insert(practiceTime)
+      .values({ id: `old-${i}`, userId, day: dayAfter(TODAY, -i), songId: id, ms: 60_000 })
+      .run();
+  const { streak, days } = await log();
+  expect(days).toHaveLength(28);
+  expect(streak).toMatchObject({ days: 41, since: dayAfter(TODAY, -40), rested: [] });
+
+  const friend = await harness.client("friend@example.com");
+  expect((await log(TODAY, friend)).streak).toMatchObject({ days: 0, total: 0, best: 0 });
 });

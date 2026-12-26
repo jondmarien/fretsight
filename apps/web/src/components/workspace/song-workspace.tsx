@@ -22,6 +22,7 @@ import { CoachPanel } from "../coach/coach-panel.tsx";
 import { PreviewBar } from "../coach/preview-bar.tsx";
 import { useCoach } from "../coach/use-coach.ts";
 import { ResumeNotice } from "../practice/resume-notice.tsx";
+import { StreakNotice } from "../practice/streak-notice.tsx";
 import { AudioNotice } from "./audio-notice.tsx";
 import { ChordChart } from "./chord-chart.tsx";
 import { useWorkspace, type Workspace, WorkspaceProvider } from "./context.ts";
@@ -248,6 +249,7 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
           <ProblemBanner />
           <AudioNotice detail={detail} player={player} />
           <ResumeNotice session={practice} />
+          <StreakNotice />
           {editing ? <EditBar onRename={() => setDialog("details")} /> : null}
           <Transport />
         </div>

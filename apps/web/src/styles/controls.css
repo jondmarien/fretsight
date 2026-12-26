@@ -304,6 +304,73 @@
 }
 
 @layer components {
+  .streak-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+  }
+  .streak-count {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    font-size: var(--text-xl);
+  }
+  .streak-count > strong {
+    font-family: var(--font-song);
+    font-size: 4.5rem;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .streak-marks {
+    display: flex;
+    gap: 0.625rem;
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+  }
+  .streak-marks > li {
+    display: grid;
+    justify-items: center;
+    gap: 0.25rem;
+  }
+  .streak-marks svg {
+    width: 1.875rem;
+    height: 1.875rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .streak-marks > [data-mark="played"] svg {
+    fill: var(--ink);
+    stroke: var(--ink);
+  }
+  .streak-marks > [data-mark="open"] svg {
+    stroke-dasharray: 2.5 3;
+  }
+  .streak-rules > summary {
+    width: fit-content;
+    padding-block: 0.5rem;
+    cursor: pointer;
+  }
+  .streak-rules > ul {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 58ch;
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+  .streak-picture {
+    width: 100%;
+    max-width: 22rem;
+    height: auto;
+    aspect-ratio: 1;
+    margin-inline: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
   .practice-chart {
     display: grid;
     gap: 0.75rem;

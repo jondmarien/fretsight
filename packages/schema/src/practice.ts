@@ -17,6 +17,18 @@ export const PRACTICE_LOG_DAYS = 28;
 /** Browsers report about twice a minute, so more in one report is a mistake. */
 export const MAX_REPORT_MS = 10 * 60_000;
 
+/** A day with this much practice counts for the streak. */
+export const STREAK_DAY_MS = 60_000;
+/** Days that may be missed. One comes back after every `REST_DAY_EVERY` days played. */
+export const MAX_REST_DAYS = 2;
+export const REST_DAY_EVERY = 5;
+/** A streak that ended comes back after this many days in a row... */
+export const COMEBACK_DAYS = 3;
+/** ...unless more days than this were missed... */
+export const COMEBACK_WITHIN_DAYS = 7;
+/** ...or it had fewer days than this since it began or last came back. */
+export const COMEBACK_MIN_DAYS = 7;
+
 /** Whole bars, counted from 0. `endBar` is not part of it, like in sections. */
 const range = { startBar: z.int().min(0), endBar: z.int().min(1) };
 const isRange = ({ startBar, endBar }: { startBar: number; endBar: number }): boolean =>
@@ -56,7 +68,33 @@ export const PracticeReportSchema = z.strictObject({
     .nullable(),
 });
 
+export const StreakSchema = z.object({
+  /** Days played without a break, rest days not included. 0 = no streak. */
+  days: z.int().min(0),
+  /** The first of them. */
+  since: PracticeDaySchema.nullable(),
+  playedToday: z.boolean(),
+  /** Days that may still be missed, before today. */
+  restDays: z.int().min(0).max(MAX_REST_DAYS),
+  /** A streak that can still come back: its days, and how many of the days for it are done. */
+  comeback: z
+    .object({
+      days: z.int().min(1),
+      played: z
+        .int()
+        .min(0)
+        .max(COMEBACK_DAYS - 1),
+    })
+    .nullable(),
+  best: z.int().min(0),
+  /** All days ever played. */
+  total: z.int().min(0),
+  /** Rest days within the days of the log. */
+  rested: z.array(PracticeDaySchema),
+});
+
 export const PracticeLogSchema = z.object({
+  streak: StreakSchema,
   /** Only days with practice, oldest first. */
   days: z.array(z.object({ day: PracticeDaySchema, ms: z.int() })),
   /** Longest first. Songs that were deleted share one entry without id and title. */
@@ -70,4 +108,5 @@ export type SavedLoop = z.infer<typeof SavedLoopSchema>;
 export type PracticePlace = z.infer<typeof PracticePlaceSchema>;
 export type Practice = z.infer<typeof PracticeSchema>;
 export type PracticeReport = z.infer<typeof PracticeReportSchema>;
+export type Streak = z.infer<typeof StreakSchema>;
 export type PracticeLog = z.infer<typeof PracticeLogSchema>;
