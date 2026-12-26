@@ -28,6 +28,7 @@ The texts describe the app as it has to be by then. Each of these must be true f
 | The shared OpenAI budget is gone | Done: everybody uses a key of their own |
 | YouTube downloads and lyrics are off | Done: with `PUBLIC_SERVER=true` the server does not start while one of them is on |
 | Licence notices are served by the app | Done: `/third-party-notices.txt` |
+| Old backups are deleted after the time that the privacy policy names | Not built: nightly backups pile up |
 | A plan for a data leak: who does what, who is told, where it is written down | Not written |
 | An agent for complaints is registered with the US Copyright Office | Not done |
 | The braces are filled in, and a lawyer has read everything | Not done |

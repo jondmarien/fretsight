@@ -26,6 +26,6 @@ For a server at DigitalOcean with an address of its own. An agent such as Claude
 | --- | --- |
 | [`compose.public.yaml`](../../compose.public.yaml) | Adds [Caddy](https://caddyserver.com) for https, and switches on `PUBLIC_SERVER` |
 | [`docker/Caddyfile`](../../docker/Caddyfile) | The address, and what is not reachable from outside |
-| [`docker/backup.sh`](../../docker/backup.sh) | A backup without recordings, and only the newest 14 stay |
+| [`docker/backup.sh`](../../docker/backup.sh) | The nightly backup, without recordings. It deletes no old ones |
 
 CI starts exactly this setup for `localhost` and takes a song through it. What was never tried is a real droplet: how long a song takes there, and whether 8 GB is enough, are estimates until the agent has measured them.

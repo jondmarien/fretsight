@@ -67,7 +67,7 @@ docker compose exec app bun apps/api/src/cli.ts invite
 ## 5. Keep it safe
 - **SSH.** `sshd -T | grep -E 'passwordauthentication|permitrootlogin'`. If passwords are allowed, ask the person to log in with their key in a second window first. Only when they say that it worked, switch passwords off with a file in `/etc/ssh/sshd_config.d/`, test with `sshd -t`, reload, and ask them to try again before you close anything.
 - **Firewall.** Ask the person to confirm that the DigitalOcean Cloud Firewall is attached and allows only 22, 80 and 443. You cannot see it from in here. `ufw` does not protect what Docker opens.
-- **Backups.** Add a systemd service and a timer that run `/opt/plucksight/docker/backup.sh` every night at a quiet hour, with `Persistent=true`. Run the service once, and check that `docker compose exec app ls /data/backups` has a new folder.
+- **Backups.** Add a systemd service and a timer that run `/opt/plucksight/docker/backup.sh` every night at a quiet hour, with `Persistent=true`. Run the service once, and check that `docker compose exec app ls /data/backups/nightly` has a new folder. Nothing deletes old backups. Do not add that yourself: tell the person how big one is (`du -sh`), and that they decide how long to keep them.
 - **Backups are on the same disk,** so they help against mistakes, not against losing the server. Remind the person of DigitalOcean's weekly backups. Those hold the database and `.env` together, so whoever gets into the DigitalOcean account can read everything. Two-factor sign-in there is a must.
 
 ## 6. Restart once
@@ -82,8 +82,14 @@ Short, and without secrets:
 - what is left for the person: save `.env` in a password manager, two-factor sign-in, and the list in `docs/legal/README.md` before anybody else gets a code.
 
 ## Updates, later
+First a full backup, with the recordings. The nightly ones have none, so going back to one of those would leave every song without sound. It prints the name of the backup: **write that down, and the commit from `git rev-parse HEAD`.**
+
 ```bash
-sh docker/backup.sh && git pull --ff-only && docker compose up --build --detach --wait --wait-timeout 900
+docker compose exec app bun apps/api/src/cli.ts backup /data/backups
 ```
 
-To go back after a bad update, check out the commit from before. If the update changed the database, also restore the backup. The README explains that under "Backups".
+```bash
+git pull --ff-only && docker compose up --build --detach --wait --wait-timeout 900
+```
+
+To go back after a bad update, check out that commit. If the update changed the database, also restore that backup. The README explains it under "Backups". What people did after the backup is lost then, so ask the person first.
