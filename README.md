@@ -280,7 +280,7 @@ You can repeat this yourself: see [the research notes](docs/research/2026-12-24-
 
 ## 🖥️ Hardware & models
 
-A 4-minute song should take about **3 to 4 minutes on a 4-core CPU**. That is extrapolated. About one of those minutes goes into finding the notes. If that is too long, put `NOTE_TRANSCRIBER=basic_pitch` in `.env`: it takes 5 seconds, but gets fewer notes right. With an NVIDIA RTX 3070 Ti, a real 4-minute song went from YouTube link to finished tab in 24 to 27 seconds, measured before the present note model.
+A 4-minute song takes about **1.5 minutes on 4 cores of a recent Xeon** (measured), and should take a little over 2 on an ordinary 4-core PC (extrapolated). About half of that is separating the guitar, and up to 35 seconds go into finding the notes. If that is too long, put `NOTE_TRANSCRIBER=basic_pitch` in `.env`: it takes 5 seconds, but gets fewer notes right. To time your own computer, run `uv run --no-sync python scripts/benchmark.py song.mp3` in `apps/worker`. With an NVIDIA RTX 3070 Ti, a real 4-minute song went from YouTube link to finished tab in 24 to 27 seconds, measured before the present note model.
 
 | Stage | Default | Weights licence | Alternatives |
 | --- | --- | --- | --- |
@@ -518,6 +518,7 @@ Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback
 | [Design](docs/superpowers/specs/2026-12-24-fretsight-design.md) | How the pieces fit, and the rules they follow |
 | [Plan](docs/superpowers/plans/2026-12-24-web-mvp.md) | What is being built, task by task |
 | [Research](docs/research/2026-12-24-stack.md) | Model benchmarks, licences, GPU prices, sources |
+| [Speed](docs/research/2026-12-26-speed.md) | Where the time goes, what made it faster and what did not |
 
 ---
 

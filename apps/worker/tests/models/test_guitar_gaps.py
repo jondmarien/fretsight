@@ -9,6 +9,7 @@ import pytest
 
 from fretsight_worker.models import guitar_gaps
 from fretsight_worker.models.guitar_gaps import (
+    BATCH,
     HOP,
     MARGIN,
     WINDOW,
@@ -102,9 +103,12 @@ def test_every_frame_is_kept_once_and_heard_in_context(frames: int) -> None:
 class Metronome:
     """Hears an attack wherever the signal is loud, and nothing else."""
 
+    batch = BATCH
+
     def __init__(self, broken_on: str = "") -> None:
         self.device = "cpu"
         self.broken_on = broken_on
+        self.batches: list[int] = []
 
     def move_to(self, device: str) -> None:
         self.device = device
@@ -115,9 +119,13 @@ class Metronome:
         mono[loud] = 1
         return mono
 
-    def hear(self, window) -> Heard:
+    def hear(self, windows) -> list[Heard]:
         if self.device == self.broken_on:
             raise RuntimeError("out of memory")
+        self.batches.append(len(windows))
+        return [self._hear(window) for window in windows]
+
+    def _hear(self, window) -> Heard:
         assert window.shape == (WINDOW * HOP,)
         heard = silence(WINDOW)
         for sample in np.flatnonzero(window):
@@ -153,8 +161,29 @@ def test_a_recording_shorter_than_a_window(make_audio, recorder) -> None:
     assert GuitarGapsTranscriber(load=Metronome).transcribe(quiet, recorder()) == []
 
 
-def test_it_can_be_cancelled_between_windows(recorder) -> None:
+def test_it_can_be_cancelled_between_batches(recorder) -> None:
     report = recorder(cancel_at=0.01)
+    model = Metronome()
     with pytest.raises(JobCancelled):
-        listen(Metronome(), np.zeros(60 * guitar_gaps.MODEL_RATE, np.float32), report)
+        listen(model, np.zeros(60 * guitar_gaps.MODEL_RATE, np.float32), report)
     assert len(report.values) == 1
+    assert model.batches == [BATCH]
+
+
+def test_a_long_recording_never_needs_more_than_a_batch_at_once() -> None:
+    model = Metronome()
+    listen(model, np.zeros(60 * guitar_gaps.MODEL_RATE, np.float32), lambda _: None)
+    assert model.batches == [BATCH, BATCH]
+    assert sum(model.batches) == len(list(windows(6000)))
+
+
+@pytest.mark.parametrize("batch", [1, 3, 32])
+def test_the_size_of_a_batch_does_not_change_what_is_heard(batch: int) -> None:
+    signal = np.zeros(60 * guitar_gaps.MODEL_RATE, np.float32)
+    signal[[8_000, 128_500, 300_000, 700_000]] = 1
+    usual, other = Metronome(), Metronome()
+    other.batch = batch
+    expected, heard = (listen(model, signal, lambda _: None) for model in (usual, other))
+    assert other.batches[0] == min(batch, len(list(windows(6000))))
+    assert len(find_notes(heard)) == 4
+    assert find_notes(heard) == find_notes(expected)

@@ -63,11 +63,34 @@ class HtDemucs:
 
 
 def load_htdemucs() -> SegmentModel:
+    import torch
     from demucs.hf import load_safetensors_model
 
-    model = load_safetensors_model(fetch_checkpoint(WEIGHTS))
+    # What PyTorch calls the fast path is the slow one here. Without it, attention goes through
+    # `scaled_dot_product_attention`, which gives the same result sooner. A setting of the process.
+    torch.backends.mha.set_fastpath_enabled(False)
+    model: Any = load_safetensors_model(fetch_checkpoint(WEIGHTS))
     model.eval()
+    keep_stems(model, STEMS)
     return HtDemucs(model)
+
+
+def keep_stems(model: Any, stems: Sequence[str]) -> None:
+    """Take the other stems out of the network. What is left gives exactly the same sound.
+
+    All stems share the network up to its two last layers, which hold a few channels for each. The
+    ones we do not need would still be computed, turned back into sound and copied off the GPU.
+    """
+    import torch
+
+    kept = [model.sources.index(name) for name in stems]
+    for layer in (model.decoder[-1].conv_tr, model.tdecoder[-1].conv_tr):
+        size = layer.out_channels // len(model.sources)
+        channels = torch.tensor([stem * size + i for stem in kept for i in range(size)])
+        layer.weight = torch.nn.Parameter(layer.weight.detach()[:, channels])
+        layer.bias = torch.nn.Parameter(layer.bias.detach()[channels])
+        layer.out_channels = len(channels)
+    model.sources = list(stems)
 
 
 def separate_mix(model: SegmentModel, mix: Samples, report: Report) -> dict[str, Samples]:

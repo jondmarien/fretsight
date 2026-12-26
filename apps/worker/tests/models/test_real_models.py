@@ -21,12 +21,20 @@ import pytest
 from fretsight_worker.models.basic_pitch import HIGHEST_HZ, LOWEST_HZ, BasicPitchTranscriber
 from fretsight_worker.models.beat_this import BeatThisTracker
 from fretsight_worker.models.demucs import (
+    STEMS,
+    WEIGHTS,
     DemucsSeparator,
     load_htdemucs,
     separate_mix,
 )
 from fretsight_worker.models.device import pick_device
-from fretsight_worker.models.guitar_gaps import GuitarGapsTranscriber
+from fretsight_worker.models.download import fetch_checkpoint
+from fretsight_worker.models.guitar_gaps import (
+    HOP,
+    WINDOW,
+    GuitarGapsTranscriber,
+    load_guitar_gaps,
+)
 from fretsight_worker.models.librosa_beats import LibrosaBeatTracker
 from fretsight_worker.models.lv_chordia import LvChordiaDetector
 from fretsight_worker.models.pcm import read_stereo, write_stereo
@@ -151,6 +159,20 @@ def test_our_overlap_add_matches_demucs(clip: Clip) -> None:
         assert np.allclose(samples, expected, atol=1e-3)
 
 
+def test_leaving_out_stems_does_not_change_the_others(clip: Clip) -> None:
+    import torch
+    from demucs.hf import load_safetensors_model
+
+    whole = load_safetensors_model(fetch_checkpoint(WEIGHTS)).eval()
+    mix = read_stereo(clip.audio.path)
+    ours = load_htdemucs()
+    assert list(ours.sources) == list(STEMS)
+    with torch.inference_mode():
+        theirs = whole(torch.from_numpy(mix[None, :, : ours.segment_frames]))[0]
+    expected = theirs[[whole.sources.index(name) for name in STEMS]].numpy()
+    assert np.allclose(ours.predict(mix, 0), expected, atol=1e-4)
+
+
 def test_demucs_can_be_cancelled(clip: Clip, tmp_path: Path, recorder) -> None:
     report = recorder(cancel_at=0.01)
     with pytest.raises(JobCancelled):
@@ -204,6 +226,18 @@ def test_guitar_gaps(clip: Clip, recorder) -> None:
     assert np.mean(found) > 0.9
     assert max(note.end_ms for note in notes) <= clip.guitar.duration_ms
     assert len(report.values) > 3
+
+
+def test_guitar_gaps_hears_the_same_alone_and_in_a_batch(clip: Clip) -> None:
+    model = load_guitar_gaps()
+    model.move_to("cpu")
+    signal = model.prepare(read_stereo(clip.guitar.path))
+    parts = [signal[start : start + WINDOW * HOP] for start in (0, 80_000, 160_000)]
+    for alone, together in zip(
+        [model.hear([part])[0] for part in parts], model.hear(parts), strict=True
+    ):
+        for expected, found in zip(alone, together, strict=True):
+            assert np.allclose(found, expected, atol=1e-3)
 
 
 def test_basic_pitch(clip: Clip, recorder) -> None:

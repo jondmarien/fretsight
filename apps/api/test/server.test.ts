@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { brotliCompressSync } from "node:zlib";
 import { Hono } from "hono";
 import { createHarness, type Harness, readySong } from "./harness.ts";
 import { clientAddress } from "../src/security.ts";
@@ -22,6 +23,8 @@ beforeAll(async () => {
   await mkdir(join(dist, "assets"), { recursive: true });
   await Bun.write(join(dist, "index.html"), INDEX);
   await Bun.write(join(dist, "assets", "app-abc123.js"), "export {};");
+  await Bun.write(join(dist, "assets", "app-abc123.js.br"), brotliCompressSync("export {};"));
+  await Bun.write(join(dist, "assets", "app-abc123.js.gz"), Bun.gzipSync("export {};"));
   await Bun.write(join(folder, "secret.txt"), "outside the web folder");
   harness = await createHarness({
     config: { webDist: dist },
@@ -95,6 +98,42 @@ test("ranges work over a socket, and the name of the stored file does not leak",
   expect((await get("bytes=99-")).status).toBe(416);
   for (const response of [full, part])
     expect(JSON.stringify([...response.headers])).not.toMatch(/[0-9a-f]{32}/);
+});
+
+test("a song travels compressed, and everything else that must stay as it is does", async () => {
+  const get = (path: string, encoding: string, headers: Record<string, string> = {}) =>
+    fetch(new URL(path, server.url), {
+      headers: { cookie: song.owner.cookie, "accept-encoding": encoding, ...headers },
+    });
+  const path = `/api/songs/${song.id}`;
+  const small = await get(path, "gzip, deflate, br, zstd");
+  expect(small.headers.get("content-encoding")).toBe("gzip");
+  expect(small.headers.get("vary")).toContain("Accept-Encoding");
+  const plain = await get(path, "identity");
+  expect(plain.headers.get("content-encoding")).toBeNull();
+  expect(await small.json()).toEqual(await plain.json());
+
+  // Sound is compressed already, and a range counts the bytes of the file.
+  const track = await get(`${path}/tracks/original`, "gzip", { range: "bytes=0-3" });
+  expect([track.status, track.headers.get("content-encoding")]).toEqual([206, null]);
+  // This one holds the token of the session.
+  const session = await get("/api/auth/get-session", "gzip");
+  expect([session.status, session.headers.get("content-encoding")]).toEqual([200, null]);
+});
+
+test.each([
+  ["gzip, deflate, br, zstd", "br"],
+  ["gzip, deflate", "gzip"],
+  ["identity", null],
+])("scripts are sent as the build compressed them: %s gives %p", async (accepted, sent) => {
+  const url = new URL("/assets/app-abc123.js", server.url);
+  const script = await fetch(url, { headers: { "accept-encoding": accepted } });
+  expect(script.headers.get("content-encoding")).toBe(sent);
+  // On the plain one too, or a cache would give it to everybody.
+  expect(script.headers.get("vary")).toBe("Accept-Encoding");
+  expect(script.headers.get("content-type")).toContain("javascript");
+  expect(script.headers.get("cache-control")).toContain("immutable");
+  expect(await script.text()).toBe("export {};");
 });
 
 test("the address comes from the socket, not from a header", async () => {

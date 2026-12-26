@@ -9,13 +9,14 @@ weights in a way that can run code.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
+from itertools import batched
 from typing import Any, NamedTuple, Protocol
 
 import numpy as np
 from numpy.typing import NDArray
 
-from fretsight_worker.models.device import Movable, run_model
+from fretsight_worker.models.device import Movable, half_precision, run_model
 from fretsight_worker.models.download import Weights, fetch_checkpoint
 from fretsight_worker.models.loading import Lazy, import_librosa
 from fretsight_worker.models.pcm import Samples, read_stereo
@@ -40,6 +41,12 @@ WINDOW = 1000
 """Frames the model hears at once: the 10 seconds it was trained on."""
 MARGIN = 100
 """Frames at both ends of a window that the next one hears better, because it knows what follows."""
+
+BATCH = 4
+GPU_BATCH = 32
+"""Windows heard together. The recurrent layers walk through a window step by step, and take several
+at once in little more time than one. More than four gain a processor nothing. A graphics card
+mostly waits between the steps, so it gets up to 4 minutes of music at once."""
 
 TRAINED_EPS = 0.01
 """Not PyTorch's default. The original meant this number as the momentum but passed it as `eps`,
@@ -72,12 +79,15 @@ class NoteEvent(NamedTuple):
 
 
 class NoteModel(Movable, Protocol):
+    batch: int
+    """How many windows `hear` should get at once, on the device the model is on."""
+
     def prepare(self, samples: Samples) -> Signal:
         """Mono, at `MODEL_RATE`."""
         ...
 
-    def hear(self, window: Signal) -> Heard:
-        """One window of `WINDOW` frames."""
+    def hear(self, windows: Sequence[Signal]) -> list[Heard]:
+        """What is in each window of `WINDOW` frames."""
         ...
 
 
@@ -113,9 +123,20 @@ def load_guitar_gaps() -> NoteModel:
             self.gru = nn.GRU(768, 256, num_layers=2, batch_first=True, bidirectional=True)
             self.fc = nn.Linear(512, 88)
 
+        def look(self, x: Any) -> Any:
+            with half_precision(x.device.type):
+                for block in (
+                    self.conv_block1,
+                    self.conv_block2,
+                    self.conv_block3,
+                    self.conv_block4,
+                ):
+                    x = block(x)
+            return x.float()
+
         def forward(self, x: Any) -> Any:
-            for block in (self.conv_block1, self.conv_block2, self.conv_block3, self.conv_block4):
-                x = block(x)
+            # One window at a time: together they do not fit in the cache of a processor.
+            x = torch.cat([self.look(window) for window in x.split(1)])
             x = self.fc5(x.transpose(1, 2).flatten(2))
             x = functional.relu(self.bn5(x.transpose(1, 2)).transpose(1, 2))
             return torch.sigmoid(self.fc(self.gru(x)[0]))
@@ -161,20 +182,29 @@ def load_guitar_gaps() -> NoteModel:
         def __init__(self, network: Network) -> None:
             self._network = network
             self._device = "cpu"
+            self.batch = BATCH
 
         def move_to(self, device: str) -> None:
             self._network.to(device)
+            # The layout that convolutions on a processor work in. With the usual one, a third of
+            # the time goes into converting back and forth.
+            on_cpu = device == "cpu"
+            self._network.to(
+                memory_format=torch.channels_last if on_cpu else torch.contiguous_format
+            )
             self._device = device
+            self.batch = GPU_BATCH if device == "cuda" else BATCH
 
         def prepare(self, samples: Samples) -> Signal:
             mono = samples.mean(axis=0)
             return librosa.resample(mono, orig_sr=SAMPLE_RATE, target_sr=MODEL_RATE)
 
-        def hear(self, window: Signal) -> Heard:
+        def hear(self, windows: Sequence[Signal]) -> list[Heard]:
             with torch.inference_mode():
-                found = self._network(torch.from_numpy(window)[None].to(self._device))
+                found = self._network(torch.from_numpy(np.stack(windows)).to(self._device))
             # Centred frames give one more than fits.
-            return Heard(*(part[0, :WINDOW].cpu().numpy() for part in found))
+            parts = [part[:, :WINDOW].cpu().numpy() for part in found]
+            return [Heard(*window) for window in zip(*parts, strict=True)]
 
     state = load_checkpoint(fetch_checkpoint(WEIGHTS), arrays=True)["model"]
     network = Network()
@@ -225,14 +255,15 @@ def windows(frames: int) -> Iterator[tuple[int, int, int]]:
 
 
 def listen(model: NoteModel, signal: Signal, report: Report) -> Heard:
-    """Goes through a recording of any length, one window at a time to need little memory."""
+    """Goes through a recording of any length, a few windows at a time to need little memory."""
     frames = max(1, -(-len(signal) // HOP))
     padded = np.pad(signal, (0, (frames + WINDOW) * HOP - len(signal)))
     parts = []
-    for start, first, last in windows(frames):
-        heard = model.hear(padded[start * HOP : (start + WINDOW) * HOP])
-        parts.append([part[first - start : last - start] for part in heard])
-        report(last / frames * 0.95)
+    for batch in batched(windows(frames), model.batch):
+        found = model.hear([padded[start * HOP : (start + WINDOW) * HOP] for start, _, _ in batch])
+        for (start, first, last), heard in zip(batch, found, strict=True):
+            parts.append([part[first - start : last - start] for part in heard])
+            report(last / frames * 0.95)
     return Heard(*(np.concatenate(part) for part in zip(*parts, strict=True)))
 
 

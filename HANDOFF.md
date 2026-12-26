@@ -2,7 +2,7 @@
 
 The web MVP is merged and its CI is green on Windows and Linux. Jon has run it on their own Windows PC with an NVIDIA card and is happy with it. **The next job is fixing and testing what that first run showed. The desktop app comes later; do not start it.**
 
-**Read first:** [design](docs/superpowers/specs/2026-12-24-fretsight-design.md) · [research and measurements](docs/research/2026-12-24-stack.md)
+**Read first:** [design](docs/superpowers/specs/2026-12-24-fretsight-design.md) · [research and measurements](docs/research/2026-12-24-stack.md) · [speed](docs/research/2026-12-26-speed.md)
 
 Work on the branch `fix/first-run`. It already has a draft pull request.
 

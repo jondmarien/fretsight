@@ -5,7 +5,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from fretsight_worker.models.device import pick_device, placed_on, run_model, run_on_device
+from fretsight_worker.models.device import (
+    half_precision,
+    pick_device,
+    placed_on,
+    run_model,
+    run_on_device,
+)
 from fretsight_worker.models.loading import Lazy
 from fretsight_worker.types import JobCancelled, StageError
 
@@ -166,3 +172,24 @@ def test_a_model_is_kept_between_songs() -> None:
     for _ in range(2):
         run_model(model, "cpu", StuckOnGpu.run, task="T")
     assert len(loads) == 1
+
+
+@pytest.mark.parametrize(
+    ("device", "abilities", "expected"),
+    [
+        ("cpu", {"amx_bf16": True}, True),
+        ("cpu", {"amx_bf16": False, "avx512_bf16": True}, False),
+        ("cpu", {}, False),  # ARM names other abilities
+        ("cuda", {"amx_bf16": True}, False),
+    ],
+)
+def test_half_precision_is_only_for_processors_made_for_it(
+    monkeypatch, device: str, abilities: dict[str, bool], expected: bool
+) -> None:
+    torch = SimpleNamespace(
+        bfloat16="bfloat16",
+        cpu=SimpleNamespace(get_capabilities=lambda: abilities),
+        autocast=lambda *place, enabled: (*place, enabled),
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    assert half_precision(device) == ("cpu", "bfloat16", expected)
