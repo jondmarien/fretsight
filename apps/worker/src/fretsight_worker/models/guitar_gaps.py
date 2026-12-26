@@ -43,8 +43,10 @@ MARGIN = 100
 """Frames at both ends of a window that the next one hears better, because it knows what follows."""
 
 BATCH = 4
-"""Windows heard together. The recurrent layers walk through a window step by step, and take four at
-once in little more time than one."""
+GPU_BATCH = 32
+"""Windows heard together. The recurrent layers walk through a window step by step, and take several
+at once in little more time than one. More than four gain a processor nothing. A graphics card
+mostly waits between the steps, so it gets up to 4 minutes of music at once."""
 
 TRAINED_EPS = 0.01
 """Not PyTorch's default. The original meant this number as the momentum but passed it as `eps`,
@@ -77,6 +79,9 @@ class NoteEvent(NamedTuple):
 
 
 class NoteModel(Movable, Protocol):
+    batch: int
+    """How many windows `hear` should get at once, on the device the model is on."""
+
     def prepare(self, samples: Samples) -> Signal:
         """Mono, at `MODEL_RATE`."""
         ...
@@ -177,6 +182,7 @@ def load_guitar_gaps() -> NoteModel:
         def __init__(self, network: Network) -> None:
             self._network = network
             self._device = "cpu"
+            self.batch = BATCH
 
         def move_to(self, device: str) -> None:
             self._network.to(device)
@@ -187,6 +193,7 @@ def load_guitar_gaps() -> NoteModel:
                 memory_format=torch.channels_last if on_cpu else torch.contiguous_format
             )
             self._device = device
+            self.batch = GPU_BATCH if device == "cuda" else BATCH
 
         def prepare(self, samples: Samples) -> Signal:
             mono = samples.mean(axis=0)
@@ -252,7 +259,7 @@ def listen(model: NoteModel, signal: Signal, report: Report) -> Heard:
     frames = max(1, -(-len(signal) // HOP))
     padded = np.pad(signal, (0, (frames + WINDOW) * HOP - len(signal)))
     parts = []
-    for batch in batched(windows(frames), BATCH):
+    for batch in batched(windows(frames), model.batch):
         found = model.hear([padded[start * HOP : (start + WINDOW) * HOP] for start, _, _ in batch])
         for (start, first, last), heard in zip(batch, found, strict=True):
             parts.append([part[first - start : last - start] for part in heard])

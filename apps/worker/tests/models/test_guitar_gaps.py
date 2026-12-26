@@ -103,6 +103,8 @@ def test_every_frame_is_kept_once_and_heard_in_context(frames: int) -> None:
 class Metronome:
     """Hears an attack wherever the signal is loud, and nothing else."""
 
+    batch = BATCH
+
     def __init__(self, broken_on: str = "") -> None:
         self.device = "cpu"
         self.broken_on = broken_on
@@ -173,3 +175,15 @@ def test_a_long_recording_never_needs_more_than_a_batch_at_once() -> None:
     listen(model, np.zeros(60 * guitar_gaps.MODEL_RATE, np.float32), lambda _: None)
     assert model.batches == [BATCH, BATCH]
     assert sum(model.batches) == len(list(windows(6000)))
+
+
+@pytest.mark.parametrize("batch", [1, 3, 32])
+def test_the_size_of_a_batch_does_not_change_what_is_heard(batch: int) -> None:
+    signal = np.zeros(60 * guitar_gaps.MODEL_RATE, np.float32)
+    signal[[8_000, 128_500, 300_000, 700_000]] = 1
+    usual, other = Metronome(), Metronome()
+    other.batch = batch
+    expected, heard = (listen(model, signal, lambda _: None) for model in (usual, other))
+    assert other.batches[0] == min(batch, len(list(windows(6000))))
+    assert len(find_notes(heard)) == 4
+    assert find_notes(heard) == find_notes(expected)
