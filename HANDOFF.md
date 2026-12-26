@@ -7,10 +7,9 @@ Plucksight is a guitar practice app that people run themselves: **free to self-h
 ## Where things stand, 2026-12-26
 No feature is half done on `main`. What is open:
 
-1. **Release `v0.1.0`.** Written, but an agent in a cloud session may not create releases (GitHub answers 403), so Jon publishes it. Look at the [releases](https://github.com/jondmarien/Plucksight/releases) first. Publishing starts the workflow "Release", which **has never run**: watch it, and fix what fails. See [Releases](#releases).
+1. **Release `v0.1.1`.** Jon published `v0.1.0` on 2026-12-26, but [its build failed](https://github.com/jondmarien/Plucksight/actions/runs/51900109260): the worker image for ARM needed a compiler for `sphn`. The fix is the branch `fix/arm-images`, which also makes CI test the images on ARM. After it is merged, Jon publishes `v0.1.1`: agents in a cloud session may not create releases (GitHub answers 403). Then watch the workflow "Release", whose last job has not run yet. Look at the [releases](https://github.com/jondmarien/Plucksight/releases) first, this may be done already.
 2. **Make both packages public,** after that workflow. Jon: profile > Packages > `plucksight` and `plucksight-worker` > Package settings > Change visibility. Until then path 1 of the README works for nobody else.
 3. **Put the demo online.** Jon: import the repository in Vercel with the root directory `./` and the application preset **Other**. Vercel suggests "Services" with the API and the worker, and a new `vercel.json` for that: **do not take it.** Only the demo goes there, and our `vercel.json` has all it needs. Then add the domain `plucksight.app`, and set the DNS records at name.com. **Do not move the nameservers to Vercel:** that would break the forwarding of `copyright@plucksight.app`.
-4. **`PUBLIC_SERVER=false` is missing in `.env.example`.** Agents may not open that file, so Jon adds the line. The app works without it, false is the default.
 
 Then, only when Jon says so: title, artist, album and cover read from the tags of an uploaded file. Later ideas: a desktop app, an Android app that is installed by hand, and Demucs in the browser if separation is too slow.
 
@@ -35,7 +34,7 @@ The [streak](docs/superpowers/specs/2026-12-26-streak-design.md) and the practic
 
 **Dropped:** streaks with friends (Jon wants to approve that twice before anybody builds it, and never did), invite links for strangers, and accounts for a public server.
 
-**Never tried:** the release workflow, the ARM images, the install commands in PowerShell, the build on Vercel, and the Tailscale guide.
+**Never tried:** the last job of the release workflow, the ARM images on a real computer, the install commands in PowerShell, the build on Vercel, and the Tailscale guide.
 
 ## What the first real run proved (2026-12-24)
 - Native Windows setup works from a clean clone, and it picked the CUDA build by itself.
@@ -96,6 +95,11 @@ Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Mo
 1. Desktop app with `bun build --compile`: [plan, task 8](docs/superpowers/plans/2026-12-24-web-mvp.md). Its own pull request, and only when Jon says so.
 2. Accuracy with a full band. A made-up band scores 0.79; real songs need chords and notes corrected by hand.
 3. Triplets, then hammer-ons, slides and bends.
+4. **Graphics cards from AMD and Intel,** asked for by Jon on 2026-12-26. Today they are not used: the worker falls back to the processor. Looked up on that day, nothing tried:
+   - **Intel (Arc) looks easier.** PyTorch has [`xpu` builds](https://docs.pytorch.org/docs/2.16/notes/get_start_xpu.html) of the versions we use (torch 2.16.0, torchaudio 2.11), for Windows and Linux. The worker needs a new device `xpu`.
+   - **AMD (Radeon) takes more.** PyTorch's own ROCm builds are for Linux only, and the newest we found is 2.14.1. For Windows, [AMD has builds itself](https://rocm.docs.amd.com/projects/ai-ecosystem/en/latest/frameworks/pytorch/install.html), of 2.15. ROCm answers as `cuda` inside PyTorch, so the worker may need little, but it means another PyTorch version.
+   - **Where:** `pick_device` in `apps/worker/src/fretsight_worker/models/device.py`, the extras and sources in `apps/worker/pyproject.toml`, and `scripts/setup.ts`, which only looks for `nvidia-smi`. Each model has to run on the new device or fall back.
+   - **It needs somebody with such a card** to test it. Neither CI nor Jon's PC (NVIDIA) can.
 
 ## Releases
 Make a release with a new tag, such as `v0.1.0`, on GitHub. Cloud sessions of agents may not, so Jon does it. `.github/workflows/release.yml` then builds both images for Intel and ARM and publishes them at `ghcr.io/jondmarien/plucksight` and `plucksight-worker`. People install them with the `setup` command (`apps/api/src/install.ts`), which copies `docker/compose.images.yaml`. A test keeps that file the same as `compose.yaml`.
