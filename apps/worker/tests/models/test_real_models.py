@@ -29,7 +29,12 @@ from fretsight_worker.models.demucs import (
 )
 from fretsight_worker.models.device import pick_device
 from fretsight_worker.models.download import fetch_checkpoint
-from fretsight_worker.models.guitar_gaps import GuitarGapsTranscriber
+from fretsight_worker.models.guitar_gaps import (
+    HOP,
+    WINDOW,
+    GuitarGapsTranscriber,
+    load_guitar_gaps,
+)
 from fretsight_worker.models.librosa_beats import LibrosaBeatTracker
 from fretsight_worker.models.lv_chordia import LvChordiaDetector
 from fretsight_worker.models.pcm import read_stereo, write_stereo
@@ -221,6 +226,18 @@ def test_guitar_gaps(clip: Clip, recorder) -> None:
     assert np.mean(found) > 0.9
     assert max(note.end_ms for note in notes) <= clip.guitar.duration_ms
     assert len(report.values) > 3
+
+
+def test_guitar_gaps_hears_the_same_alone_and_in_a_batch(clip: Clip) -> None:
+    model = load_guitar_gaps()
+    model.move_to("cpu")
+    signal = model.prepare(read_stereo(clip.guitar.path))
+    parts = [signal[start : start + WINDOW * HOP] for start in (0, 80_000, 160_000)]
+    for alone, together in zip(
+        [model.hear([part])[0] for part in parts], model.hear(parts), strict=True
+    ):
+        for expected, found in zip(alone, together, strict=True):
+            assert np.allclose(found, expected, atol=1e-3)
 
 
 def test_basic_pitch(clip: Clip, recorder) -> None:
