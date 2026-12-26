@@ -17,6 +17,8 @@ type Reply = Response | Error | ((request: SentRequest) => Response | Promise<Re
 export const USAGE = { input_tokens: 1000, output_tokens: 100 };
 /** 1000 fresh input tokens at $10 and 100 output tokens at $40 per million. */
 export const USAGE_USD = 0.014;
+/** The same for the coach, whose model costs $2.50 and $10. */
+export const COACH_USAGE_USD = 0.0035;
 
 /** A finished answer from the Responses API, in the shape recorded on 2026-12-24. */
 export const answer = (value: unknown, usage: unknown = USAGE): Response =>

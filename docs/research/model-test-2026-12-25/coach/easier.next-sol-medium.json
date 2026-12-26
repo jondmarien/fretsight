@@ -1,0 +1,52 @@
+{
+ "ans": {
+  "onTopic": true,
+  "text": "I simplified bars 9–12 to four even beats per bar, keeping the chords and the top notes. On beats 1 and 3, pluck the bass with your thumb and the thinnest string with your ring finger. Use your index finger on the third string for beat 2 and your middle finger on the second string for beat 4. Start at 60 BPM and work up to 96 once the chord changes feel smooth.",
+  "summary": "Simplify bars 9–12 to steady quarter-note picking",
+  "bars": [
+   {
+    "bar": 9,
+    "beats": [
+     "0+4 5:3p 1:0a",
+     "4+4 3:0i",
+     "8+4 5:3p 1:0a",
+     "12+4 2:1m"
+    ]
+   },
+   {
+    "bar": 10,
+    "beats": [
+     "0+4 5:3p 1:0a",
+     "4+4 3:0i",
+     "8+4 5:3p 1:0a",
+     "12+4 2:1m"
+    ]
+   },
+   {
+    "bar": 11,
+    "beats": [
+     "0+4 6:3p 1:3a",
+     "4+4 3:0i",
+     "8+4 6:3p 1:3a",
+     "12+4 2:0m"
+    ]
+   },
+   {
+    "bar": 12,
+    "beats": [
+     "0+4 4:0p 1:2a",
+     "4+4 3:2i",
+     "8+4 4:0p 1:2a",
+     "12+4 2:3m"
+    ]
+   }
+  ],
+  "chords": []
+ },
+ "problems": [],
+ "edits": 1,
+ "shown": {
+  "start": 8,
+  "end": 12
+ }
+}

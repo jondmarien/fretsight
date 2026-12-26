@@ -1,0 +1,52 @@
+{
+ "ans": {
+  "onTopic": true,
+  "text": "Try four steady downstrums per bar, counting 1, 2, 3, 4. Give beats 2 and 4 a little extra emphasis for a relaxed groove.\n\nWith the capo on fret 2, use these familiar shapes:\nBar 5: C\nBar 6: G\nBar 7: D\nBar 8: Em\n\nStart at 70 BPM and work up to 96 BPM. Keep your wrist loose and let each chord ring between strums.",
+  "summary": "Replace fingerpicking with four simple downstrums per bar.",
+  "bars": [
+   {
+    "bar": 5,
+    "beats": [
+     "0+4 down 5:3 4:2 3:0 2:1 1:0",
+     "4+4 down 5:3 4:2 3:0 2:1 1:0",
+     "8+4 down 5:3 4:2 3:0 2:1 1:0",
+     "12+4 down 5:3 4:2 3:0 2:1 1:0"
+    ]
+   },
+   {
+    "bar": 6,
+    "beats": [
+     "0+4 down 6:3 5:2 4:0 3:0 2:0 1:3",
+     "4+4 down 6:3 5:2 4:0 3:0 2:0 1:3",
+     "8+4 down 6:3 5:2 4:0 3:0 2:0 1:3",
+     "12+4 down 6:3 5:2 4:0 3:0 2:0 1:3"
+    ]
+   },
+   {
+    "bar": 7,
+    "beats": [
+     "0+4 down 4:0 3:2 2:3 1:2",
+     "4+4 down 4:0 3:2 2:3 1:2",
+     "8+4 down 4:0 3:2 2:3 1:2",
+     "12+4 down 4:0 3:2 2:3 1:2"
+    ]
+   },
+   {
+    "bar": 8,
+    "beats": [
+     "0+4 down 6:0 5:2 4:2 3:0 2:0 1:0",
+     "4+4 down 6:0 5:2 4:2 3:0 2:0 1:0",
+     "8+4 down 6:0 5:2 4:2 3:0 2:0 1:0",
+     "12+4 down 6:0 5:2 4:2 3:0 2:0 1:0"
+    ]
+   }
+  ],
+  "chords": []
+ },
+ "problems": [],
+ "edits": 1,
+ "shown": {
+  "start": 4,
+  "end": 8
+ }
+}

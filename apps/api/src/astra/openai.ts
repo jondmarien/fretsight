@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { FetchLike } from "../youtube.ts";
 import type { AstraErrorCode } from "./errors.ts";
-import type { Usage } from "./prices.ts";
+import { SAMPLE_RATE } from "./interpret/recording.ts";
+import { type Model, PRICES, type Usage } from "./prices.ts";
 
-export const MODEL = "gpt-6.3-astra";
 const API = "https://api.openai.com/v1";
 const KEY_CHECK_TIMEOUT_MS = 15_000;
 
@@ -11,11 +11,17 @@ export interface Message {
   /** `developer` is only ever our own fixed text. Everything a person can influence is `user`. */
   role: "developer" | "user" | "assistant";
   content: string;
+  /** Heard before the text is read. Bare samples, see `interpret/recording.ts`. Astra only. */
+  audio?: Uint8Array;
 }
 export interface AstraRequest {
+  model: Model;
+  /** How much it may think before it answers. These models accept nothing below `low`. */
+  effort: "low" | "medium";
   messages: Message[];
   /** Name and JSON Schema of the reply. */
   format: { name: string; schema: Record<string, unknown> };
+  /** Hidden reasoning counts too. */
   maxOutputTokens: number;
 }
 
@@ -37,7 +43,12 @@ export type Attempt =
 
 const UsageSchema = z.object({
   input_tokens: z.int().min(0),
-  input_tokens_details: z.object({ cached_tokens: z.int().min(0).catch(0) }).nullish(),
+  input_tokens_details: z
+    .object({
+      cached_tokens: z.int().min(0).catch(0),
+      cache_write_tokens: z.int().min(0).optional().catch(undefined),
+    })
+    .nullish(),
   output_tokens: z.int().min(0),
 });
 const ResponseSchema = z.object({
@@ -77,12 +88,34 @@ const readJson = async (response: Response): Promise<unknown> => {
   }
 };
 
+const toInput = ({ role, content, audio }: Message) => ({
+  role,
+  content: audio
+    ? [
+        {
+          type: "input_audio",
+          audio_url: `data:audio/pcm;base64,${Buffer.from(audio.buffer, audio.byteOffset, audio.byteLength).toString("base64")}`,
+          format: { type: "audio/pcm", sample_rate: SAMPLE_RATE },
+        },
+        { type: "input_text", text: content },
+      ]
+    : content,
+});
+
+type KeyCheck = "ok" | "rejected" | "no_model" | "unreachable";
+
 /** Talks to OpenAI's Responses API. The only file that sends a key anywhere. */
 export class OpenAiClient {
   constructor(private readonly fetcher: FetchLike) {}
 
-  async send(apiKey: string, request: AstraRequest, timeoutMs: number): Promise<Attempt> {
-    const { messages, format, maxOutputTokens } = request;
+  /** `person` is a code that stands for the user, and says nothing about who that is. */
+  async send(
+    apiKey: string,
+    request: AstraRequest,
+    timeoutMs: number,
+    person?: string,
+  ): Promise<Attempt> {
+    const { model, effort, messages, format, maxOutputTokens } = request;
     try {
       const response = await this.fetcher(`${API}/responses`, {
         method: "POST",
@@ -90,15 +123,16 @@ export class OpenAiClient {
         redirect: "error",
         signal: AbortSignal.timeout(timeoutMs),
         body: JSON.stringify({
-          model: MODEL,
+          model,
           store: false,
           max_output_tokens: maxOutputTokens,
-          // The lowest this model accepts.
-          reasoning: { effort: "low" },
-          // Without a breakpoint this turns caching off. Our prompts are never sent twice, and
-          // writing them to the cache costs a quarter more than plain input.
+          reasoning: { effort },
+          // Without a marked place this caches nothing. By default OpenAI would write every request to
+          // the cache, which costs a quarter more.
           prompt_cache_options: { mode: "explicit" },
-          input: messages,
+          // Lets OpenAI act against one person without closing the key for all others.
+          ...(person && { safety_identifier: person }),
+          input: messages.map(toInput),
           text: { format: { type: "json_schema", strict: true, ...format } },
         }),
       });
@@ -119,12 +153,19 @@ export class OpenAiClient {
   }
 
   /**
-   * Asks for the model's description, which is free and needs a working key. Throws nothing: every
-   * problem is an answer.
+   * Asks for the description of every model we use, which is free and needs a working key. Throws
+   * nothing: every problem is an answer.
    */
-  async checkKey(apiKey: string): Promise<"ok" | "rejected" | "no_model" | "unreachable"> {
+  async checkKey(apiKey: string): Promise<KeyCheck> {
+    const models = Object.keys(PRICES);
+    const results = await Promise.all(models.map((model) => this.#checkModel(apiKey, model)));
+    const problems = ["rejected", "no_model", "unreachable"] as const;
+    return problems.find((problem) => results.includes(problem)) ?? "ok";
+  }
+
+  async #checkModel(apiKey: string, model: string): Promise<KeyCheck> {
     try {
-      const response = await this.fetcher(`${API}/models/${MODEL}`, {
+      const response = await this.fetcher(`${API}/models/${model}`, {
         headers: { authorization: `Bearer ${apiKey}` },
         redirect: "error",
         signal: AbortSignal.timeout(KEY_CHECK_TIMEOUT_MS),
@@ -153,10 +194,14 @@ function readAnswer(body: unknown): Attempt {
   });
   if (!parsed.success) return failed("unknown", "unreadable");
   const { status, usage, output } = parsed.data;
+  const cachedTokens = usage?.input_tokens_details?.cached_tokens ?? 0;
   const billed = usage
     ? {
         inputTokens: usage.input_tokens,
-        cachedTokens: usage.input_tokens_details?.cached_tokens ?? 0,
+        cachedTokens,
+        // If they do not say, we count the higher price.
+        cacheWriteTokens:
+          usage.input_tokens_details?.cache_write_tokens ?? usage.input_tokens - cachedTokens,
         outputTokens: usage.output_tokens,
       }
     : "unknown";

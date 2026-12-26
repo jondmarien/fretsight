@@ -71,7 +71,7 @@ function LimitForm({ capUsd }: { capUsd: number | null }) {
           placeholder="No limit"
           defaultValue={capUsd ?? ""}
           error={problem ?? (save.error ? failureMessage(save.error) : null)}
-          hint="Astra stops before it could pass this. Leave it empty for no limit."
+          hint="Wren stops before it could pass this. Leave it empty for no limit."
           onChange={() => setProblem(null)}
           data-testid="astra-cap"
         />

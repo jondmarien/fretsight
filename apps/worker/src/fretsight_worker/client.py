@@ -83,7 +83,13 @@ class ApiClient:
     def lease(self, kinds: list[str]) -> Lease | None:
         body = LeaseRequest.model_validate({"worker": self._worker, "kinds": kinds})
         response = self._request(
-            "POST", "/lease", "lease", json=body.model_dump(), timeout=_LEASE_TIMEOUT
+            "POST",
+            "/lease",
+            "lease",
+            json=body.model_dump(),
+            # A header, because an older API refuses fields it does not know.
+            headers={"X-Worker-Features": "recording"},
+            timeout=_LEASE_TIMEOUT,
         )
         _check(response, "lease")
         if response.status_code == httpx.codes.NO_CONTENT:
@@ -112,15 +118,28 @@ class ApiClient:
 
         self._retry(attempt)
 
-    def interpret(self, lease: Lease, evidence: InterpretRequest) -> Interpretation | None:
+    def interpret(
+        self, lease: Lease, evidence: InterpretRequest, recording: bytes | None = None
+    ) -> Interpretation | None:
         """One attempt only: each one that reaches Astra costs money."""
+        measured = evidence.model_dump_json().encode()
+        body: dict[str, Any] = (
+            {"content": measured, "headers": {"Content-Type": "application/json"}}
+            if recording is None
+            else {
+                "files": {
+                    # Without a file name it is a plain field, which is what the API reads.
+                    "evidence": (None, measured, "application/json"),
+                    "recording": ("recording", recording, "application/octet-stream"),
+                }
+            }
+        )
         response = self._send(
             lease,
             "POST",
             "interpret",
-            content=evidence.model_dump_json().encode(),
-            headers={"Content-Type": "application/json"},
             timeout=_INTERPRET_TIMEOUT,
+            **body,
         )
         if response.status_code == httpx.codes.NO_CONTENT:
             return None

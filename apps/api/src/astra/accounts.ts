@@ -39,7 +39,10 @@ interface AccountsDeps {
   vault: KeyVault;
   ledger: Ledger;
   client: OpenAiClient;
-  config: Pick<Config, "openaiApiKey" | "astraMonthlyBudgetUsd" | "mediaTtlHours">;
+  config: Pick<
+    Config,
+    "openaiApiKey" | "astraMonthlyBudgetUsd" | "astraSendAudio" | "mediaTtlHours"
+  >;
   now: () => number;
 }
 
@@ -62,6 +65,7 @@ export class AstraAccounts {
     return {
       userId,
       ...payment,
+      person: this.deps.vault.codeFor(userId),
       // Read again each time, so that a cap lowered during a call holds for its second try.
       get cap() {
         return capOf();
@@ -71,6 +75,11 @@ export class AstraAccounts {
         return typeof now !== "string" && now.apiKey === payment.apiKey;
       },
     };
+  }
+
+  /** Whether there is a key that would pay for this user now. Notes nothing. */
+  canPay(userId: string): boolean {
+    return typeof this.#payment(userId) !== "string";
   }
 
   /**
@@ -95,6 +104,7 @@ export class AstraAccounts {
       spentUsd: toUsd(ledger.spentBy(userId)),
       capUsd: settings?.cap == null ? null : toUsd(settings.cap),
       problem: own || server ? this.#currentProblem(settings) : null,
+      sendsAudio: config.astraSendAudio,
     };
   }
 
@@ -110,7 +120,7 @@ export class AstraAccounts {
       throw new HttpError(
         424,
         "astra_key_rejected",
-        "This key works, but its OpenAI project has no access to GPT-6.3 Astra.",
+        "This key works, but its OpenAI project may not use both GPT-6.3 Astra and GPT-6.2 Sol.",
       );
     if (result === "unreachable")
       throw new HttpError(

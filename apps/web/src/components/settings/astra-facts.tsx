@@ -1,5 +1,5 @@
 /** Plain answers to what anyone should ask before handing over a key. */
-export function AstraFacts() {
+export function AstraFacts({ sendsAudio }: { sendsAudio: boolean }) {
   return (
     <aside className="facts" aria-labelledby="facts" data-testid="astra-facts">
       <h2 id="facts" className="text-lg font-bold">
@@ -9,15 +9,19 @@ export function AstraFacts() {
         <div>
           <dt>What is sent to OpenAI</dt>
           <dd>
-            The title and artist of the song, the notes and chords we found, and your questions.
-            Never the audio, and never your name or email.
+            {sendsAudio
+              ? "The recording of the song, so that Wren can hear it. Also its title and artist, the notes and chords we found, and your questions."
+              : "The title and artist of the song, the notes and chords we found, and your questions. Never the recording: that is turned off on this server."}{" "}
+            A code stands for you, so that OpenAI can tell people who share a key apart. Never your
+            name or email.
           </dd>
         </div>
         <div>
           <dt>What it costs</dt>
           <dd>
-            OpenAI bills whoever owns the key. We estimate about 20 cents for a four-minute song,
-            less for a shorter one. Every song and every answer shows what it really cost.
+            OpenAI bills whoever owns the key. We estimate about {sendsAudio ? 27 : 20} cents for a
+            four-minute song, less for a shorter one. Every song and every answer shows what it
+            really cost.
           </dd>
         </div>
         <div>

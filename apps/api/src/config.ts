@@ -28,6 +28,7 @@ const EnvSchema = z.object({
   SECRETS_KEY: secret,
   OPENAI_API_KEY: optional(apiKey.optional()),
   ASTRA_MONTHLY_BUDGET_USD: optional(z.coerce.number().min(0).max(10_000).default(5)),
+  ASTRA_SEND_AUDIO: flag(true),
   HOST: optional(z.string().default("127.0.0.1")),
   PORT: optional(z.coerce.number().int().min(1).max(65_535).default(3000)),
   WEB_DIST: optional(z.string().optional()),
@@ -52,6 +53,8 @@ export interface Config {
   openaiApiKey: string | null;
   /** For the server's key, across everyone, per calendar month. */
   astraMonthlyBudgetUsd: number;
+  /** Lets the song check hear the recording. Off = it only gets notes and chords. */
+  astraSendAudio: boolean;
   host: string;
   port: number;
   webDist: string | null;
@@ -99,6 +102,7 @@ export function loadConfig(env: Env): Config {
     secretsKey: values.SECRETS_KEY,
     openaiApiKey: values.OPENAI_API_KEY ?? null,
     astraMonthlyBudgetUsd: values.ASTRA_MONTHLY_BUDGET_USD,
+    astraSendAudio: values.ASTRA_SEND_AUDIO,
     host: values.HOST,
     port: values.PORT,
     webDist: values.WEB_DIST ? resolve(values.WEB_DIST) : null,

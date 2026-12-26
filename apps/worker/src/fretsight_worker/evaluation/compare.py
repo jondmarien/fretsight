@@ -2,7 +2,8 @@
 
     uv run python -m fretsight_worker.evaluation.compare <folder> <answers> [<answers> ...]
 
-`<folder>` holds the data set and the `heard` cache of the main report. The answers come from
+`<folder>` holds the data set and the cache of the main report. Name the note model whose notes the
+answers are about, because an answer lists them by number. The answers come from
 `apps/api/scripts/interpret-eval.ts`, one JSON file per recording. Costs nothing to run again.
 """
 
@@ -16,7 +17,7 @@ from pathlib import Path
 
 from fretsight_worker.contracts import Interpretation
 from fretsight_worker.evaluation import guitarset, measure
-from fretsight_worker.evaluation.__main__ import GHOST_CONFIDENCE
+from fretsight_worker.evaluation.__main__ import CACHES, GHOST_CONFIDENCE
 from fretsight_worker.music.score import build_score
 from fretsight_worker.types import BeatGrid, RawChord, RawNote
 
@@ -25,7 +26,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Compare results with and without Astra.")
     parser.add_argument("folder", type=Path)
     parser.add_argument("answers", type=Path, nargs="+")
+    parser.add_argument("--notes", choices=CACHES, default="guitar_gaps", help="the note model")
     args = parser.parse_args()
+    cache = args.folder / CACHES[args.notes]
 
     takes = {take.name: take for take in guitarset.load(args.folder)}
     pairs: dict[str, list[tuple[float, float]]] = defaultdict(list)
@@ -33,7 +36,7 @@ def main() -> None:
         take = takes.get(path.stem)
         if take is None:
             continue
-        heard = json.loads((args.folder / "heard" / path.name).read_text(encoding="utf-8"))
+        heard = json.loads((cache / path.name).read_text(encoding="utf-8"))
         answer = json.loads(path.read_text(encoding="utf-8"))
         answer.pop("tips", None)
         without = _score(take, heard, None)

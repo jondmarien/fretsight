@@ -65,7 +65,7 @@ Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Mo
 ## Working on Jon's PC
 - **`data/`, `backups/` and `.env` are Jon's real account, songs and secrets.** Never delete, overwrite, print or commit them. Run `bun scripts/backup.ts` before anything that touches `data/`. Database changes need a migration that keeps the data.
 - **Do not run `setup.ts --fixture` there.** It switches Jon's own app to the demo song. The browser tests start their own server on port 8799 with their own data, so they can run beside the real app.
-- Checks, from the project folder:
+- Checks, from the project folder. `make check` runs all but the last, and those of the worker too:
 
 ```bash
 bun run typecheck
@@ -91,11 +91,13 @@ bun run test:e2e
 
 ## Decisions Jon made
 - yt-dlp on by default. Non-commercial model weights are fine. Invite-only, self-hosted. **Windows is a must.**
+- **The coach is called Wren** since 2026-12-25. GPT-6.3 Astra (song check) and GPT-6.2 Sol (coach) are only the models behind it, chosen in [a test](docs/research/2026-12-25-models.md), and are named where people add a key. In the code, the database and `ASTRA_MONTHLY_BUDGET_USD` it is still `astra`: renaming those would lose settings and gain players nothing.
 - Astra is central. **Only the API holds keys.** Users add their own; the server's key serves only the admin and people the admin allows.
+- **The song check hears the recording** since 2026-12-25 ([test](docs/research/2026-12-25-audio.md)): a small gain on chords for about 6 cents a song. `ASTRA_SEND_AUDIO=false` turns it off. The coach reads only, because Sol takes no audio.
 - README in the style of `ai-ugc-pipeline`, `cert-study`, `orca-discord-presence`. No em-dashes.
 
 ## Money
-About **$1.73 of a hard $5** OpenAI limit is spent ([details](docs/research/astra-experiment)). The key was a secret of the cloud environment, so a local copy has none: Jon adds one in the app's Settings. Agents never ask for it, read it or call OpenAI themselves.
+About **$4.95 of a hard $5** OpenAI limit is spent on tests ([$1.73](docs/research/astra-experiment), [$2.67](docs/research/model-test-2026-12-25), [$0.55](docs/research/2026-12-25-audio.md)). Another test needs a higher limit first. What the app itself spent comes on top. The key was a secret of the cloud environment, so a local copy has none: Jon adds one in the app's Settings. Agents never ask for it, read it or call OpenAI themselves.
 
 ## If the work moves back to a cloud session
 - Bun must be 1.5.0; the image may ship 1.4.5. Before `uv`: `export UV_SYSTEM_CERTS=1; unset UV_NATIVE_TLS`.

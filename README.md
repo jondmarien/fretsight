@@ -18,11 +18,11 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 [![React 19](https://img.shields.io/badge/UI-React_19-61dafb?logo=react&logoColor=black)](https://react.dev)
 [![Hono 5](https://img.shields.io/badge/API-Hono_5-e36002?logo=hono&logoColor=white)](https://hono.dev)
 [![alphaTab](https://img.shields.io/badge/tabs-alphaTab_1.9-4a5568)](https://alphatab.net)
-[![Coach: GPT-6.3 Astra](https://img.shields.io/badge/coach-GPT--6.3_Astra-111111)](#-astra-the-musician-in-the-room)
+[![Coach: Wren, on GPT-6.3 Astra and GPT-6.2 Sol](https://img.shields.io/badge/coach-GPT--6.3_Astra_+_GPT--6.2_Sol-111111)](#-wren-the-musician-in-the-room)
 [![Platforms](https://img.shields.io/badge/runs_on-Windows_%C2%B7_Linux_%C2%B7_Apple_Silicon-2b6cb0)](#-quick-start)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Astra](#-astra-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [Backups](#-backups) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
+[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Wren](#-wren-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [Backups](#-backups) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
 
 </div>
 
@@ -50,7 +50,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - [Quick start](#-quick-start)
 - [What's in this repo](#-whats-in-this-repo)
 - [Anatomy of a song](#-anatomy-of-a-song)
-- [Astra, the musician in the room](#-astra-the-musician-in-the-room)
+- [Wren, the musician in the room](#-wren-the-musician-in-the-room)
 - [How accurate is it?](#-how-accurate-is-it)
 - [Hardware & models](#%EF%B8%8F-hardware--models)
 - [Lyrics](#-lyrics)
@@ -66,7 +66,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 
 ## 📸 Screenshots
 
-The song is the built-in demo, and its lyrics are made up for these pictures. The coach's answer is one that Astra really gave, shown again in the current version.
+The song is the built-in demo, and its lyrics are made up for these pictures. The coach's answer is one that Wren really gave, shown again in the current version.
 
 <p align="center">
   <img alt="The coach's easier chorus shown as a preview in the tab, with Before, After, Hear it, Discard and Accept" src="docs/readme/preview.png" width="820" />
@@ -104,7 +104,7 @@ flowchart TB
         FRET --> ARR["Original + simplified versions"]
     end
     SONG[("📄 Song JSON<br/><b>single source of truth</b>")]
-    ASTRA["🧠 GPT-6.3 Astra, optional<br/>checks the chords · coaches you<br/><i>gets text, never audio</i>"]
+    ASTRA["🧠 Wren, optional, on GPT-6.3 Astra and GPT-6.2 Sol<br/>checks the chords · coaches you<br/><i>hears the recording, unless you turn that off</i>"]
     WEB["🎸 Web app: React + alphaTab<br/>play along · edit · practise"]
     SHARE["🔗 Share link<br/>tabs and chords only"]
     IN --> API
@@ -123,7 +123,7 @@ The same picture in plain ASCII:
                  │
                  ▼
         ┌──── API (Bun) ────┐ ◄──────► SQLite + media (audio expires)
-        │                   │ ◄- - - -► GPT-6.3 Astra (optional, text only)
+        │                   │ ◄- - - -► OpenAI (optional)
         │   jobs over HTTP  │
         ▼                   │
   ┌── worker (Python) ─────────────────────────────────────────────┐
@@ -190,6 +190,16 @@ bun run dev                        # hot reload
 
 Fixture mode swaps the models for a fast fake that still produces a song, tabs and audio. The whole app runs in seconds, which is also how the browser tests work.
 
+### Short commands with make
+
+Every command here also has a short name, such as `make start`, `make backup` or `make check`. Run `make` on its own for the whole list. It is optional: without it, `bun scripts/help.ts` prints the same list, and [the Makefile](Makefile) shows what each one runs.
+
+Linux and macOS usually have `make`. On Windows, install it once and open a new terminal:
+
+```powershell
+winget install --id ezwinports.make -e
+```
+
 ## 📁 What's in this repo
 
 | Path | What it is |
@@ -218,14 +228,16 @@ Every song is one JSON document, checked by the same schema in TypeScript and Py
 
 alphaTex, the format alphaTab reads, is always generated from this document and never edited by hand. A future Android app can use the same document and the same API.
 
-## 🧠 Astra, the musician in the room
+## 🧠 Wren, the musician in the room
 
-With an OpenAI key, GPT-6.3 Astra does two jobs:
+Wren is the coach in Fretsight. It runs on OpenAI's models. With an OpenAI key, it does two jobs:
 
-1. **It checks every song.** It reads what the models heard and fixes chords, removes notes that were not played, and names sections.
-2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?"
+1. **It checks every song.** It listens to the recording, reads what our models heard in it, and fixes chords, removes notes that were not played, and names sections. (GPT-6.3 Astra)
+2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?" (GPT-6.2 Sol)
 
-**It never gets your audio.** We tested it on real recordings, and listening was not its strength: alone, it named 19% of chord roots correctly. Reading the notes and chords our models measured, it did as well without the recording as with it. So it gets text only.
+**The recording goes to OpenAI for the first job,** with the title, the artist and what our models heard. That includes songs from YouTube, and the songs of everyone who uses your server with a key. Set `ASTRA_SEND_AUDIO=false` in `.env` to send only notes and chords, or add no key to send nothing. The coach only ever reads. Songs over 20 minutes are checked without their sound.
+
+**Listening helps a little, not a lot.** In [ten made-up bands](docs/research/2026-12-25-audio.md) the check got 98.0% of chord roots right with the recording and 96.6% without, and 81% of sevenths instead of 77%. With no check at all it was 98.9% of roots, but only 68% of sevenths. The notes stayed the same. Ten short clips are a hint, not proof.
 
 | Whose key | Pays for | Limit |
 | --- | --- | --- |
@@ -233,7 +245,9 @@ With an OpenAI key, GPT-6.3 Astra does two jobs:
 | The server's `OPENAI_API_KEY` | The admin, and people the admin switches on | `ASTRA_MONTHLY_BUDGET_USD`, 5 by default |
 | None | Nothing. Everything else still works | |
 
-A coach answer costs about 3 cents, or up to about 16 when it writes many bars anew, and a 4-minute song about 20 cents (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
+A coach answer costs about 1 cent, or up to about 6 when it writes many bars anew, and a 4-minute song about 27 cents, 6 of them for the recording (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
+
+Each job has the model that did it best for its price in [our test](docs/research/2026-12-25-models.md).
 
 **It sticks to music.** Ask it for a Python script and it says no, whoever's key pays. An AI can still be talked round now and then, so the monthly caps are what really protects your money.
 
@@ -249,15 +263,16 @@ Most assistants tell you how a part could be easier. This one writes it:
 
 ## 🎯 How accurate is it?
 
-Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Astra, 10 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80.
+Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Wren, 15 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80.
 
-| What | Without Astra, 60 recordings | With Astra, 22 of them |
+| What | Without Wren, 60 recordings | With Wren, 22 of them |
 | --- | --- | --- |
-| Right chord root | 83% | 93% (87% without, on the same ones) |
-| Major or minor right | 89% | 96% (92% without) |
-| Notes: pitch and timing (F1) | 0.86 | not measured again yet |
+| Right chord root | 83% | 84% (83% without, on the same ones) |
+| Major or minor right | 89% | 92% (91% without) |
+| Notes: pitch and timing (F1) | 0.86 | 0.85 (0.84 without) |
 | Same string as the player, for the right notes | 62% | not compared |
 
+- **Wren adds little to these.** It helped more with our earlier note model: 93% of chord roots instead of 87%, on other recordings. What this table does not show is that it also names the sections and gives you tips.
 - **The string is a choice, not a mistake.** We prefer open positions. The players often sat around frets 6 to 10, so the same notes land elsewhere.
 - **Capos are guesses.** None of these recordings used one, and Fretsight still started 27% of them with a capo or another tuning, mostly in keys like Eb. One click changes it.
 
@@ -363,7 +378,7 @@ bun scripts/restore.ts backups/fretsight-2026-12-25-073512
 - **Checked first.** A damaged or incomplete backup, or one from a newer version, is refused before anything changes. So is a restore while Fretsight is running.
 - **Keep your `.env` file too.** It is not in the backup. Without its `SECRETS_KEY`, saved OpenAI keys have to be entered again. Everything else works.
 - **Treat a backup like a password.** It holds everybody's songs and password hashes. It holds no sign-ins, so everybody signs in again after a restore.
-- **It brings back everything as it was,** also old passwords, and share links you have stopped since. Only what Astra has cost stays counted, because OpenAI bills it all the same.
+- **It brings back everything as it was,** also old passwords, and share links you have stopped since. Only what Wren has cost stays counted, because OpenAI bills it all the same.
 - **Nothing happens by itself.** Make a backup before an update, and keep one on another disk.
 
 <details>

@@ -57,10 +57,10 @@ export class Coach {
     const account = accounts.resolve(userId);
     if (typeof account === "string") throw astraHttpError(account);
     if (this.#busy.has(userId))
-      throw new HttpError(429, "rate_limited", "Astra is still working on your last question.");
+      throw new HttpError(429, "rate_limited", "Wren is still working on your last question.");
     limiter.take(userId);
 
-    const { request: first, shown } = coachRequest(song, request);
+    const { request: first, shown } = coachRequest(song, request, this.#draft(song, request));
     const limits = {
       purpose: "coach",
       reserve: Math.ceil(worstCost(first) * RESERVE_FACTOR),
@@ -78,6 +78,19 @@ export class Coach {
       return { ...outcome.value, costUsd: outcome.costUsd };
     } finally {
       this.#busy.delete(userId);
+    }
+  }
+
+  /** The song with the proposal that is still open, so that the player can ask to refine it. */
+  #draft(song: SongAnalysis, { history }: CoachRequest): SongAnalysis | null {
+    const edits = history.findLast(({ proposal }) => proposal?.edits)?.proposal?.edits;
+    if (!edits) return null;
+    try {
+      return this.deps.applyEdits(song, edits);
+    } catch (error) {
+      // The song has changed since. The coach then only knows which bars it was about.
+      if (error instanceof Error && error.name === "EditError") return null;
+      throw error;
     }
   }
 
@@ -135,7 +148,7 @@ async function correct(
   };
   const maxOutputTokens = Math.min(
     first.maxOutputTokens,
-    outputTokensFor(session.left - inputCost(maxInputTokens(request))),
+    outputTokensFor(first.model, session.left - inputCost(first.model, maxInputTokens(request))),
   );
   if (maxOutputTokens < MIN_CORRECTION_TOKENS) return null;
   try {

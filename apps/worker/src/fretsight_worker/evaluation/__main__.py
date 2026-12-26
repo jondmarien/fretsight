@@ -26,7 +26,7 @@ from fretsight_worker.types import BeatGrid, RawChord, RawNote
 GHOST_CONFIDENCE = 0.4
 CACHES = {"guitar_gaps": "heard-gaps", "basic_pitch": "heard"}
 """One for each note model, or a change of model would be scored with what the old one heard. The
-answers of Astra that `compare` reads belong to `heard`."""
+answers of Astra that `compare` reads belong to one of them too."""
 
 
 def main() -> None:

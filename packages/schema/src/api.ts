@@ -190,6 +190,8 @@ export const AstraStatusSchema = z.object({
   capUsd: z.number().min(0).nullable(),
   /** Set when the last call failed because of the key, until one succeeds. */
   problem: z.enum(["key_rejected", "no_credit", "over_cap"]).nullable(),
+  /** Whether this server sends the recording to OpenAI when it checks a song. */
+  sendsAudio: z.boolean(),
 });
 export const SaveAstraKeySchema = z.strictObject({
   key: z
@@ -235,7 +237,22 @@ export const CoachRequestSchema = z.strictObject({
   range: z.strictObject({ startBar: z.int().min(0), endBar: z.int().min(1) }).nullable(),
   /** Earlier turns of this conversation, oldest first. Kept by the browser, not the server. */
   history: z
-    .array(z.strictObject({ role: z.enum(["player", "coach"]), text: z.string().max(3000) }))
+    .array(
+      z.strictObject({
+        role: z.enum(["player", "coach"]),
+        text: z.string().max(3000),
+        /** Which bars an answer of the coach wanted to change, and what the player did with that. */
+        proposal: z
+          .strictObject({
+            startBar: z.int().min(0),
+            endBar: z.int().min(1),
+            decision: z.enum(["accepted", "discarded", "open"]),
+            /** Only of the latest one, and only while it is open. */
+            edits: z.array(EditSchema).max(100).optional(),
+          })
+          .optional(),
+      }),
+    )
     .max(8),
 });
 export const CoachReplySchema = z.object({

@@ -1,0 +1,55 @@
+{
+ "ans": {
+  "onTopic": true,
+  "text": "I’ve given bars 2–4 a Travis picking groove, keeping the opening rest and original melody. Your thumb plays a steady alternating bass on all four beats, while your fingers add syncopated treble notes.\n\nUse your thumb for the bass, index for string 3, middle for string 2 and ring for string 1. Lightly palm-mute the bass while letting the higher notes ring.\n\nStart at 60 BPM and practise the thumb pattern alone before adding the melody. Gradually work back up to 96 BPM.",
+  "summary": "Add Travis picking with alternating bass and syncopated melody",
+  "bars": [
+   {
+    "bar": 2,
+    "beats": [
+     "0+2 6:3p 1:3a",
+     "2+2 3:0i",
+     "4+2 4:0p",
+     "6+2 2:0m",
+     "8+2 6:3p",
+     "10+2 1:3a",
+     "12+2 4:0p 2:0m",
+     "14+2 3:0i"
+    ]
+   },
+   {
+    "bar": 3,
+    "beats": [
+     "0+2 4:0p 1:2a",
+     "2+2 3:2i",
+     "4+2 5:0p",
+     "6+2 2:3m",
+     "8+2 4:0p",
+     "10+2 1:2a",
+     "12+2 5:0p 2:3m",
+     "14+2 3:2i"
+    ]
+   },
+   {
+    "bar": 4,
+    "beats": [
+     "0+2 6:0p 1:0a",
+     "2+2 3:0i",
+     "4+2 4:2p",
+     "6+2 2:0m",
+     "8+2 6:0p",
+     "10+2 1:0a",
+     "12+2 4:2p 2:0m",
+     "14+2 3:0i"
+    ]
+   }
+  ],
+  "chords": []
+ },
+ "problems": [],
+ "edits": 1,
+ "shown": {
+  "start": 0,
+  "end": 4
+ }
+}

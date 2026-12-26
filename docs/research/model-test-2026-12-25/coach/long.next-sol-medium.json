@@ -1,0 +1,52 @@
+{
+ "ans": {
+  "onTopic": true,
+  "text": "I simplified bars 41–44 to four steady quarter notes per bar. Pluck the bass and first string together on counts 1 and 3, then play the third string on 2 and the second string on 4. Start at 60 bpm and work toward 96 once the chord changes feel smooth.",
+  "summary": "Simplify bars 41–44 to steady quarter notes",
+  "bars": [
+   {
+    "bar": 41,
+    "beats": [
+     "0+4 4:0p 1:2a",
+     "4+4 3:2i",
+     "8+4 4:0p 1:2a",
+     "12+4 2:3m"
+    ]
+   },
+   {
+    "bar": 42,
+    "beats": [
+     "0+4 6:0p 1:0a",
+     "4+4 3:0i",
+     "8+4 6:0p 1:0a",
+     "12+4 2:0m"
+    ]
+   },
+   {
+    "bar": 43,
+    "beats": [
+     "0+4 5:3p 1:0a",
+     "4+4 3:0i",
+     "8+4 5:3p 1:0a",
+     "12+4 2:1m"
+    ]
+   },
+   {
+    "bar": 44,
+    "beats": [
+     "0+4 5:3p 1:0a",
+     "4+4 3:0i",
+     "8+4 5:3p 1:0a",
+     "12+4 2:1m"
+    ]
+   }
+  ],
+  "chords": []
+ },
+ "problems": [],
+ "edits": 1,
+ "shown": {
+  "start": 0,
+  "end": 85
+ }
+}

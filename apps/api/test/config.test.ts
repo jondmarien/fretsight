@@ -45,6 +45,12 @@ test.each(["false", "0", "no", "off"])("YTDLP_ENABLED=%s turns yt-dlp off", (val
   expect(loadConfig({ ...SECRETS, YTDLP_ENABLED: value }).ytdlpEnabled).toBe(false);
 });
 
+test("the recording goes to Astra unless that is turned off", () => {
+  expect(loadConfig(SECRETS).astraSendAudio).toBe(true);
+  expect(loadConfig({ ...SECRETS, ASTRA_SEND_AUDIO: "" }).astraSendAudio).toBe(true);
+  expect(loadConfig({ ...SECRETS, ASTRA_SEND_AUDIO: "false" }).astraSendAudio).toBe(false);
+});
+
 test("bad settings are named without repeating their values", () => {
   const message = failure({ AUTH_SECRET: "hunter2-short", PORT: "seventy", PUBLIC_URL: "ftp://x" });
   for (const name of ["AUTH_SECRET", "WORKER_TOKEN", "PORT", "PUBLIC_URL"])

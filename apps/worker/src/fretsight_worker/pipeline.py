@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 _NO_GUITAR_STEM = (
     "The guitar was not separated from the other instruments, so the tab may contain their notes."
 )
-_NOT_INTERPRETED = "Astra did not check this song, so it may contain more wrong notes and chords."
+_NOT_INTERPRETED = "Wren did not check this song, so it may contain more wrong notes and chords."
 
 
 def ask_api(job: Job) -> Interpreter:
@@ -88,7 +88,7 @@ class AnalysisPipeline:
 
         # The interpretation points at notes by index, so it always goes with this exact list.
         evidence = gather_evidence(grid, chords, notes, audio.duration_ms)
-        interpretation = self._interpret(job, evidence, records)
+        interpretation = self._interpret(job, evidence, audio, records)
         if interpretation is None:
             records.warn(_NOT_INTERPRETED)
             notes = sure_notes(notes)
@@ -103,7 +103,7 @@ class AnalysisPipeline:
         return assemble(job.lease, audio.duration_ms, score, records)
 
     def _interpret(
-        self, job: Job, evidence: InterpretRequest | None, records: StageLog
+        self, job: Job, evidence: InterpretRequest | None, audio: Audio, records: StageLog
     ) -> Interpretation | None:
         """Better with it, fine without it: no failure here may cost the user the song."""
         job.stage("review")
@@ -112,7 +112,7 @@ class AnalysisPipeline:
         started = time.monotonic()
         interpreter = self._interpreter(job)
         try:
-            interpretation = interpreter.interpret(evidence)
+            interpretation = interpreter.interpret(evidence, _recording(job, audio))
         except JobCancelled:
             raise
         except Exception:
@@ -121,6 +121,19 @@ class AnalysisPipeline:
         if interpretation:
             records.record("interpret", started, interpreter)
         return interpretation
+
+
+def _recording(job: Job, audio: Audio) -> bytes | None:
+    """The sound to go with the measurements, if the server wants it and it can be made."""
+    if not job.lease.wantsRecording:
+        return None
+    try:
+        return job.media.recording(audio, job.folder / "recording.pcm", job.check)
+    except JobCancelled:
+        raise
+    except Exception:
+        log.exception("the song is checked without its sound")
+        return None
 
 
 def _tracks(audio: Audio, stems: Stems) -> dict[str, Path]:

@@ -1,0 +1,44 @@
+{
+ "ans": {
+  "onTopic": true,
+  "text": "Let’s go even simpler! Just two gentle downstrums per bar, on beats 1 and 3. Count “ONE, two, THREE, four” and let each chord ring.\n\nWith the capo on fret 2, use these familiar shapes:\nBar 9: C\nBar 10: C\nBar 11: G\nBar 12: D\n\nStart at 48 BPM. There's no fingerpicking to worry about, and you have plenty of time to prepare each chord change.",
+  "summary": "Replace fingerpicking with two easy downstrums per bar",
+  "bars": [
+   {
+    "bar": 9,
+    "beats": [
+     "0+8 down 5:3 4:2 3:0 2:1 1:0",
+     "8+8 down 5:3 4:2 3:0 2:1 1:0"
+    ]
+   },
+   {
+    "bar": 10,
+    "beats": [
+     "0+8 down 5:3 4:2 3:0 2:1 1:0",
+     "8+8 down 5:3 4:2 3:0 2:1 1:0"
+    ]
+   },
+   {
+    "bar": 11,
+    "beats": [
+     "0+8 down 6:3 5:2 4:0 3:0 2:0 1:3",
+     "8+8 down 6:3 5:2 4:0 3:0 2:0 1:3"
+    ]
+   },
+   {
+    "bar": 12,
+    "beats": [
+     "0+8 down 4:0 3:2 2:3 1:2",
+     "8+8 down 4:0 3:2 2:3 1:2"
+    ]
+   }
+  ],
+  "chords": []
+ },
+ "problems": [],
+ "edits": 1,
+ "shown": {
+  "start": 0,
+  "end": 17
+ }
+}

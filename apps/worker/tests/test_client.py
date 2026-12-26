@@ -38,6 +38,15 @@ def test_lease_sends_token_name_and_kinds() -> None:
     assert (seen[0].method, str(seen[0].url)) == ("POST", "http://api.test/worker/v1/lease")
     assert seen[0].headers["Authorization"] == "Bearer worker-secret"
     assert json.loads(seen[0].content) == {"worker": "tester", "kinds": ["analyze", "separate"]}
+    assert seen[0].headers["X-Worker-Features"] == "recording"
+
+
+def test_a_lease_from_an_api_that_knows_no_recordings_is_fine() -> None:
+    body = make_lease().model_dump()
+    del body["wantsRecording"]
+    lease = client_for(lambda _: httpx.Response(200, json=body)).lease(["analyze"])
+    assert lease
+    assert not lease.wantsRecording
 
 
 def test_lease_is_none_when_there_is_no_work() -> None:

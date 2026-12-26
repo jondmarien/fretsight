@@ -90,16 +90,17 @@ export function createApp(deps: AppDeps) {
 
   const signal = new JobSignal();
   const auth = createAuth({ db, config, log, now });
-  const jobs = new JobService({ db, store, signal, config, now, log });
-  const songs = new SongService({ db, store, jobs, applyEdits, config, now });
-  const shares = new ShareService({ db, toSharedSong: deps.toSharedSong, now });
-
-  const practice = new PracticeService({ db, now });
-
   const client = new OpenAiClient(deps.openAiFetcher ?? fetch);
   const ledger = new Ledger(db, now);
   const vault = new KeyVault(config.secretsKey);
   const accounts = new AstraAccounts({ db, vault, ledger, client, config, now });
+  // Without a key the sound would travel for nothing.
+  const wantsRecording = (ownerId: string): boolean =>
+    config.astraSendAudio && accounts.canPay(ownerId);
+  const jobs = new JobService({ db, store, signal, config, now, log, wantsRecording });
+  const songs = new SongService({ db, store, jobs, applyEdits, config, now });
+  const shares = new ShareService({ db, toSharedSong: deps.toSharedSong, now });
+  const practice = new PracticeService({ db, now });
   const astra = { client, ledger, log, accounts };
   const interpreter = new Interpreter({ ...astra, jobs });
   const coachLimiter = new RateLimiter(10, MINUTE, now);

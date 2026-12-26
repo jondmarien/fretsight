@@ -31,6 +31,9 @@ _ENCODE_TIMEOUT = 600
 _MIN_DURATION_MS = 1000
 _BYTES_PER_FRAME = 4
 _MIN_WAV_LIMIT = 200_000_000
+RECORDING_RATE = 16_000
+"""Of the sound that Astra gets. Part of the contract in `packages/schema/src/worker.ts`."""
+MAX_RECORDING_MS = 20 * 60_000
 _SILENCE_PEAK = 32
 """About -60 dBFS."""
 
@@ -130,6 +133,24 @@ class Media:
             return run(command, timeout=timeout, check=check)
         except ProcessTimeout:
             raise StageError("unsupported_media", "This file took too long to read.") from None
+
+    def recording(self, audio: Audio, target: Path, check: Check) -> bytes | None:
+        """Bare mono samples for Astra. None if the song is too long for it."""
+        if audio.duration_ms > MAX_RECORDING_MS:
+            return None
+        result = self._run(
+            [
+                *(self.ffmpeg, "-nostdin", "-v", "error", "-protocol_whitelist", "file"),
+                *("-format_whitelist", "wav", "-i", _url(audio.path), "-map_metadata", "-1"),
+                *("-ac", "1", "-ar", str(RECORDING_RATE), "-c:a", "pcm_s16le"),
+                *("-f", "s16le", "-y", _url(target)),
+            ],
+            _ENCODE_TIMEOUT,
+            check,
+        )
+        if result.returncode:
+            raise RuntimeError(f"ffmpeg could not make the recording: {result.stderr[-500:]}")
+        return target.read_bytes()
 
 
 def wav_frames(path: Path) -> int:

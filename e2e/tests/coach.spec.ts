@@ -5,7 +5,14 @@ import { expect, saved, scoreReady, test } from "../helpers.ts";
 async function fakeAstra(page: Page): Promise<void> {
   await page.route(/\/api\/astra$/, (route) =>
     route.fulfill({
-      json: { source: "own", keyHint: "test", spentUsd: 0.5, capUsd: null, problem: null },
+      json: {
+        source: "own",
+        keyHint: "test",
+        spentUsd: 0.5,
+        capUsd: null,
+        problem: null,
+        sendsAudio: true,
+      },
     }),
   );
   await page.route(/\/api\/songs\/[\w-]+\/coach$/, async (route) => {

@@ -10,7 +10,7 @@ import { Problem } from "../ui/screens.tsx";
 const PAYER: Record<AstraStatus["source"], string> = {
   own: "Your own key pays for your songs and questions.",
   server: "This server's key pays for your songs and questions. A key of your own would take over.",
-  none: "There is no key for your account yet, so Astra is off.",
+  none: "There is no key for your account yet, so Wren is off.",
 };
 
 /** Add, replace or delete the key. What was typed goes to the server and is kept nowhere else. */
@@ -157,7 +157,7 @@ function keyFormMessage(error: unknown): string {
     return "That does not look like an OpenAI key. They start with sk- and are quite long.";
   const code = error instanceof RequestError ? error.code : null;
   if (code === "astra_key_rejected")
-    return "OpenAI did not accept this key for GPT-6.3 Astra. Check that all of it is there, and that its project may use this model.";
+    return "OpenAI did not accept this key for GPT-6.3 Astra and GPT-6.2 Sol. Check that all of it is there, and that its project may use both models.";
   if (code === "astra_failed")
     return "OpenAI could not be reached to check the key, so it was not saved. Try again.";
   return failureMessage(error);
