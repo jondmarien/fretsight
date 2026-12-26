@@ -188,6 +188,16 @@ bun run dev                        # hot reload
 
 Fixture mode swaps the models for a fast fake that still produces a song, tabs and audio. The whole app runs in seconds, which is also how the browser tests work.
 
+### Short commands with make
+
+Every command here also has a short name, such as `make start`, `make backup` or `make check`. Run `make` on its own for the whole list. It is optional: without it, `bun scripts/help.ts` prints the same list, and [the Makefile](Makefile) shows what each one runs.
+
+Linux and macOS usually have `make`. On Windows, install it once and open a new terminal:
+
+```powershell
+winget install --id ezwinports.make -e
+```
+
 ## 📁 What's in this repo
 
 | Path | What it is |
