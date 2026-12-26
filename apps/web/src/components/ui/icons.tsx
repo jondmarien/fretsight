@@ -51,6 +51,8 @@ export const SettingsIcon = icon(
 export const ShareIcon = icon(<path d="M12 15V3.5M8 7l4-4 4 4M5 12v7.5h14V12" />);
 export const ExportIcon = icon(<path d="M12 3.5V15M8 11.5l4 4 4-4M5 16v3.5h14V16" />);
 export const TuningIcon = icon(<path d="M6 3v18M12 3v18M18 3v18M4 8h4M10 15h4M16 6h4" />);
+export const SaveIcon = icon(<path d="M7 4h10v16l-5-4-5 4z" />);
+export const SpeedIcon = icon(<path d="M4.500 18a9 9 0 1 1 15 0M12 14l4-5" />);
 export const BackIcon = icon(<path d="M14.5 5 7.5 12l7 7" />);
 export const CloseIcon = icon(<path d="M6 6l12 12M18 6 6 18" />);
 export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);

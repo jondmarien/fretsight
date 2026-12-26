@@ -9,6 +9,14 @@ import {
   type RearrangeRequest,
   type ServerConfig,
   ServerConfigSchema,
+  type LoopDraft,
+  type Practice,
+  type PracticeLog,
+  PracticeLogSchema,
+  type PracticeReport,
+  PracticeSchema,
+  type SavedLoop,
+  SavedLoopSchema,
   ShareCreatedSchema,
   type SharedSong,
   SharedSongSchema,
@@ -37,6 +45,14 @@ export interface Api {
   songs(): Promise<SongSummary[]>;
   song(id: string): Promise<SongDetail>;
   lyrics(id: string): Promise<Lyrics>;
+  practice(songId: string): Promise<Practice>;
+  /** `leaving` = the answer may come after the page is gone. */
+  reportPractice(songId: string, report: PracticeReport, leaving: boolean): Promise<void>;
+  saveLoop(songId: string, loop: LoopDraft): Promise<SavedLoop>;
+  renameLoop(songId: string, loopId: string, name: string): Promise<SavedLoop>;
+  deleteLoop(songId: string, loopId: string): Promise<void>;
+  /** `today` is the calendar day here, such as `2026-12-25`. */
+  practiceLog(today: string): Promise<PracticeLog>;
   shared(token: string): Promise<SharedSong>;
   createFromYouTube(url: string): Promise<{ id: string }>;
   createFromFile(
@@ -73,7 +89,7 @@ export function createApi(
     method: string,
     path: string,
     body?: unknown,
-    signal?: AbortSignal,
+    { signal, keepalive }: { signal?: AbortSignal; keepalive?: boolean } = {},
   ): Promise<string> {
     let response: Response;
     try {
@@ -86,6 +102,7 @@ export function createApi(
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         ...(signal && { signal }),
+        ...(keepalive && { keepalive }),
       });
     } catch {
       signal?.throwIfAborted();
@@ -107,6 +124,24 @@ export function createApi(
     songs: () => read(z.array(SongSummarySchema), "GET", "/api/songs"),
     song: (id) => read(SongDetailSchema, "GET", songPath(id)),
     lyrics: (id) => read(LyricsSchema, "GET", songPath(id, "/lyrics")),
+    practice: (id) => read(PracticeSchema, "GET", songPath(id, "/practice")),
+    async reportPractice(id, report, keepalive) {
+      await call("POST", songPath(id, "/practice"), report, { keepalive });
+    },
+    saveLoop: (id, loop) => read(SavedLoopSchema, "POST", songPath(id, "/practice/loops"), loop),
+    renameLoop: (id, loopId, name) =>
+      read(
+        SavedLoopSchema,
+        "PATCH",
+        songPath(id, `/practice/loops/${encodeURIComponent(loopId)}`),
+        {
+          name,
+        },
+      ),
+    async deleteLoop(id, loopId) {
+      await call("DELETE", songPath(id, `/practice/loops/${encodeURIComponent(loopId)}`));
+    },
+    practiceLog: (today) => read(PracticeLogSchema, "GET", `/api/practice?today=${today}`),
     shared: (token) => read(SharedSongSchema, "GET", `/api/shared/${encodeURIComponent(token)}`),
     createFromYouTube: (url) => read(CreatedSongSchema, "POST", "/api/songs/youtube", { url }),
     async createFromFile(file, { title, source, ...options }) {
@@ -134,7 +169,7 @@ export function createApi(
     deleteAstraKey: () => read(AstraStatusSchema, "DELETE", "/api/astra/key"),
     changeAstra: (settings) => read(AstraStatusSchema, "PATCH", "/api/astra", settings),
     askCoach: async (songId, request, signal) =>
-      parse(CoachReplySchema, await call("POST", songPath(songId, "/coach"), request, signal)),
+      parse(CoachReplySchema, await call("POST", songPath(songId, "/coach"), request, { signal })),
     users: () => read(z.array(UserViewSchema), "GET", "/api/users"),
     changeUser: (userId, change) =>
       read(UserViewSchema, "PATCH", `/api/users/${encodeURIComponent(userId)}`, change),

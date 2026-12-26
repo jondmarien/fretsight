@@ -1,4 +1,4 @@
-import type { ArrangementId, SongAnalysis, SongDetail } from "@fretsight/schema";
+import type { ArrangementId, SavedLoop, SongAnalysis, SongDetail } from "@fretsight/schema";
 import { createContext, useContext } from "react";
 import type { Preview } from "../coach/use-coach.ts";
 import type { EditQueue } from "../../lib/edit/edit-queue.ts";
@@ -23,6 +23,8 @@ export interface Workspace {
   rearranging: boolean;
   selection: Selection | null;
   select: (selection: Selection | null) => void;
+  /** The ones that fit this song, in its order. */
+  savedLoops: readonly SavedLoop[];
   ownShapes: OwnShapes;
   /** Null goes back to the shape of the song. */
   setOwnShape: (symbol: string, shape: OwnShapes[string] | null) => void;

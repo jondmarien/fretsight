@@ -40,17 +40,23 @@ export function usePlayer(
   detail: SongDetail,
   durationMs: number,
   timeline: Timeline,
+  /** Runs for each new player. What it returns runs right before that player is destroyed. */
+  attach: (player: Player) => () => void,
 ): Player | null {
   const [player, setPlayer] = useState<Player | null>(null);
-  const latest = useLatest({ detail, durationMs });
+  const latest = useLatest({ detail, durationMs, attach });
   /** Everything a player is made from. Polling brings a new `detail` that says the same. */
   const files = JSON.stringify([detail.id, detail.youtube?.videoId, detail.tracks]);
 
   useEffect(() => {
     const created = createPlayer(latest.current.detail, latest.current.durationMs);
     created.setVolume(savedVolume());
+    const detach = latest.current.attach(created);
     setPlayer(created);
-    return () => created.destroy();
+    return () => {
+      detach();
+      created.destroy();
+    };
   }, [files, latest]);
 
   useEffect(() => player?.setTimeline(timeline), [player, timeline]);

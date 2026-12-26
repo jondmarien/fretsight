@@ -5,6 +5,7 @@ import type {
   Interpretation,
   JobKind,
   JobStage,
+  PracticePlace,
   RearrangeRequest,
   SongAnalysis,
   SongStatus,
@@ -248,5 +249,51 @@ export const astraCall = sqliteTable(
   (table) => [
     index("astra_call_month_idx").on(table.payer, table.createdAt),
     index("astra_call_user_idx").on(table.userId, table.createdAt),
+  ],
+);
+
+/** Bars that somebody practises, with a name. A song has one owner, so these are theirs alone. */
+export const practiceLoop = sqliteTable(
+  "practice_loop",
+  {
+    id: text("id").primaryKey(),
+    songId: text("song_id")
+      .notNull()
+      .references(() => song.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    startBar: integer("start_bar").notNull(),
+    endBar: integer("end_bar").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [index("practice_loop_song_idx").on(table.songId, table.startBar)],
+);
+
+/** Where the owner of a song stopped playing. */
+export const practicePlace = sqliteTable("practice_place", {
+  songId: text("song_id")
+    .primaryKey()
+    .references(() => song.id, { onDelete: "cascade" }),
+  place: text("place", { mode: "json" }).$type<PracticePlace>().notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+/** One row for each report, about two a minute, so that one that is sent twice counts once. */
+export const practiceTime = sqliteTable(
+  "practice_time",
+  {
+    /** Chosen by the browser. */
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The player's own calendar day, such as `2026-12-25`. */
+    day: text("day").notNull(),
+    /** Null when the song was deleted. The time was practised all the same. */
+    songId: text("song_id").references(() => song.id, { onDelete: "set null" }),
+    ms: integer("ms").notNull(),
+  },
+  (table) => [
+    index("practice_time_user_idx").on(table.userId, table.day),
+    index("practice_time_song_idx").on(table.songId),
   ],
 );

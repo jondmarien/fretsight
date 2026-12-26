@@ -18,6 +18,8 @@ export function Dialog({ title, onClose, side = "center", testId, children }: Di
     const dialog = ref.current;
     if (!dialog) return;
     dialog.showModal();
+    // The dialog itself would pick its first button, which is the one that closes it.
+    dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     return () => dialog.close();
   }, []);
 

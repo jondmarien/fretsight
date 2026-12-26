@@ -36,6 +36,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - 🤚 **Chords your hand likes.** Show the finger placement of every chord in the song. If one is too hard, pick another shape of the same chord. It is marked as yours, and the song stays as it is.
 - 🎤 **Lyrics in time.** The words stand between the lines of the tab, each line under the beat it is sung on, and the word being sung is marked.
 - 🎧 **Real play-along.** Switch between the original, the version without vocals, and the version without guitar, without losing your place. Slow it down, or type the tempo you want: the page always shows what you hear and how far it is from the song, like `72 BPM (−24)`. Loop a section, set the volume, add a count-in or a metronome.
+- 🔁 **Practice that remembers.** Save the bars you work on, let the loop speed itself up, open the song where you stopped, and see which days you played. Keep a streak that survives a day off, and share it as a picture.
 - 🎚️ **Any six-string tuning.** Standard, Drop D, DADGAD, open tunings, or your own. Change the tuning or capo and the tab is fingered again to fit. The built-in tuner gets your guitar there.
 - 💬 **A coach that rewrites the tab for you.** Say "make this easier" or "turn these bars into Travis picking". It writes new notes into the tab, shows and plays them as a preview, and you keep them or not.
 - ✏️ **Everything is editable.** Fix a chord, move a note to another string, nudge the sync. Share a read-only link that shows the music and never the audio.
@@ -55,6 +56,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - [Lyrics](#-lyrics)
 - [Finger placements and other shapes](#-finger-placements-and-other-shapes)
 - [YouTube links](#-youtube-links)
+- [Practising](#-practising)
 - [Tuner](#-tuner)
 - [Backups](#-backups)
 - [Non-negotiables](#-non-negotiables)
@@ -333,6 +335,28 @@ When YouTube refuses, Fretsight can try once more with the YouTube sign-in of th
 - **Nothing is stored or logged.** `yt-dlp` reads the cookies itself, for that one download.
 - **More than one Firefox profile?** Then `yt-dlp` takes the one used last, which may be the wrong account. Name the right one: `YTDLP_COOKIES_FROM_BROWSER=firefox:abcd1234.spare`. The names are on the `about:profiles` page, as the last part of "Root Directory".
 - **Not in Docker,** which cannot see your browser. Other browsers are not supported, because `yt-dlp` often cannot read them on Windows.
+
+## 🔁 Practising
+
+Switch on **Loop**, and the bar above the player has everything for the part you are learning:
+
+- **Save loop** keeps those bars with a name, on all your devices.
+- **Speed trainer** changes the speed for you while your hands stay on the guitar. **Speed up** goes from, say, 60% to 100% in small steps. **Slow and fast** takes turns between two speeds. Set how many rounds each speed gets. With **Count-in** on, you hear each new tempo first.
+- **It opens where you stopped,** with that loop and speed. **Start over** takes you back to the beginning.
+- **Your practice,** linked above your songs, shows how long you played on each of the last 28 days, and which songs.
+
+Which way of speeding up is better? A [study with 60 students](https://doi.org/10.2307/3345868) found no significant difference between a steady increase, taking turns, and full speed from the start. So pick the one you like.
+
+### Your streak
+
+A day counts once a song has played for a minute. A day off is not a failure, so it does not cost you the streak:
+
+- **Two rest days** are used by themselves. One comes back after every 5 days you play.
+- **A streak of a week or more can come back** if it ends: play on 3 days in a row, before you have missed more than 7 days.
+- **Share** makes a picture with the number and your last 7 days. It is made in your browser and has no name, no songs and no address in it.
+- **No reminders.** And **Hide streak** takes it away everywhere in that browser.
+
+The idea is from Duolingo, and [the design](docs/superpowers/specs/2026-12-26-streak-design.md) says what we took and what we changed. A streak can help you to come back. Nothing we read shows that it makes anybody play better.
 
 ## 🎯 Tuner
 

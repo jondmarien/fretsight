@@ -40,6 +40,21 @@ export const lyricsQuery = ({ id, title, artist }: Pick<SongDetail, "id" | "titl
     staleTime: Number.POSITIVE_INFINITY,
   });
 
+/** Forgotten with the page, because where somebody stopped is old as soon as they play again. */
+export const practiceQuery = (songId: string) =>
+  queryOptions({
+    queryKey: ["practice", songId],
+    queryFn: () => api.practice(songId),
+    gcTime: 0,
+  });
+
+export const practiceLogQuery = (today: string) =>
+  queryOptions({
+    queryKey: ["practice-log", today],
+    queryFn: () => api.practiceLog(today),
+    staleTime: 0,
+  });
+
 export const configQuery = queryOptions({
   queryKey: ["config"],
   queryFn: () => api.config(),
