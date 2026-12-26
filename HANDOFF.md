@@ -16,16 +16,24 @@ Check a real share of [plucksight.app](https://www.plucksight.app/) once the cha
 
 | Task | State | Where |
 | --- | --- | --- |
-| **Local models and other AI services** instead of an OpenAI key | **Taken:** a cloud session works on it since 2026-12-26 | `feat/local-models` |
-| Link preview, home page and tour of the demo | Done, waits for Jon | [48](https://github.com/jondmarien/Plucksight/pull/48) |
+| **Local models and other AI services** instead of an OpenAI key | Done, waits for Jon. Best tried once on a real PC with a graphics card | [50](https://github.com/jondmarien/Plucksight/pull/50) |
+| Link preview, home page and tour of the demo | **On `main`** since 2026-12-26 | [48](https://github.com/jondmarien/Plucksight/pull/48) |
+| **Accuracy with a full band. Take this one next,** decided by Jon on 2026-12-26 | Draft: a way to measure, and first results on real recordings: **chords are good, single notes are not** | `feat/full-band-accuracy` |
 | Triplets | Draft: the worker's half. **Not fit for `main`**, the score writer cannot show them yet | `feat/triplets` |
 | Hammer-ons, slides and bends | Not started, needs the triplets | |
 | Graphics cards from Intel and AMD | Draft: packages and tests, no code | `feat/intel-amd-gpus` |
-| Accuracy with a full band | Draft: a way to measure, no results | `feat/full-band-accuracy` |
 | Test the whole app and polish it | Not started, best after the others | |
 | `ROADMAP.md`, and README and this file up to date | Not started, last | |
 
 Local models, triplets and techniques all change the coach, so expect conflicts there.
+
+**About an own AI** ([50](https://github.com/jondmarien/Plucksight/pull/50)), for whoever changes the coach:
+- The client is in `apps/api/src/astra/endpoint`, the prompt and the rules for small models in `coach/own-ai.ts`. Nothing of it goes through the ledger.
+- The key is sealed with the user and the address. Changing that text makes saved keys unreadable.
+- Everything sent has to fit into `OWN_AI_TOKENS` (8,192). A longer prompt or notation means fewer bars, and a test says when it no longer fits.
+- When the notation changes, as with triplets, change the `BEAT` pattern in `coach/own-ai.ts` too. When the example in `coach/prompt.ts` changes, change `EXAMPLE` in `own-ai-checks.ts`.
+- Never tried: LM Studio, llama.cpp and vLLM themselves, a graphics card, models above 4B, Docker, Windows, macOS.
+- `e2e/tests/practice.spec.ts:147` failed once on 2026-12-26 and passed every time since. Nobody knows why.
 
 About the hosting of the demo: Vercel builds `main` with the preset **Other** and our `vercel.json`. **Do not take the "Services" setup that Vercel suggests,** and do not move the nameservers away from name.com: that would break the forwarding of `copyright@plucksight.app`.
 
@@ -166,7 +174,7 @@ bun run test:e2e
 - **The app is called Plucksight** since 2026-12-26, before that Fretsight. The old name stays wherever people's data hangs on it: `fretsight.db`, the Compose project and with it the Docker volume, the cookie, the settings in the browser, and the text in `key-vault.ts`, without which no saved OpenAI key can be opened. The packages `@fretsight/*` and `fretsight_worker` can be renamed later, when no other pull request is open.
 - **The coach is called Plucky** since 2026-12-26, before that Wren and Astra. GPT-6.3 Astra (song check) and GPT-6.2 Sol (coach) are only the models behind it, chosen in [a test](docs/research/2026-12-25-models.md), and are named where people add a key. In the code and the database it is still `astra`: renaming those would lose settings and gain players nothing.
 - **The coach launches with everybody's own API key,** decided on 2026-12-26. Later may come [Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart), which uses a person's own plan instead of a key. Apps that run at the user's own place need no approval for it, but the sign-in may only be stored there, and only the owner may use it.
-- **Everybody sets their own AI service in their own Settings,** decided on 2026-12-26: OpenAI with a key, or the address of a local model or another service that speaks the same language. No setting for the whole server, no switch for sharing. Addresses at home are fine. Only `PUBLIC_SERVER=true` turns it off. The song check is off by default there, because a small model may make a tab worse. Not on `main` yet.
+- **Everybody sets their own AI service in their own Settings,** decided on 2026-12-26: OpenAI with a key, or the address of a local model or another service that speaks the same language. No setting for the whole server, no switch for sharing. Addresses at home are fine. Only `PUBLIC_SERVER=true` turns it off. The song check is off by default there, because none of three small models gave a usable answer. It is in [50](https://github.com/jondmarien/Plucksight/pull/50).
 - Astra is central. **Only the API holds keys.** Everybody adds their own in Settings, the admin too. The server has none: an `OPENAI_API_KEY` that is left in `.env` does nothing.
 - **OpenAI never gets a recording.** For one day it did ([test](docs/research/2026-12-25-audio.md)): a small gain on chords for about 6 cents a song. Jon decided against it on 2026-12-26, and the code for it is gone.
 - README in the style of `ai-ugc-pipeline`, `cert-study`, `orca-discord-presence`. No em-dashes.

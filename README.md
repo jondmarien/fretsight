@@ -289,7 +289,7 @@ Most assistants tell you how a part could be easier. This one writes it:
 
 ## 🎯 How accurate is it?
 
-Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Plucky, 15 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80.
+Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Plucky, 15 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80. On 30 real recordings of bands it was only about 0.39, with 86% of chord roots right, and the chord model already knew those songs. So with a band, trust the chords more than the single notes.
 
 | What | Without Plucky, 60 recordings | With Plucky, 22 of them |
 | --- | --- | --- |

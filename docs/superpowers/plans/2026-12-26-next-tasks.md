@@ -9,6 +9,45 @@ For an agent that picks up one of the tasks in "Open tasks" of [HANDOFF.md](../.
 - Never call `api.openai.com`.
 - A change in `music/` is scored on GuitarSet before and after. On `main`: notes 0.862, chord root 0.833, same string 0.619, standard without capo 0.733.
 
+## Accuracy with a full band
+**Branch `feat/full-band-accuracy`.** **This is the next task after local models.** The branch has a new way to measure. It has no tests of its own yet, was reviewed by nobody, and `ruff` finds three small things.
+- `rwc.py`: real recordings made for research, labels by ear, CC BY-NC 4.0. Our beat and chord models were trained on these songs, so only the notes say much.
+- `aam.py`: songs made by a program with samples of real instruments, exact labels, and the guitar on its own, CC BY 4.0. None of our models knows it, says the draft.
+- `full_band.py`: 30 seconds of 60 and 24 songs, in a half for tuning and a half that is held out. It compares the mix, the separated guitar and the true guitar. `remote_zip.py` fetches single songs, so it takes about 1 GB and not the whole sets.
+- Separating 30 seconds took 7 to 8 s on 4 processor cores.
+
+### First results, 2026-12-26
+The app as it is on `main`, without Plucky, on 30 seconds of real recordings from `rwc`, all 30 songs of the tuning half. The held-out half was not touched.
+
+| | Score |
+| --- | --- |
+| Chord root, as written in the tab | 0.86 |
+| Beats F1 | 0.99 |
+| Notes heard in the separated guitar, F1, within 50 ms | 0.31 |
+| The same within 100 ms | **0.39** |
+| Notes as written in the tab, within 100 ms | 0.38 |
+| Best and worst song, within 100 ms | 0.69 and 0.05 |
+
+- **For a real band the app is good for chords and playing along, and weak for single notes.** The 0.79 in the older notes comes from a made-up band that is much easier.
+- **Chords and beats are flattered:** both models were trained on these songs.
+- **Use 100 ms.** In 25 of 30 songs the labels are 20 to 160 ms later than the notes we hear, so 50 ms punishes right notes. One song seems to be labelled an octave off. Most songs have two to six guitars, and we write one part.
+- **Start with notes that nobody played.** Of 6823 notes we heard, 50 % are the guitar's, 13 % are played by another instrument, and 37 % are in no label at all. Some of those will be gaps in the labels. Many real notes are missed too.
+
+**Tried and dropped: [dettato](https://github.com/kobimusic/dettato),** a small model for all instruments (Apache-2.0). On 5 songs, within 50 ms:
+
+| | `aam`, 3 songs | `rwc`, 2 songs |
+| --- | --- | --- |
+| Now: separated guitar and guitar-gaps | 0.46 | 0.25 |
+| dettato on the separated guitar | 0.42 | 0.26 |
+| dettato on the whole song, its guitar tracks | 0.30 | 0.17 |
+| Only notes that both hear | 0.51 | 0.28 |
+
+It finds nearly everything and invents a lot, knows no strings, and needs about 2 s for each second of music on 4 cores. As a filter it helped a little. Jon stopped it there. [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-large) (weights CC BY-NC 4.0) was not tried. Large chat models such as MiniMax or Tencent's Hy take no sound at all.
+
+**What only Jon can tell:** five songs they can play, from their own files, with a few words about tuning, chords, tempo, and the first bar that is wrong.
+
+Left to do: check both licences again, tests, the 100 ms and the octave, and the numbers of `aam`. After that, find out where the errors come from (separation, other instruments heard as guitar, the note model, chords, beats) before changing anything. **Ship a change only if the held-out half gets clearly better and GuitarSet does not get worse.** A good measure and an honest report are enough. Leave `_snap` and `quantize_notes` alone, triplets change them. The data stays out of the repository.
+
 ## Triplets
 **Branch `feat/triplets`.** It has the worker's half and a measure for rhythm. **It must not go to `main` like this:** the score writer still snaps to 15 ticks, and an eighth of a triplet has 320, so the app would show ties of 1/256 notes.
 
@@ -67,15 +106,6 @@ Looked up on 2026-12-26, nothing tried. Student offers need somebody who still s
 
 A rented container shows that the models run. It does not show that our Docker files hand the card over: that needs a whole machine.
 
-## Accuracy with a full band
-**Branch `feat/full-band-accuracy`.** It has a new way to measure, and **no results**: nothing has been scored with it. It has no tests of its own yet, and `ruff` finds three small things.
-- `rwc.py`: real recordings made for research, labels by ear, CC BY-NC 4.0. Our beat and chord models were trained on these songs, so only the notes say much.
-- `aam.py`: songs made by a program with samples of real instruments, exact labels, and the guitar on its own, CC BY 4.0. None of our models knows it, says the draft.
-- `full_band.py`: 30 seconds of 60 and 24 songs, in a half for tuning and a half that is held out. It compares the mix, the separated guitar and the true guitar. `remote_zip.py` fetches single songs, so it takes about 1 GB and not the whole sets.
-- Separating 30 seconds took 60 s on 4 processor cores, on a busy machine.
-
-Left to do: check both licences again, tests, then the first numbers. After that, find out where the errors come from (separation, other instruments heard as guitar, the note model, chords, beats) before changing anything. **Ship a change only if the held-out half gets clearly better and GuitarSet does not get worse.** A good measure and an honest report are enough. Leave `_snap` and `quantize_notes` alone, triplets change them. The data stays out of the repository.
-
 ## Test the whole app and polish it
 **Not started, and best done last,** when the big branches are in. Three testers were stopped before they had confirmed a single problem, so there is no list. Go through:
 - **Desktop:** every way to add a song, player, trainer, editing with undo, tuning, export, print, a second account, no network, reload in the middle.
@@ -84,4 +114,4 @@ Left to do: check both licences again, tests, then the first numbers. After that
 - The worker once with the real models on the demo's recordings.
 
 ## The demo
-[Pull request 48](https://github.com/jondmarien/Plucksight/pull/48) has the link preview, a new home page and a tour. Do not build those again. After it is merged, look only for what is missing: `robots.txt`, `sitemap.xml`, a canonical link, what a phone shows before the scripts have loaded (2.6 s of nothing on a slow one, measured before that pull request), keyboard and contrast. Then check the preview with a real post.
+[Pull request 48](https://github.com/jondmarien/Plucksight/pull/48) is on `main` and has the link preview, a new home page and a tour. Do not build those again. Look only for what is missing: `robots.txt`, `sitemap.xml`, a canonical link, what a phone shows before the scripts have loaded (2.6 s of nothing on a slow one, measured before that pull request), keyboard and contrast. Then check the preview with a real post.
