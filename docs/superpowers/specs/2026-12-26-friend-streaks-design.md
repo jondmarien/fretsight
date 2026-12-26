@@ -1,6 +1,8 @@
 # Streaks with friends
 
-**Status: a plan. Nothing is built.** Jon asked for it on 2026-12-26, after the [practice streak](2026-12-26-streak-design.md). It needs that streak, so [PR 29](https://github.com/jondmarien/fretsight/pull/29) comes first.
+**Dropped on 2026-12-26, never built.** Plucksight is for self-hosting only, so there are hardly any friends on one server. The [own streak](2026-12-26-streak-design.md) stays.
+
+The plan as it was: Jon asked for it on 2026-12-26, after the [practice streak](2026-12-26-streak-design.md). It needs that streak, so [PR 29](https://github.com/jondmarien/fretsight/pull/29) comes first.
 
 ## Goal
 Two people on the same server keep a streak together, without either of them having to explain a day off.

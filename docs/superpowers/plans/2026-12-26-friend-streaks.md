@@ -1,6 +1,8 @@
 # Streaks with friends: plan
 
-> **For agentic workers:** Read [the design](../specs/2026-12-26-friend-streaks-design.md) first. Do not start before Jon has answered its three decisions and [PR 29](https://github.com/jondmarien/fretsight/pull/29) is in `main`. Merge `main` into `feat/friend-streaks` then. Work test-first: write the test, see it fail, make it pass, commit.
+> **Dropped on 2026-12-26. Do not build this.** Plucksight is for self-hosting only.
+>
+> For agentic workers, as it was: Read [the design](../specs/2026-12-26-friend-streaks-design.md) first. Do not start before Jon has answered its three decisions and [PR 29](https://github.com/jondmarien/fretsight/pull/29) is in `main`. Merge `main` into `feat/friend-streaks` then. Work test-first: write the test, see it fail, make it pass, commit.
 
 **Goal:** Two people on one server keep a streak together.
 

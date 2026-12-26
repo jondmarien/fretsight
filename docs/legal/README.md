@@ -1,6 +1,8 @@
 # Paperwork
 
-**These are drafts. No lawyer has read them, and they are not in force anywhere.** They are not legal advice.
+**Plucksight is for self-hosting only,** as Jon decided on 2026-12-26. We run no public server. The one text that matters is [If you run your own server](self-hosting.md). The rest is kept for people who want to open one anyway, and as a record.
+
+**The other texts are drafts. No lawyer has read them, and they are not in force anywhere.** They are not legal advice.
 
 | Text | For |
 | --- | --- |
@@ -12,7 +14,7 @@
 Words in `{{double braces}}` have to be filled in by whoever runs the server.
 
 ## Before a public server opens
-The texts describe the app as it has to be by then. Each of these must be true first, or the text would be a false promise.
+Nobody is working on this list. The texts describe the app as it has to be by then. Each of these must be true first, or the text would be a false promise.
 
 | | Now |
 | --- | --- |

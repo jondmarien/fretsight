@@ -1,6 +1,8 @@
 # Copyright and complaints
 
-*Draft. Not in force. See [the overview](README.md).*
+**Parked on 2026-12-26: Plucksight is for self-hosting only, and we run no public server.** 
+
+*Draft. Not in force. It describes things that were never built. See [the overview](README.md).*
 
 We respect the work of musicians, and people who use this service have to do so too. Recordings and tabs are private here: nobody but the person who added a song can open it.
 

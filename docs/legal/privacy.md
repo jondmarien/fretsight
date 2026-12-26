@@ -1,6 +1,8 @@
 # Privacy policy
 
-*Draft. Not in force. See [the overview](README.md).*
+**Parked on 2026-12-26: Plucksight is for self-hosting only, and we run no public server.** 
+
+*Draft. Not in force. It describes things that were never built. See [the overview](README.md).*
 
 **Responsible for your data:** {{name}}, {{postal address}}, {{email address}}. Write to us with any question or complaint about your data.
 

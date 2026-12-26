@@ -1,6 +1,8 @@
 # Terms of use
 
-*Draft. Not in force. See [the overview](README.md).*
+**Parked on 2026-12-26: Plucksight is for self-hosting only, and we run no public server.** 
+
+*Draft. Not in force. It describes things that were never built. See [the overview](README.md).*
 
 These terms are between you and {{name of the person who runs this server}}, {{postal address}}, {{email address}} ("we"). By making an account you accept them. If you do not agree, please do not use the service.
 
