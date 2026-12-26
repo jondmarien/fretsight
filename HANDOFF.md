@@ -7,9 +7,7 @@ Plucksight is a guitar practice app that people run themselves: **free to self-h
 ## Where things stand, 2026-12-26
 No feature is half done on `main`. What is open:
 
-1. **Release `v0.1.1`.** Jon published `v0.1.0` on 2026-12-26, but [its build failed](https://github.com/jondmarien/Plucksight/actions/runs/51900109260): the worker image for ARM needed a compiler for `sphn`. The fix is the branch `fix/arm-images`, which also makes CI test the images on ARM. After it is merged, Jon publishes `v0.1.1`: agents in a cloud session may not create releases (GitHub answers 403). Then watch the workflow "Release", whose last job has not run yet. Look at the [releases](https://github.com/jondmarien/Plucksight/releases) first, this may be done already.
-2. **Make both packages public,** after that workflow. Jon: profile > Packages > `plucksight` and `plucksight-worker` > Package settings > Change visibility. Until then path 1 of the README works for nobody else.
-3. **A link preview for the demo.** [plucksight.app](https://plucksight.app/) is online since 2026-12-26, but a link to it on Discord, X, Reddit or LinkedIn shows no picture and no text: the page has a title and nothing else. To do:
+1. **A link preview for the demo.** [plucksight.app](https://plucksight.app/) is online since 2026-12-26, but a link to it on Discord, X, Reddit or LinkedIn shows no picture and no text: the page has a title and nothing else. To do:
    - Open Graph and X tags: `og:title`, `og:description`, `og:type`, `og:url`, `og:image` with its size and alt text, and `twitter:card` set to `summary_large_image`. Also a normal `description`.
    - A picture of 1200 x 630 as PNG, not SVG, with its full address. The site answers at `https://www.plucksight.app/`, and the address without `www` redirects there.
    - The tags must be in the HTML file itself, because most of these sites run no JavaScript. **Only in the demo build:** somebody's own copy must not point to plucksight.app.
@@ -17,6 +15,8 @@ No feature is half done on `main`. What is open:
    - Check with a real post, since these sites keep an old preview for a while.
 
    About the hosting: Vercel builds `main` with the preset **Other** and our `vercel.json`. **Do not take the "Services" setup that Vercel suggests,** and do not move the nameservers away from name.com: that would break the forwarding of `copyright@plucksight.app`.
+
+**The first working release is [`v0.1.1`](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.1).** Its images are public, and the install commands of the README were run with them on Linux with an Intel processor: the app started, and gave an invite code. `v0.1.0` has no images: its build failed on ARM, because `sphn` had to be compiled. CI has tested the images on ARM since [46](https://github.com/jondmarien/Plucksight/pull/46).
 
 Then, only when Jon says so: title, artist, album and cover read from the tags of an uploaded file. Later ideas: a desktop app, an Android app that is installed by hand, and Demucs in the browser if separation is too slow.
 
@@ -41,7 +41,7 @@ The [streak](docs/superpowers/specs/2026-12-26-streak-design.md) and the practic
 
 **Dropped:** streaks with friends (Jon wants to approve that twice before anybody builds it, and never did), invite links for strangers, and accounts for a public server.
 
-**Never tried:** the last job of the release workflow, the ARM images on a real computer, the install commands in PowerShell, the build on Vercel, and the Tailscale guide.
+**Never tried:** the ARM images with the real models, the install commands in PowerShell, and the Tailscale guide.
 
 ## What the first real run proved (2026-12-24)
 - Native Windows setup works from a clean clone, and it picked the CUDA build by itself.
@@ -112,7 +112,7 @@ Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Mo
 Make a release with a new tag, such as `v0.1.0`, on GitHub. Cloud sessions of agents may not, so Jon does it. `.github/workflows/release.yml` then builds both images for Intel and ARM and publishes them at `ghcr.io/jondmarien/plucksight` and `plucksight-worker`. People install them with the `setup` command (`apps/api/src/install.ts`), which copies `docker/compose.images.yaml`. A test keeps that file the same as `compose.yaml`.
 - **The images have no `yt-dlp`.** It brings `mutagen`, which is under the GPL, and downloads are off anyway. ffmpeg stays, and the image says where its source code is.
 - **These images are CPU only.** An NVIDIA card needs path 2 of the README (without Docker) or path 3 (images built with `DEVICE=cuda`). Docker on a Mac cannot use the Apple GPU at all.
-- GitHub makes new packages private. Jon has to set both to public once, and that cannot be undone.
+- Both packages are public. GitHub does not let that be undone.
 
 ## The demo
 `bun run build:demo` makes the same app without a server, for [plucksight.app](https://plucksight.app). `apps/web/src/demo/server.ts` answers in the browser what the API would, for one song, and forgets everything with the page. Nothing of it may end up in the normal build: `e2e/demo` checks that, and that the demo sends nothing to anybody.
