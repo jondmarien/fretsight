@@ -21,11 +21,14 @@ import pytest
 from fretsight_worker.models.basic_pitch import HIGHEST_HZ, LOWEST_HZ, BasicPitchTranscriber
 from fretsight_worker.models.beat_this import BeatThisTracker
 from fretsight_worker.models.demucs import (
+    STEMS,
+    WEIGHTS,
     DemucsSeparator,
     load_htdemucs,
     separate_mix,
 )
 from fretsight_worker.models.device import pick_device
+from fretsight_worker.models.download import fetch_checkpoint
 from fretsight_worker.models.guitar_gaps import GuitarGapsTranscriber
 from fretsight_worker.models.librosa_beats import LibrosaBeatTracker
 from fretsight_worker.models.lv_chordia import LvChordiaDetector
@@ -149,6 +152,20 @@ def test_our_overlap_add_matches_demucs(clip: Clip) -> None:
     for name, samples in ours.items():
         expected = (theirs[model.sources.index(name)] * std + mean).numpy()
         assert np.allclose(samples, expected, atol=1e-3)
+
+
+def test_leaving_out_stems_does_not_change_the_others(clip: Clip) -> None:
+    import torch
+    from demucs.hf import load_safetensors_model
+
+    whole = load_safetensors_model(fetch_checkpoint(WEIGHTS)).eval()
+    mix = read_stereo(clip.audio.path)
+    ours = load_htdemucs()
+    assert list(ours.sources) == list(STEMS)
+    with torch.inference_mode():
+        theirs = whole(torch.from_numpy(mix[None, :, : ours.segment_frames]))[0]
+    expected = theirs[[whole.sources.index(name) for name in STEMS]].numpy()
+    assert np.allclose(ours.predict(mix, 0), expected, atol=1e-4)
 
 
 def test_demucs_can_be_cancelled(clip: Clip, tmp_path: Path, recorder) -> None:
