@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 import { createBackup, restoreBackup } from "../src/backup.ts";
 import { openDatabase } from "../src/db/client.ts";
 import * as schema from "../src/db/schema.ts";
+import { completion, FakeEndpoint } from "./fake-endpoint.ts";
 import { cookiesOf, createHarness, type Harness, ORIGIN, PASSWORD, readySong } from "./harness.ts";
 
 const DAY = 24 * 3_600_000;
@@ -244,6 +245,44 @@ test.skipIf(process.platform === "win32")(
     );
   },
 );
+
+test("an own AI comes back, and its key still opens", async () => {
+  const ai = new FakeEndpoint();
+  const open = async (): Promise<Harness> => {
+    app = await createHarness({
+      dataDir,
+      config: { publicServer: false },
+      deps: { endpointFetcher: ai.fetch },
+    });
+    return app;
+  };
+  const { owner, id } = await readySong(await open(), ADMIN);
+  const endpoint = { url: "http://localhost:11434/v1", model: "small:4b", checkSongs: true };
+  await owner.json("PUT", "/api/astra/endpoint", { ...endpoint, key: "house-key" });
+  const made = await backup();
+  await owner.send("DELETE", "/api/astra/endpoint");
+  await stop();
+  await restore(made.folder);
+
+  const after = await open();
+  const cookie = await signIn(after, ADMIN);
+  const status = (await (await as(after, cookie, "/api/astra")).json()) as object;
+  expect(status).toMatchObject({ source: "endpoint", endpoint: { ...endpoint, hasKey: true } });
+  ai.next(completion({ onTopic: true, text: "Hello.", summary: null, bars: [], chords: [] }));
+  const answer = await after.request(`/api/songs/${id}/coach`, {
+    method: "POST",
+    headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+    body: JSON.stringify({
+      revision: 1,
+      arrangement: "original",
+      message: "Hi",
+      range: null,
+      history: [],
+    }),
+  });
+  expect(answer.status).toBe(200);
+  expect(ai.sent[0]?.key).toBe("Bearer house-key");
+});
 
 describe("what Astra has cost survives a restore, because OpenAI bills it all the same", () => {
   const call = (id: string, userId: string | null, cost: number | null) =>
