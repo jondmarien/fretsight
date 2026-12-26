@@ -116,7 +116,7 @@ def _child_env(cwd: Path | None) -> dict[str, str]:
     """Our own credentials are of no use to ffmpeg or yt-dlp, so they never see them.
 
     Temporary files go into the folder of the job, which is always deleted. A killed yt-dlp cannot
-    clean up itself.
+    clean up itself, and one of its files is a copy of the browser's cookies.
     """
     env = {name: value for name, value in os.environ.items() if not _SECRET_NAME.search(name)}
     if cwd:

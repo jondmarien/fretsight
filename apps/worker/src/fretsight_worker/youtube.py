@@ -39,9 +39,10 @@ def is_installed() -> bool:
     return importlib.util.find_spec("yt_dlp") is not None
 
 
-def build_command(video_id: str, max_ms: int) -> list[str]:
+def build_command(video_id: str, max_ms: int, browser: str | None = None) -> list[str]:
     if not _VIDEO_ID.fullmatch(video_id):
         raise StageError("invalid_request", "This is not a YouTube video.")
+    sign_in = ("--cookies-from-browser", browser) if browser else ("--no-cookies-from-browser",)
     filters = f"!is_live & !is_upcoming & duration<={max_ms // 1000}"
     return [
         # -I ignores PYTHONUTF8, and without UTF-8 Windows garbles the messages.
@@ -50,7 +51,7 @@ def build_command(video_id: str, max_ms: int) -> list[str]:
         *("--no-playlist", "--playlist-items", "1", "--no-exec", "--no-remote-components"),
         # Clear the defaults first, then allow only the runtime yt-dlp runs without permissions.
         *("--no-js-runtimes", "--js-runtimes", "deno"),
-        *("--no-cache-dir", "--no-cookies", "--no-cookies-from-browser"),
+        *("--no-cache-dir", "--no-cookies", *sign_in),
         *("--downloader", "native", "--max-filesize", "100M", "--match-filters", filters),
         *("--socket-timeout", "15", "--retries", "3", "--fragment-retries", "3"),
         *("--abort-on-error", "--restrict-filenames", "--no-progress"),
@@ -65,9 +66,14 @@ def download(
     *,
     max_ms: int,
     check: Callable[[], None],
+    browser: str | None = None,
     execute: Callable[..., Completed] = run,
 ) -> Path:
-    """Download into `folder`, which must be empty, and return the file."""
+    """Download into `folder`, which must be empty, and return the file.
+
+    With a `browser`, a download that YouTube refuses is tried once more with the sign-in from
+    there. Never at once: every use of the account is a chance for YouTube to restrict it.
+    """
     command = build_command(video_id, max_ms)
     if not is_installed():
         raise StageError(
@@ -75,6 +81,7 @@ def download(
             "YouTube downloads are not installed here. Add the audio file instead.",
         )
     last_measured = 0.0
+    target = folder
 
     def guard() -> None:
         nonlocal last_measured
@@ -88,9 +95,20 @@ def download(
 
     try:
         result = execute(command, timeout=_TIMEOUT, cwd=folder, check=guard)
+        if browser and result.returncode != 0 and _BLOCKED_REASONS.search(_reason(result)):
+            log.info("YouTube refused, trying once more with the Firefox sign-in")
+            target = folder / "signed-in"
+            target.mkdir()
+            command = build_command(video_id, max_ms, browser)
+            result = execute(command, timeout=_TIMEOUT, cwd=target, check=guard)
+            if _BLOCKED_REASONS.search(_reason(result)):
+                log.warning(
+                    "refused with the sign-in too. Check that Firefox is signed in to YouTube, "
+                    "then close it: yt-dlp only sees what the browser has saved"
+                )
     except ProcessTimeout:
         raise StageError("youtube_blocked", _BLOCKED) from None
-    files = [path for path in folder.glob("source.*") if path.suffix not in {".part", ".ytdl"}]
+    files = [path for path in target.glob("source.*") if path.suffix not in {".part", ".ytdl"}]
     if result.returncode == 0 and len(files) == 1:
         return files[0]
     failure = _explain(result, max_ms)

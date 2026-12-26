@@ -23,7 +23,9 @@ Work on the branch `fix/first-run`. It already has a draft pull request.
 ## Known: YouTube refuses downloads
 Checked on 2026-12-24 from Jon's home connection: every video is refused with "Sign in to confirm you're not a bot", not only this song. The newest `yt-dlp` (2026.12.12), IPv4 only, and the clients `ios_producer`, `tv_simply`, `android_vr` and `mweb` make no difference. The `yt-dlp` maintainers say that a PO token provider does not get past this check. The page asks for a file, and adding one works.
 
-**Downloads are off by default since 2026-12-26** (`YTDLP_ENABLED`), for legal reasons. The optional sign-in with Firefox, which Jon had asked for on 2026-12-24, is gone for the same reasons: it got around a block that YouTube sets on purpose. Do not bring it back without asking Jon.
+**Downloads are off by default since 2026-12-26** (`YTDLP_ENABLED`), for legal reasons. The sign-in below stays for self-hosters, as Jon decided on that day. It does nothing while downloads are off, and must never be used on a public server.
+
+**Optional sign-in, asked for by Jon on 2026-12-24** after first deciding against it: `YTDLP_COOKIES_FROM_BROWSER=firefox`. Off by default, only after YouTube refused a normal try, never in Docker. It is for everybody on the server: Jon chose that over admin only. From Jon's connection YouTube refuses nearly every normal try, so expect nearly every link to use the account. Tested with a spare account. A sign-in is only readable once Firefox has saved it, so close Firefox after signing in. Keep these limits: Google can restrict the account, and `yt-dlp` reads every cookie of that Firefox profile.
 
 ## Lyrics
 **Off by default since 2026-12-26** (`LYRICS_ENABLED`), because LRCLIB gives no licence for the words. From LRCLIB, looked up by the server (`apps/api/src/lyrics.ts`) only when someone turns them on, and never stored. Compared on 2026-12-24:

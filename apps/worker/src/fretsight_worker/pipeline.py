@@ -39,17 +39,21 @@ class AnalysisPipeline:
         stages: Stages,
         *,
         ytdlp_enabled: bool,
+        browser: str | None = None,
         interpreter: Callable[[Job], Interpreter] = ask_api,
     ) -> None:
         self._stages = stages
         self._ytdlp_enabled = ytdlp_enabled
+        self._browser = browser
         self._interpreter = interpreter
 
     def run(self, job: Job) -> SongAnalysis | None:
         if job.lease.kind == "rearrange":
             return run_rearrange(job)
         records = StageLog()
-        audio = job.ingest(job.stage("ingest"), ytdlp_enabled=self._ytdlp_enabled)
+        audio = job.ingest(
+            job.stage("ingest"), ytdlp_enabled=self._ytdlp_enabled, browser=self._browser
+        )
         # Before separating, which takes minutes.
         if job.lease.kind == "analyze" and is_silent(audio.path):
             raise StageError("no_audio", "This recording is silent.")

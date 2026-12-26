@@ -38,6 +38,12 @@ class Settings(BaseSettings):
 
     ytdlp_enabled: bool = False
     """YouTube's terms do not allow downloads."""
+    ytdlp_cookies_from_browser: (
+        Annotated[str, StringConstraints(pattern=r"^firefox(:.+)?$")] | None
+    ) = None
+    """Sign in to YouTube as the browser on this computer when it refuses a song. Off by default,
+    because it can cost the account. `firefox:NAME` picks a profile; without a name yt-dlp takes the
+    one used last. Only Firefox: yt-dlp often cannot read the others."""
     ffmpeg_path: Path | None = None
     ffprobe_path: Path | None = None
     work_dir: Path = Field(default_factory=lambda: Path(tempfile.gettempdir()) / "fretsight-worker")

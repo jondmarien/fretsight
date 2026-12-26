@@ -11,7 +11,7 @@ Jon set these on 2026-12-26. They come before any feature. If a task would break
 4. **There is a way to complain, and it works.** One song can be removed quickly, and people who keep breaking the rules lose their account.
 5. **Never advertise with "any song", real song titles or real artists.** This goes for the README, pictures, videos, demos and posts. Show the demo song and invented lyrics.
 6. **Never use OpenAI's name or logo to advertise.** Saying plainly which service gets somebody's data is not advertising, and has to stay.
-7. **No YouTube downloads on a public server.** In the source code they are off unless the person who runs it switches them on. The embedded YouTube player may stay.
+7. **No YouTube downloads on a public server.** In the source code they are off unless the person who runs it switches them on. So is the sign-in with Firefox that goes with them. The embedded YouTube player may stay.
 8. **Do not call the project "open source".** Its licence forbids commercial use, so it is not. The words are **"free to self-host, source on GitHub"**, everywhere: in the app, the docs, pull requests, videos and social posts.
 9. **Check the licence before adding anything:** a package, model, font, sound, picture or data set. Then run `bun run gen:notices`. What is not a package goes into the credits in `scripts/notices.ts`.
 

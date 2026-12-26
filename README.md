@@ -312,6 +312,22 @@ Paste a link, and the song page shows the video while you play. The app cannot g
 
 **Downloads are off, and we suggest that you leave them off.** YouTube's terms of service do not allow them, and courts have ruled against services that offer them. If you run your own server and take that on yourself, `YTDLP_ENABLED=true` in `.env` lets the server fetch the sound with `yt-dlp`. Never do this on a server that is open to the public. YouTube often refuses anyway ("Sign in to confirm you're not a bot"), and the song then asks for a file as before.
 
+### Optional: let it sign in with Firefox
+
+Only for a server of your own, and only with downloads switched on. When YouTube refuses, Fretsight can then try once more with the YouTube sign-in of the Firefox on the same computer. This is off by default, and it gets around a block that YouTube sets on purpose. Whether you want that is up to you.
+
+> [!WARNING]
+> Google can restrict or close an account that is used this way. Use a spare account, never your main one. `yt-dlp` also reads the cookies of every other site in that Firefox profile, so use that Firefox for nothing else.
+
+1. Sign in to YouTube in Firefox with the spare account, then close Firefox. A new sign-in can only be read once Firefox has saved it.
+2. Add `YTDLP_COOKIES_FROM_BROWSER=firefox` to `.env` and start Fretsight again.
+
+- **Everybody on your server uses it.** The links of the people you invite go through the same account.
+- **Only after a refusal.** Every link is tried without the account first.
+- **Nothing is stored or logged.** `yt-dlp` reads the cookies itself, for that one download.
+- **More than one Firefox profile?** Then `yt-dlp` takes the one used last, which may be the wrong account. Name the right one: `YTDLP_COOKIES_FROM_BROWSER=firefox:abcd1234.spare`. The names are on the `about:profiles` page, as the last part of "Root Directory".
+- **Not in Docker,** which cannot see your browser. Other browsers are not supported, because `yt-dlp` often cannot read them on Windows.
+
 ## 🔁 Practising
 
 Switch on **Loop**, and the bar above the player has everything for the part you are learning:
