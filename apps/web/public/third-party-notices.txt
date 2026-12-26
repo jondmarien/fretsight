@@ -37,6 +37,11 @@ Data
 - Results in docs/research are worked out from GuitarSet (Qingyang Xi and others), CC BY 4.0,
   https://creativecommons.org/licenses/by/4.0/. https://zenodo.org/records/3371780
 
+Demo
+----
+Porch Light, its recordings, the illustrated sleeve and the Plucksight demo video are original
+project materials, covered by the project's PolyForm Noncommercial licence.
+
 Sound and music font
 --------------------
 Both come with alphaTab and are next to the web app, with their licences:

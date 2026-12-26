@@ -1,0 +1,69 @@
+.demo-guide {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.4rem 0.75rem;
+  background: #103933;
+  color: #fff8e7;
+}
+.demo-guide strong {
+  color: #ffad59;
+  margin-right: 0.65rem;
+  white-space: nowrap;
+}
+.demo-guide div {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.demo-guide button {
+  display: grid;
+  place-items: center;
+  min-height: 2.5rem;
+  min-width: 2.5rem;
+  border-radius: 0.4rem;
+}
+.demo-guide button[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.demo-guide button[aria-disabled="false"]:hover {
+  background: #ffffff20;
+}
+.demo-guide .guide-action {
+  background: var(--now);
+  color: var(--on-now);
+  min-width: 8.25rem;
+  font-weight: 700;
+}
+.demo-guide .guide-action[aria-disabled="false"]:hover {
+  background: #ffb35c;
+}
+@media screen {
+  #root:has(.demo-guide) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+  .demo-guide + .workspace {
+    flex: 1;
+    min-height: 0;
+  }
+}
+@media (max-width: 760px) {
+  .demo-guide {
+    flex-direction: column;
+    gap: 0.3rem;
+    text-align: center;
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+  .demo-guide strong {
+    margin-right: 0.3rem;
+  }
+}
+@media print {
+  .demo-guide {
+    display: none;
+  }
+}

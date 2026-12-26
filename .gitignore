@@ -20,3 +20,7 @@ dist-types/
 # Copied from the alphaTab package by its Vite plugin
 apps/web/public/font/
 apps/web/public/soundfont/
+# Local Brag renders and intermediate files. The README uses docs/assets/demo/.
+/brag-output/
+/brag-output-*/
+/brag/
