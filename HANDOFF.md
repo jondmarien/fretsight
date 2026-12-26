@@ -1,12 +1,43 @@
 # Handoff
 
-The web MVP is merged and its CI is green on Windows and Linux. Jon has run it on their own Windows PC with an NVIDIA card and is happy with it. **The next job is fixing and testing what that first run showed. The desktop app comes later; do not start it.**
+Plucksight is a guitar practice app that people run themselves: **free to self-host, source on GitHub.** The web app, the demo and the ready-made Docker images are all on `main`. Jon has used it for real on their own Windows PC with an NVIDIA card.
 
-**Read first:** [design](docs/superpowers/specs/2026-12-24-fretsight-design.md) · [research and measurements](docs/research/2026-12-24-stack.md) · [speed](docs/research/2026-12-26-speed.md)
+**Read first:** [AGENTS.md](AGENTS.md) (the rules) · [design](docs/superpowers/specs/2026-12-24-fretsight-design.md) · [research and measurements](docs/research/2026-12-24-stack.md) · [speed](docs/research/2026-12-26-speed.md)
 
-Work on the branch `fix/first-run`. It already has a draft pull request.
+## Where things stand, 2026-12-26
+No feature is half done on `main`. What is open:
 
-## What the first real run proved
+1. **Release `v0.1.0`.** Written, but an agent in a cloud session may not create releases (GitHub answers 403), so Jon publishes it. Look at the [releases](https://github.com/jondmarien/Plucksight/releases) first. Publishing starts the workflow "Release", which **has never run**: watch it, and fix what fails. See [Releases](#releases).
+2. **Make both packages public,** after that workflow. Jon: profile > Packages > `plucksight` and `plucksight-worker` > Package settings > Change visibility. Until then path 1 of the README works for nobody else.
+3. **Put the demo online.** Jon: import the repository in Vercel with the root directory `./` and the application preset **Other**. Vercel suggests "Services" with the API and the worker, and a new `vercel.json` for that: **do not take it.** Only the demo goes there, and our `vercel.json` has all it needs. Then add the domain `plucksight.app`, and set the DNS records at name.com. **Do not move the nameservers to Vercel:** that would break the forwarding of `copyright@plucksight.app`.
+4. **`PUBLIC_SERVER=false` is missing in `.env.example`.** Agents may not open that file, so Jon adds the line. The app works without it, false is the default.
+
+Then, only when Jon says so: title, artist, album and cover read from the tags of an uploaded file. Later ideas: a desktop app, an Android app that is installed by hand, and Demucs in the browser if separation is too slow.
+
+## What was done on 2026-12-26
+| Pull request | What |
+| --- | --- |
+| [33](https://github.com/jondmarien/Plucksight/pull/33) | Licence PolyForm Noncommercial, the rules in `AGENTS.md`, notices for everything we use, drafts in `docs/legal` |
+| [34](https://github.com/jondmarien/Plucksight/pull/34) | Safer defaults: everybody's own OpenAI key only, no recordings to OpenAI, no public links, YouTube downloads and lyrics off |
+| [36](https://github.com/jondmarien/Plucksight/pull/36) | The new names: Plucksight for the app, Plucky for the coach |
+| [37](https://github.com/jondmarien/Plucksight/pull/37) | A promise about rights with each upload, kept with its date |
+| [38](https://github.com/jondmarien/Plucksight/pull/38) | How OpenAI keys are kept, said in the app and the README: encrypted with AES-256-GCM, not hashed, and who could still read them |
+| [39](https://github.com/jondmarien/Plucksight/pull/39) | `PUBLIC_SERVER`, off by default. Only with it is the promise asked |
+| [41](https://github.com/jondmarien/Plucksight/pull/41) | Self-hosting only, in all texts |
+| [42](https://github.com/jondmarien/Plucksight/pull/42) | The demo without a server |
+| [43](https://github.com/jondmarien/Plucksight/pull/43) | Ready-made Docker images, the `setup` command and the release workflow |
+
+The [streak](docs/superpowers/specs/2026-12-26-streak-design.md) and the practice tools ([29](https://github.com/jondmarien/Plucksight/pull/29)) are on `main` too.
+
+**Parked, not merged:**
+- [Pull request 40](https://github.com/jondmarien/Plucksight/pull/40), closed, branch `feat/droplet-setup`: a public server on a droplet with Caddy, a nightly backup, a guide, and a prompt for the agent that sets it up. Tested in Docker over https, never on a real droplet.
+- Branch `feat/complaints-page`: an unfinished public page for copyright complaints.
+
+**Dropped:** streaks with friends (Jon wants to approve that twice before anybody builds it, and never did), invite links for strangers, and accounts for a public server.
+
+**Never tried:** the release workflow, the ARM images, the install commands in PowerShell, the build on Vercel, and the Tailscale guide.
+
+## What the first real run proved (2026-12-24)
 - Native Windows setup works from a clean clone, and it picked the CUDA build by itself.
 - A 4-minute MP3 of a real song went from upload to finished tab in **32 s, including the model downloads**. Separation took about 5 s, which points to the GPU doing the work. Nothing in the log says which device was used.
 - Playback, the moving cursor, the chord chart and the sections work.
@@ -61,15 +92,16 @@ Any change to `music/` must be scored on GuitarSet before and after. Last result
 ## Never tried yet
 Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Modal.
 
-## After this
+## Bigger things, for later
 1. Desktop app with `bun build --compile`: [plan, task 8](docs/superpowers/plans/2026-12-24-web-mvp.md). Its own pull request, and only when Jon says so.
 2. Accuracy with a full band. A made-up band scores 0.79; real songs need chords and notes corrected by hand.
 3. Triplets, then hammer-ons, slides and bends.
 
 ## Releases
-Tag a version, such as `v0.1.0`, or make a release with a new tag on GitHub. `.github/workflows/release.yml` then builds both images for Intel and ARM and publishes them at `ghcr.io/jondmarien/plucksight` and `plucksight-worker`. People install them with the `setup` command (`apps/api/src/install.ts`), which copies `docker/compose.images.yaml`. A test keeps that file the same as `compose.yaml`.
+Make a release with a new tag, such as `v0.1.0`, on GitHub. Cloud sessions of agents may not, so Jon does it. `.github/workflows/release.yml` then builds both images for Intel and ARM and publishes them at `ghcr.io/jondmarien/plucksight` and `plucksight-worker`. People install them with the `setup` command (`apps/api/src/install.ts`), which copies `docker/compose.images.yaml`. A test keeps that file the same as `compose.yaml`.
 - **The images have no `yt-dlp`.** It brings `mutagen`, which is under the GPL, and downloads are off anyway. ffmpeg stays, and the image says where its source code is.
-- GitHub makes new packages private. Jon has to set both to public once.
+- **These images are CPU only.** An NVIDIA card needs path 2 of the README (without Docker) or path 3 (images built with `DEVICE=cuda`). Docker on a Mac cannot use the Apple GPU at all.
+- GitHub makes new packages private. Jon has to set both to public once, and that cannot be undone.
 
 ## The demo
 `bun run build:demo` makes the same app without a server, for [plucksight.app](https://plucksight.app). `apps/web/src/demo/server.ts` answers in the browser what the API would, for one song, and forgets everything with the page. Nothing of it may end up in the normal build: `e2e/demo` checks that, and that the demo sends nothing to anybody.
@@ -107,8 +139,9 @@ bun run test:e2e
 ## Decisions Jon made
 - Non-commercial model weights are fine, because the app is free for good. Invite-only, self-hosted. **Windows is a must.**
 - **Since 2026-12-26: always free, tabs always private.** The rules are in [AGENTS.md](AGENTS.md). Done on that day: YouTube downloads and lyrics off by default, no recordings to OpenAI, no shared OpenAI key, no public links.
-- **Self-hosting only,** decided on 2026-12-26, after planning a public server for 100 people on that same day. A server costs about US$58 a month for an app that may never charge, and brings duties to strangers. Dropped with it: complaints page, email, deleting accounts, terms, [invite links](docs/superpowers/specs/2026-12-26-invite-links-design.md), limits on songs, and [streaks with friends](docs/superpowers/specs/2026-12-26-friend-streaks-design.md). The own streak stays. Parked, not merged: [the droplet setup](https://github.com/jondmarien/fretsight/pull/40) and the branch `feat/complaints-page`.
-- **Next, in this order:** a demo on plucksight.app with only the demo song, on free static hosting. Then an install that takes a few commands, with ready-made Docker images. A desktop app and an Android app may come later.
+- **Self-hosting only,** decided on 2026-12-26, after planning a public server for 100 people on that same day. A server costs about US$58 a month for an app that may never charge, and brings duties to strangers. Dropped with it: complaints page, email, deleting accounts, terms, [invite links](docs/superpowers/specs/2026-12-26-invite-links-design.md), limits on songs, and [streaks with friends](docs/superpowers/specs/2026-12-26-friend-streaks-design.md). The own streak stays. Close friends can come in over Tailscale: see the questions in the README.
+- **Demucs stays,** on the computer of the person who runs the app. No Modal, Colab or DeFormer: [why](docs/research/2026-12-26-rented-gpu.md).
+- **The public address is `copyright@plucksight.app`.** It forwards to Jon.
 - **The app is called Plucksight** since 2026-12-26, before that Fretsight. The old name stays wherever people's data hangs on it: `fretsight.db`, the Compose project and with it the Docker volume, the cookie, the settings in the browser, and the text in `key-vault.ts`, without which no saved OpenAI key can be opened. The packages `@fretsight/*` and `fretsight_worker` can be renamed later, when no other pull request is open.
 - **The coach is called Plucky** since 2026-12-26, before that Wren and Astra. GPT-6.3 Astra (song check) and GPT-6.2 Sol (coach) are only the models behind it, chosen in [a test](docs/research/2026-12-25-models.md), and are named where people add a key. In the code and the database it is still `astra`: renaming those would lose settings and gain players nothing.
 - **The coach launches with everybody's own API key,** decided on 2026-12-26. Later may come [Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart), which uses a person's own plan instead of a key. Apps that run at the user's own place need no approval for it, but the sign-in may only be stored there, and only the owner may use it.

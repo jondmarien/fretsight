@@ -138,7 +138,10 @@ The worker only needs an address and a token. It can sit on the same PC, or on a
 
 ## 🚀 Quick start
 
-### Path 1: Docker, the quickest
+### Path 1: Docker, the quickest (CPU only)
+
+> [!IMPORTANT]
+> **This path never uses a graphics card,** also when you have one. For a GPU, take [path 2](#path-2-without-docker-gpu-accelerated).
 
 You need [Docker](https://docs.docker.com/get-started/get-docker/), and nothing else. The same commands work on Windows (in PowerShell), Linux and Mac:
 
@@ -155,11 +158,12 @@ The third line writes two files into the folder: `compose.yaml`, and `.env` with
 - **It downloads about 1.3 GB,** because of PyTorch, and the models with the first song.
 - **Update:** `docker compose pull`, then `docker compose up -d`. Make a [backup](#-backups) first.
 - **Settings** go into `.env`. [This file](.env.example) has all of them.
-- **It uses the processor.** For an NVIDIA card, or on a Mac with Apple Silicon, path 2 is much faster.
 - **Did you build the images yourself before?** This starts a new, empty Plucksight beside the old one. To take your songs along, stop the old one with `docker compose down`, copy its `.env` into the new folder before the third line, and add `COMPOSE_PROJECT_NAME=fretsight` to it.
 - **YouTube downloads are not in these images,** even when they are switched on. Paths 2 and 3 have them.
 
-### Path 2: without Docker
+### Path 2: without Docker (GPU-accelerated)
+
+This path uses your graphics card by itself: NVIDIA (CUDA) on Windows and Linux, or Apple Silicon (Metal) on a Mac. Without one of these it runs on the processor, like path 1. Metal has not been tried on a real Mac yet.
 
 You need [Bun 1.5](https://bun.sh), [uv](https://docs.astral.sh/uv/) and [ffmpeg](https://ffmpeg.org). On Windows:
 
@@ -487,7 +491,11 @@ This app helps you to learn songs you love. Musicians wrote those songs, so we w
 <details>
 <summary><b>Do I need a GPU?</b></summary>
 
-No. CPU is the default. A GPU is used by itself when there is one: CUDA on Windows and Linux, Metal on Apple Silicon.
+No, but it is much faster. It depends on how you install Plucksight:
+
+- **Path 1, the ready-made Docker images:** CPU only.
+- **Path 2, without Docker:** uses an NVIDIA card (CUDA) on Windows and Linux, or Metal on Apple Silicon, by itself. Without one it uses the CPU.
+- **Path 3, Docker images you build yourself:** CPU, or an NVIDIA card with `DEVICE=cuda` and `compose.gpu.yaml`.
 </details>
 
 <details>
@@ -566,7 +574,7 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 
 Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
 
-- [ ] **A demo to try in the browser,** with the demo song. No account and no uploads.
+- [x] **A demo to try in the browser,** with the demo song. No account and no uploads. It is built, and goes online at plucksight.app next.
 - [ ] **Desktop app.** One download that installs the rest itself. The plan is [here](docs/superpowers/plans/2026-12-24-web-mvp.md).
 - [ ] **Triplets, hammer-ons, slides and bends.** Rhythm is written in sixteenths, and playing techniques are not detected yet.
 - [ ] **Accuracy with a full band,** measured and improved.
