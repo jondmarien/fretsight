@@ -13,6 +13,8 @@ export function webRoutes(dist: string) {
     .use(
       serveStatic({
         root: dist,
+        // The build writes these next to the originals.
+        precompressed: true,
         onFound: (_, c) =>
           c.header(
             "cache-control",

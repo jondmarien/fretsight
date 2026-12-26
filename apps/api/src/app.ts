@@ -1,6 +1,7 @@
 import { type ServerConfig, ServerConfigSchema, SharedSongSchema } from "@fretsight/schema";
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
+import { compress } from "hono/compress";
 import { AstraAccounts } from "./astra/accounts.ts";
 import { Coach } from "./astra/coach/service.ts";
 import { Interpreter } from "./astra/interpret/service.ts";
@@ -139,6 +140,9 @@ export function createApp(deps: AppDeps) {
   app.on(["GET", "POST"], "/api/auth/*", limitBody(AUTH_BODY_LIMIT), (c) =>
     handleAuth(auth, c.req.raw, addressOf(c)),
   );
+  // A whole song is close to 1 MB of JSON, sent on every visit and after every edit. Only these paths:
+  // compressing an answer that mixes a secret with text from outside could give the secret away.
+  for (const path of ["/api/songs/*", "/api/shared/*"]) app.use(path, compress());
   app.openapi(configRoute, (c) => c.json(serverConfig, 200));
   app.openapi(sharedRoute, (c) => {
     sharedLimiter.take(addressOf(c));
