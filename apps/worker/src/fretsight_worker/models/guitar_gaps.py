@@ -16,7 +16,7 @@ from typing import Any, NamedTuple, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from fretsight_worker.models.device import Movable, run_model
+from fretsight_worker.models.device import Movable, half_precision, run_model
 from fretsight_worker.models.download import Weights, fetch_checkpoint
 from fretsight_worker.models.loading import Lazy, import_librosa
 from fretsight_worker.models.pcm import Samples, read_stereo
@@ -119,9 +119,15 @@ def load_guitar_gaps() -> NoteModel:
             self.fc = nn.Linear(512, 88)
 
         def look(self, x: Any) -> Any:
-            for block in (self.conv_block1, self.conv_block2, self.conv_block3, self.conv_block4):
-                x = block(x)
-            return x
+            with half_precision(x.device.type):
+                for block in (
+                    self.conv_block1,
+                    self.conv_block2,
+                    self.conv_block3,
+                    self.conv_block4,
+                ):
+                    x = block(x)
+            return x.float()
 
         def forward(self, x: Any) -> Any:
             # One window at a time: together they do not fit in the cache of a processor.

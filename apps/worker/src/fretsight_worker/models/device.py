@@ -7,8 +7,8 @@ from __future__ import annotations
 import gc
 import logging
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
-from typing import Protocol
+from contextlib import AbstractContextManager, contextmanager
+from typing import Any, Protocol
 
 from fretsight_worker.models.loading import Lazy, is_broken_library, is_out_of_memory
 from fretsight_worker.types import StageError
@@ -59,6 +59,18 @@ def pick_device(preference: str = "auto") -> str:
             raise ValueError(f"Device {preference!r} was requested but PyTorch cannot use it.")
         return preference
     return next((device for device, usable in available.items() if usable), "cpu")
+
+
+def half_precision(device: str) -> AbstractContextManager[Any]:
+    """16-bit floats for parts of a model that bear it, on processors with units for them (AMX).
+
+    Those are Intel server processors since 2023. Everywhere else this changes nothing: they can
+    calculate with 16 bits too, but not faster.
+    """
+    import torch
+
+    has_units = device == "cpu" and torch.cpu.get_capabilities().get("amx_bf16", False)
+    return torch.autocast("cpu", torch.bfloat16, enabled=bool(has_units))
 
 
 def describe_device(device: str) -> str:
