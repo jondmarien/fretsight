@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
 import { AstraError } from "../src/astra/errors.ts";
 import { type Account, Ledger } from "../src/astra/ledger.ts";
 import { type AstraRequest, OpenAiClient } from "../src/astra/openai.ts";
@@ -39,9 +38,8 @@ beforeEach(async () => {
 });
 afterEach(() => harness[Symbol.asyncDispose]());
 
-const account = (payer: "own" | "server", capUsd: number | null, person = 0): Account => ({
+const account = (capUsd: number | null, person = 0): Account => ({
   userId: ids[person] ?? "",
-  payer,
   cap: capUsd === null ? null : toNanos(capUsd),
 });
 const refused = (run: () => unknown): boolean => {
@@ -70,7 +68,7 @@ const run = (capUsd: number | null, reserve = worstCost(request), sent = request
       log: createLogger((line) => void logs.push(line)),
       sleep: (ms) => Promise.resolve(void slept.push(ms)),
     },
-    { ...account("own", capUsd), apiKey: "sk-the-key" },
+    { ...account(capUsd), apiKey: "sk-the-key" },
     { purpose: "coach", reserve, totalMs: 60_000, callMs: 30_000 },
     async (session) => (await session.ask(sent)).text,
   );
@@ -102,7 +100,7 @@ test("input that OpenAI did not write to its cache is billed at the plain price"
 });
 
 test("reservations count until they are settled, then the real cost does", () => {
-  const anna = account("own", 1);
+  const anna = account(1);
   const first = ledger.reserve(anna, "coach", usd(0.7));
   expect(refused(() => ledger.reserve(anna, "coach", usd(0.4)))).toBe(true);
   expect(ledger.spentBy(ids[0] ?? "")).toBe(usd(0.7));
@@ -115,7 +113,7 @@ test("reservations count until they are settled, then the real cost does", () =>
 });
 
 test("a reservation can grow up to the cap, and stays as it was when it cannot", () => {
-  const work = ledger.reserve(account("own", 1), "coach", usd(0.6));
+  const work = ledger.reserve(account(1), "coach", usd(0.6));
   expect(refused(() => work.grow(usd(0.5)))).toBe(true);
   expect(work.left).toBe(usd(0.6));
   work.grow(usd(0.4));
@@ -124,34 +122,39 @@ test("a reservation can grow up to the cap, and stays as it was when it cannot",
 });
 
 test("a call the server did not live to see the end of stays at its worst case", () => {
-  ledger.reserve(account("server", 5), "interpret", usd(4));
+  ledger.reserve(account(5), "interpret", usd(4));
   // After a restart there is a new ledger on the same database.
   const restarted = new Ledger(harness.db, () => time);
-  expect(refused(() => restarted.reserve(account("server", 5), "coach", usd(1.5)))).toBe(true);
+  expect(refused(() => restarted.reserve(account(5), "coach", usd(1.5)))).toBe(true);
   expect(restarted.spentBy(ids[0] ?? "")).toBe(usd(4));
 });
 
-test("the server's budget is shared by everyone, and a personal cap is not", () => {
-  ledger.reserve(account("server", 5, 0), "interpret", usd(4));
-  expect(refused(() => ledger.reserve(account("server", 5, 1), "coach", usd(2)))).toBe(true);
-  // Spending on the server's key does not eat into the cap for one's own key, nor does Ben's key.
-  ledger.reserve(account("own", 1, 1), "coach", usd(1));
-  ledger.reserve(account("own", 1, 0), "coach", usd(1));
-  expect(ledger.spentBy(ids[0] ?? "")).toBe(usd(5));
-  ledger.reserve(account("own", null, 0), "coach", usd(500));
+test("nobody's spending counts against somebody else's cap", () => {
+  ledger.reserve(account(1, 1), "coach", usd(1));
+  ledger.reserve(account(1, 0), "coach", usd(1));
+  expect(refused(() => ledger.reserve(account(1, 0), "coach", 1))).toBe(true);
+  expect(ledger.spentBy(ids[0] ?? "")).toBe(usd(1));
+  ledger.reserve(account(null, 0), "coach", usd(500));
 });
 
-test("deleting an account does not give the server's budget its money back", () => {
-  ledger.reserve(account("server", 5, 1), "interpret", usd(4));
+test("what the server's key once paid for does not eat into anybody's cap", () => {
+  const old = { purpose: "coach", reserved: usd(4), createdAt: time } as const;
   harness.db
-    .delete(user)
-    .where(eq(user.id, ids[1] ?? ""))
+    .insert(astraCall)
+    .values({ id: "old", userId: ids[0] ?? "", payer: "server", ...old })
     .run();
-  expect(refused(() => ledger.reserve(account("server", 5, 0), "coach", usd(2)))).toBe(true);
+  expect(ledger.spentBy(ids[0] ?? "")).toBe(0);
+  ledger.reserve(account(1), "coach", usd(1));
+});
+
+test("a script without a user has a cap as well", () => {
+  const script: Account = { userId: null, cap: usd(1) };
+  ledger.reserve(script, "interpret", usd(0.7));
+  expect(refused(() => ledger.reserve(script, "interpret", usd(0.4)))).toBe(true);
 });
 
 test("a new month in UTC starts from zero", () => {
-  const anna = account("own", 1);
+  const anna = account(1);
   time = Date.UTC(2026, 11, 31, 23, 59);
   ledger.reserve(anna, "coach", usd(1));
   expect(refused(() => ledger.reserve(anna, "coach", 1))).toBe(true);

@@ -11,7 +11,6 @@ async function fakeAstra(page: Page): Promise<void> {
         spentUsd: 0.5,
         capUsd: null,
         problem: null,
-        sendsAudio: true,
       },
     }),
   );

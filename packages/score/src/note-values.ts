@@ -3,7 +3,7 @@ const SHORTEST_VALUE = 256;
 /** A 256th note, the shortest value alphaTab can write. Every bar is a whole number of these. */
 export const SMALLEST_TICKS = WHOLE_TICKS / SHORTEST_VALUE;
 
-/** Looser than the schema's bar, because shared songs type the denominator as any integer. */
+/** Looser than the schema's bar: any denominator will do. */
 export interface Meter {
   numerator: number;
   denominator: number;

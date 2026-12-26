@@ -23,63 +23,51 @@ const PROBLEMS: Partial<Record<AstraErrorCode, Problem>> = {
 };
 const NO_PROBLEM = { problem: null, problemAt: null } as const;
 
-/** Any text there counts, even one we cannot read: a damaged key must not turn into the server's. */
+/** Any text there counts, even one we cannot read: a damaged key is a problem to show, not no key. */
 const hasOwnKey = (settings: Settings | undefined): boolean =>
   (settings?.sealedKey ?? null) !== null;
 
 export interface UserAccount extends PaidAccount {
   userId: string;
-  /** False once this key may no longer be used for the user: deleted, replaced or taken away. */
+  /** False once this key may no longer be used: deleted or replaced. */
   isCurrent: () => boolean;
 }
-type Payment = Pick<PaidAccount, "payer" | "apiKey">;
 
 interface AccountsDeps {
   db: Db;
   vault: KeyVault;
   ledger: Ledger;
   client: OpenAiClient;
-  config: Pick<
-    Config,
-    "openaiApiKey" | "astraMonthlyBudgetUsd" | "astraSendAudio" | "mediaTtlHours"
-  >;
+  config: Pick<Config, "mediaTtlHours">;
   now: () => number;
 }
 
-/** Who may use Astra, and whose key pays for it. */
+/** Who may use Astra: everybody with an OpenAI key of their own, which pays for it. */
 export class AstraAccounts {
   /** Per user, the latest key that is being checked. A newer key or a deletion makes it void. */
   readonly #checking = new Map<string, symbol>();
 
   constructor(private readonly deps: AccountsDeps) {}
 
-  /**
-   * The key that pays for this user, or why there is none. The user's own key always wins. If it does
-   * not work we say so and never quietly spend the server's money instead.
-   */
+  /** The user's own key, or why there is none. Nobody else's money is ever spent instead. */
   resolve(userId: string): UserAccount | "astra_unavailable" | "astra_key_rejected" {
-    const payment = this.#payment(userId);
-    if (payment === "astra_key_rejected") this.#noteProblem(userId, "key_rejected");
-    if (typeof payment === "string") return payment;
-    const capOf = (): Nanos | null => this.#cap(userId, payment.payer);
+    if (!hasOwnKey(this.#settings(userId))) return "astra_unavailable";
+    const apiKey = this.#openKey(userId);
+    if (!apiKey) {
+      this.#noteProblem(userId, "key_rejected");
+      return "astra_key_rejected";
+    }
+    const capOf = (): Nanos | null => this.#settings(userId)?.cap ?? null;
     return {
       userId,
-      ...payment,
+      apiKey,
       person: this.deps.vault.codeFor(userId),
       // Read again each time, so that a cap lowered during a call holds for its second try.
       get cap() {
         return capOf();
       },
-      isCurrent: () => {
-        const now = this.#payment(userId);
-        return typeof now !== "string" && now.apiKey === payment.apiKey;
-      },
+      isCurrent: () => this.#openKey(userId) === apiKey,
     };
-  }
-
-  /** Whether there is a key that would pay for this user now. Notes nothing. */
-  canPay(userId: string): boolean {
-    return typeof this.#payment(userId) !== "string";
   }
 
   /**
@@ -94,17 +82,14 @@ export class AstraAccounts {
   }
 
   status(userId: string): AstraStatus {
-    const { ledger, config } = this.deps;
     const settings = this.#settings(userId);
     const own = hasOwnKey(settings);
-    const server = config.openaiApiKey !== null && this.#mayShare(userId, settings);
     return {
-      source: own ? "own" : server ? "server" : "none",
+      source: own ? "own" : "none",
       keyHint: (own && settings?.keyHint) || null,
-      spentUsd: toUsd(ledger.spentBy(userId)),
+      spentUsd: toUsd(this.deps.ledger.spentBy(userId)),
       capUsd: settings?.cap == null ? null : toUsd(settings.cap),
-      problem: own || server ? this.#currentProblem(settings) : null,
-      sendsAudio: config.astraSendAudio,
+      problem: own ? this.#currentProblem(settings) : null,
     };
   }
 
@@ -154,16 +139,6 @@ export class AstraAccounts {
     return rows.map(userView);
   }
 
-  setShared(userId: string, shared: boolean): UserView {
-    const find = () => this.#userRows().where(eq(user.id, userId)).get();
-    const row = find();
-    if (!row) throw notFound();
-    if (row.role === "admin" && !shared)
-      throw new HttpError(400, "invalid_request", "The admin can always use the server's key.");
-    this.#save(userId, { shared });
-    return userView(find() ?? row);
-  }
-
   setKeepAudio(userId: string, keepAudio: boolean): UserView {
     const { db, config, now } = this.deps;
     const find = () => this.#userRows().where(eq(user.id, userId)).get();
@@ -175,22 +150,10 @@ export class AstraAccounts {
     return userView(find() ?? row);
   }
 
-  #payment(userId: string): Payment | "astra_unavailable" | "astra_key_rejected" {
-    const { vault, config } = this.deps;
-    const settings = this.#settings(userId);
-    if (hasOwnKey(settings)) {
-      const apiKey = vault.open(userId, settings?.sealedKey ?? "");
-      return apiKey ? { payer: "own", apiKey } : "astra_key_rejected";
-    }
-    return config.openaiApiKey && this.#mayShare(userId, settings)
-      ? { payer: "server", apiKey: config.openaiApiKey }
-      : "astra_unavailable";
-  }
-
-  #cap(userId: string, payer: PaidAccount["payer"]): Nanos | null {
-    return payer === "server"
-      ? toNanos(this.deps.config.astraMonthlyBudgetUsd)
-      : (this.#settings(userId)?.cap ?? null);
+  /** Null when there is no key, or none that we can read. */
+  #openKey(userId: string): string | null {
+    const sealed = this.#settings(userId)?.sealedKey;
+    return sealed ? this.deps.vault.open(userId, sealed) : null;
   }
 
   #noteProblem(userId: string, problem: Problem): void {
@@ -217,20 +180,8 @@ export class AstraAccounts {
         email: user.email,
         role: user.role,
         keepAudio: user.keepAudio,
-        shared: astraSettings.shared,
       })
-      .from(user)
-      .leftJoin(astraSettings, eq(astraSettings.userId, user.id));
-  }
-
-  #mayShare(userId: string, settings: Settings | undefined): boolean {
-    if (settings?.shared) return true;
-    const row = this.deps.db
-      .select({ role: user.role })
-      .from(user)
-      .where(eq(user.id, userId))
-      .get();
-    return row?.role === "admin";
+      .from(user);
   }
 
   /** A spent cap is no longer a problem once a new month has begun. */
@@ -247,12 +198,10 @@ const userView = (row: {
   email: string;
   role: SessionUser["role"];
   keepAudio: boolean;
-  shared: boolean | null;
 }): UserView => ({
   id: row.id,
   name: row.name,
   email: row.email,
   admin: row.role === "admin",
-  sharedAstra: row.role === "admin" || row.shared === true,
   keepAudio: row.role === "admin" || row.keepAudio,
 });

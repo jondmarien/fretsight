@@ -216,7 +216,6 @@ describe("kept audio", () => {
       email: "kept@example.com",
       admin: false,
       keepAudio: true,
-      sharedAstra: false,
     });
     const later = await kept.owner.upload();
     await harness.worker.finishAnalysis();

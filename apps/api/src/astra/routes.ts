@@ -80,12 +80,7 @@ export function userRoutes(accounts: AstraAccounts) {
     .openapi(usersRoute, (c) => c.json(accounts.users(), 200))
     .openapi(userRoute, (c) => {
       const { id } = c.req.valid("param");
-      const change = c.req.valid("json");
-      const changed =
-        "keepAudio" in change
-          ? accounts.setKeepAudio(id, change.keepAudio)
-          : accounts.setShared(id, change.sharedAstra);
-      return c.json(changed, 200);
+      return c.json(accounts.setKeepAudio(id, c.req.valid("json").keepAudio), 200);
     });
 }
 

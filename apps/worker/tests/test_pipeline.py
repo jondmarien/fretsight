@@ -13,7 +13,7 @@ from support.jobs import make_lease
 
 from fretsight_worker.client import ApiClient
 from fretsight_worker.jobs import JobRunner
-from fretsight_worker.media import RECORDING_RATE, Media, write_wav
+from fretsight_worker.media import Media, write_wav
 from fretsight_worker.pipeline import AnalysisPipeline
 from fretsight_worker.settings import Settings
 from fretsight_worker.types import (
@@ -100,7 +100,6 @@ def analyze(
     kind: str = "analyze",
     quiet: bool = False,
     lease_seconds: int = 60,
-    wants_recording: bool = False,
     pipeline: dict[str, Any] | None = None,
     **api_behaviour: object,
 ) -> JobState:
@@ -109,7 +108,7 @@ def analyze(
     upload = tmp_path / "upload.wav"
     write_wav(upload, np.stack([tone, tone], axis=1))
     with running_api() as (api, url):
-        lease = make_lease(kind, leaseSeconds=lease_seconds, wantsRecording=wants_recording)
+        lease = make_lease(kind, leaseSeconds=lease_seconds)
         state = api.add(lease, upload.read_bytes())
         for name, value in api_behaviour.items():
             setattr(state, name, value)
@@ -211,7 +210,7 @@ def test_without_an_interpretation_doubtful_notes_go(tmp_path: Path, answer: byt
 
 def test_a_broken_interpreter_costs_nothing_but_a_warning(tmp_path: Path) -> None:
     class Broken(Fake):
-        def interpret(self, evidence, recording):
+        def interpret(self, evidence):
             raise RuntimeError("a bug")
 
     state = analyze(tmp_path, stages(), pipeline={"interpreter": lambda _: Broken()})
@@ -219,27 +218,9 @@ def test_a_broken_interpreter_costs_nothing_but_a_warning(tmp_path: Path) -> Non
     assert any("Wren did not check" in warning for warning in warnings)
 
 
-def test_the_whole_song_is_heard_when_the_server_wants_it(tmp_path: Path) -> None:
-    answer = interpretation()
-    state = analyze(tmp_path, stages(), wants_recording=True, interpretation=answer)
-    [recording] = state.recordings
-    assert recording
-    assert len(recording) == SECONDS * RECORDING_RATE * 2
-    assert np.abs(np.frombuffer(recording, dtype="<i2")).max() > 5000
-
-
-def test_a_song_whose_sound_cannot_be_sent_is_still_checked(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def broken(*_: object) -> bytes:
-        raise RuntimeError("no ffmpeg today")
-
-    monkeypatch.setattr(Media, "recording", broken)
-    answer = interpretation()
-    state = analyze(tmp_path, stages(), wants_recording=True, interpretation=answer)
-    assert state.recordings == [None]
-    provenance = state.completed.analysis.provenance
-    assert "interpret" in [record.stage for record in provenance.stages]
+def test_the_sound_never_leaves_the_worker_for_the_check(tmp_path: Path) -> None:
+    state = analyze(tmp_path, stages(), interpretation=interpretation())
+    assert state.interpret_types == ["application/json"]
 
 
 def test_the_lease_stays_alive_while_astra_thinks(tmp_path: Path) -> None:

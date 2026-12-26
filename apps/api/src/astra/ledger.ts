@@ -1,4 +1,4 @@
-import { and, eq, gte, ne, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, ne, sql } from "drizzle-orm";
 import { type Db, type Tx, writeTransaction } from "../db/client.ts";
 import { astraCall } from "../db/schema.ts";
 import { AstraError } from "./errors.ts";
@@ -6,11 +6,10 @@ import type { Nanos } from "./prices.ts";
 
 export type Purpose = "interpret" | "coach";
 
-/** Whose money it is. The server's budget is shared by everyone; a personal cap covers one user. */
+/** Whose money it is: everybody pays with a key of their own. */
 export interface Account {
-  /** Null only in scripts, which spend the server's money without a user. */
+  /** Null only in scripts, which spend money without a user. */
   userId: string | null;
-  payer: "own" | "server";
   /** For the current calendar month. Null = no limit. */
   cap: Nanos | null;
 }
@@ -20,6 +19,12 @@ export function monthStart(now: number): number {
   const date = new Date(now);
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
 }
+
+/**
+ * Until 2026-12-26 the server could pay with a key of its own. Those calls are still in the table, and
+ * count for nobody.
+ */
+const ownKey = eq(astraCall.payer, "own");
 
 /** What a call counts for: its real cost, or until that is known, the most it could cost. */
 const counted = sql<number>`coalesce(sum(coalesce(${astraCall.cost}, ${astraCall.reserved})), 0)`;
@@ -44,7 +49,7 @@ export class Ledger {
         .values({
           id,
           userId: account.userId,
-          payer: account.payer,
+          payer: "own",
           purpose,
           reserved: worst,
           createdAt,
@@ -64,9 +69,10 @@ export class Ledger {
     });
   }
 
-  /** What one user spent this month, with their own key and the server's together. */
+  /** What one user spent this month. */
   spentBy(userId: string): Nanos {
     const mine = and(
+      ownKey,
       eq(astraCall.userId, userId),
       gte(astraCall.createdAt, monthStart(this.now())),
     );
@@ -79,13 +85,13 @@ export class Ledger {
    */
   #assertFits(
     tx: Tx,
-    { userId, payer, cap }: Account,
+    { userId, cap }: Account,
     { id, createdAt, amount }: { id: string; createdAt: number; amount: Nanos },
   ): void {
     if (cap === null) return;
     const others = and(
-      eq(astraCall.payer, payer),
-      payer === "own" ? eq(astraCall.userId, userId ?? "") : undefined,
+      ownKey,
+      userId === null ? isNull(astraCall.userId) : eq(astraCall.userId, userId),
       // No upper end: entries from the future mean that the clock was set back.
       gte(astraCall.createdAt, monthStart(createdAt)),
       ne(astraCall.id, id),

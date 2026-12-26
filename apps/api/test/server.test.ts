@@ -137,12 +137,22 @@ test.each([
 });
 
 test("the address comes from the socket, not from a header", async () => {
-  const guess = (forwarded: string) =>
-    fetch(`${server.url}api/shared/${"A".repeat(43)}`, {
-      headers: { "x-forwarded-for": forwarded },
+  const signIn = async (forwarded: string) => {
+    const response = await fetch(`${server.url}api/auth/sign-in/email`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: harness.config.publicOrigin,
+        "x-forwarded-for": forwarded,
+      },
+      body: JSON.stringify({ email: "nobody@example.com", password: "wrong-password" }),
     });
-  for (let i = 0; i < 60; i++) await guess(`203.0.113.${i}`);
-  expect((await guess("198.51.100.200")).status).toBe(429);
+    return response.status;
+  };
+  let last = 0;
+  for (let i = 0; i < 100 && last !== 429; i++) last = await signIn(`203.0.113.${i}`);
+  expect(last).toBe(429);
+  expect(await signIn("198.51.100.200")).toBe(429);
 });
 
 test.each([
@@ -166,7 +176,7 @@ test.each([
 
 test("the web app is served with a fallback for its own routes", async () => {
   const get = (path: string) => fetch(new URL(path, server.url));
-  for (const path of ["/", "/songs/some-id", `/s/${"A".repeat(43)}`]) {
+  for (const path of ["/", "/songs/some-id", "/settings"]) {
     const response = await get(path);
     expect([path, await response.text()]).toEqual([path, INDEX]);
     expect(response.headers.get("content-type")).toStartWith("text/html");

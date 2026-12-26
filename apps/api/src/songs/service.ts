@@ -13,7 +13,7 @@ import {
 import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import type { Config } from "../config.ts";
 import { type Db, type Tx, writeTransaction } from "../db/client.ts";
-import { job, share, song, stagedTrack, track } from "../db/schema.ts";
+import { job, song, stagedTrack, track } from "../db/schema.ts";
 import { HttpError, notFound } from "../errors.ts";
 import { type JobService, YTDLP_DISABLED } from "../jobs/service.ts";
 import { mediaExpiry } from "../media/expiry.ts";
@@ -262,8 +262,7 @@ export class SongService {
 
   #detail(tx: Tx, row: SongRow): SongDetail {
     const jobs = tx.select().from(job).where(eq(job.songId, row.id)).all();
-    const shared = tx.select().from(share).where(eq(share.songId, row.id)).get() !== undefined;
-    return songDetail(row, jobs, this.#tracks(tx, row.id), shared);
+    return songDetail(row, jobs, this.#tracks(tx, row.id));
   }
 
   #tracks(tx: Tx, songId: string) {

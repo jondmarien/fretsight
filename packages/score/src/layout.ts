@@ -7,7 +7,7 @@ import {
 } from "@fretsight/schema";
 import { type Meter, meterTicks, type Piece, SMALLEST_TICKS, toPieces } from "./note-values.ts";
 
-/** What rendering needs. Both a full analysis and a shared song fit; only the former can sync. */
+/** What rendering needs. Without sync points it can be drawn, but not follow a recording. */
 export type ScoreSource = Pick<
   SongAnalysis,
   "title" | "artist" | "tempoBpm" | "sections" | "chords" | "tuning" | "capo" | "arrangements"

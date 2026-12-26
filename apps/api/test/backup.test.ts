@@ -269,7 +269,7 @@ describe("what Astra has cost survives a restore, because OpenAI bills it all th
     const made = await backup();
     app!.db.update(schema.astraCall).set({ cost: 3, settledAt: 2 }).run();
     call("b-later", admin, 4);
-    // This account is not in the backup. The server paid for it all the same.
+    // This account is not in the backup. OpenAI bills the call all the same.
     await app!.client(MEMBER);
     const member = app!.db
       .select()

@@ -39,21 +39,17 @@ class AnalysisPipeline:
         stages: Stages,
         *,
         ytdlp_enabled: bool,
-        browser: str | None = None,
         interpreter: Callable[[Job], Interpreter] = ask_api,
     ) -> None:
         self._stages = stages
         self._ytdlp_enabled = ytdlp_enabled
-        self._browser = browser
         self._interpreter = interpreter
 
     def run(self, job: Job) -> SongAnalysis | None:
         if job.lease.kind == "rearrange":
             return run_rearrange(job)
         records = StageLog()
-        audio = job.ingest(
-            job.stage("ingest"), ytdlp_enabled=self._ytdlp_enabled, browser=self._browser
-        )
+        audio = job.ingest(job.stage("ingest"), ytdlp_enabled=self._ytdlp_enabled)
         # Before separating, which takes minutes.
         if job.lease.kind == "analyze" and is_silent(audio.path):
             raise StageError("no_audio", "This recording is silent.")
@@ -88,7 +84,7 @@ class AnalysisPipeline:
 
         # The interpretation points at notes by index, so it always goes with this exact list.
         evidence = gather_evidence(grid, chords, notes, audio.duration_ms)
-        interpretation = self._interpret(job, evidence, audio, records)
+        interpretation = self._interpret(job, evidence, records)
         if interpretation is None:
             records.warn(_NOT_INTERPRETED)
             notes = sure_notes(notes)
@@ -103,7 +99,7 @@ class AnalysisPipeline:
         return assemble(job.lease, audio.duration_ms, score, records)
 
     def _interpret(
-        self, job: Job, evidence: InterpretRequest | None, audio: Audio, records: StageLog
+        self, job: Job, evidence: InterpretRequest | None, records: StageLog
     ) -> Interpretation | None:
         """Better with it, fine without it: no failure here may cost the user the song."""
         job.stage("review")
@@ -112,7 +108,7 @@ class AnalysisPipeline:
         started = time.monotonic()
         interpreter = self._interpreter(job)
         try:
-            interpretation = interpreter.interpret(evidence, _recording(job, audio))
+            interpretation = interpreter.interpret(evidence)
         except JobCancelled:
             raise
         except Exception:
@@ -121,19 +117,6 @@ class AnalysisPipeline:
         if interpretation:
             records.record("interpret", started, interpreter)
         return interpretation
-
-
-def _recording(job: Job, audio: Audio) -> bytes | None:
-    """The sound to go with the measurements, if the server wants it and it can be made."""
-    if not job.lease.wantsRecording:
-        return None
-    try:
-        return job.media.recording(audio, job.folder / "recording.pcm", job.check)
-    except JobCancelled:
-        raise
-    except Exception:
-        log.exception("the song is checked without its sound")
-        return None
 
 
 def _tracks(audio: Audio, stems: Stems) -> dict[str, Path]:

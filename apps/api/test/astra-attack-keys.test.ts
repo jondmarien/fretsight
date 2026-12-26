@@ -7,12 +7,11 @@ import { openDatabase } from "../src/db/client.ts";
 import { astraSettings, user } from "../src/db/schema.ts";
 import { createLogger } from "../src/log.ts";
 import { answer, FakeOpenAi, refusal } from "./fake-openai.ts";
-import { type Client, createHarness, type Harness, readySong } from "./harness.ts";
+import { type Client, createHarness, type Harness, OWN_KEY, readySong } from "./harness.ts";
 
 // Attempts to read a key, to use somebody else's, or to have the wrong one pay.
 
 const SERVER_KEY = "sk-server-0123456789abcdefghijklmnopqrstuv";
-const OWN_KEY = "sk-own-0123456789abcdefghijklmnopqrstuvwxyz";
 const OTHER_KEY = "sk-other-0123456789abcdefghijklmnopqrstWXYZ";
 
 let openai: FakeOpenAi;
@@ -20,10 +19,7 @@ let harness: Harness;
 let admin: Client;
 beforeEach(async () => {
   openai = new FakeOpenAi();
-  harness = await createHarness({
-    config: { openaiApiKey: SERVER_KEY },
-    deps: { openAiFetcher: openai.fetch },
-  });
+  harness = await createHarness({ deps: { openAiFetcher: openai.fetch } });
   admin = await harness.client("admin@example.com");
 });
 afterEach(() => harness[Symbol.asyncDispose]());
@@ -44,11 +40,6 @@ const coaching = () =>
 
 const users = async (): Promise<UserView[]> =>
   (await admin.send("GET", "/api/users")).json() as Promise<UserView[]>;
-const share = async (email: string, sharedAstra: boolean): Promise<void> => {
-  const id = (await users()).find((item) => item.email === email)?.id;
-  expect((await admin.json("PATCH", `/api/users/${id}`, { sharedAstra })).status).toBe(200);
-};
-
 test("somebody else's song costs a stranger nothing and looks the same as a missing one", async () => {
   const { id } = await readySong(harness, "owner@example.com");
   const stranger = await harness.client("stranger@example.com");
@@ -87,22 +78,19 @@ test.each<[string, () => Response | Error]>([
   ["rejected", () => refusal(401, "invalid_api_key")],
   ["out of credit", () => refusal(429, "insufficient_quota")],
   ["not reachable", () => new TypeError("broken")],
-])(
-  "an own key that is %s is never replaced by the server's, not even for the admin",
-  async (_, next) => {
-    const { owner, id } = await readySong(harness, "ben@example.com");
-    await share("ben@example.com", true);
-    await saveKey(owner);
-    openai.next(next(), next());
-    for (let i = 0; i < 2; i++) expect((await ask(owner, id)).ok).toBe(false);
-    expect(new Set(openai.sent.map(({ key }) => key))).toEqual(new Set([OWN_KEY]));
-    expect((await status(owner)).source).toBe("own");
-  },
-);
-
-test("an own key that got lost in the database does not turn into the server's", async () => {
+])("an own key that is %s is never replaced by the admin's", async (_, next) => {
   const { owner, id } = await readySong(harness, "ben@example.com");
-  await share("ben@example.com", true);
+  await saveKey(admin, OTHER_KEY);
+  await saveKey(owner);
+  openai.next(next(), next());
+  for (let i = 0; i < 2; i++) expect((await ask(owner, id)).ok).toBe(false);
+  expect(new Set(openai.sent.map(({ key }) => key))).toEqual(new Set([OWN_KEY]));
+  expect((await status(owner)).source).toBe("own");
+});
+
+test("an own key that got lost in the database does not turn into the admin's", async () => {
+  const { owner, id } = await readySong(harness, "ben@example.com");
+  await saveKey(admin, OTHER_KEY);
   await saveKey(owner);
   harness.db.update(astraSettings).set({ sealedKey: "" }).run();
   expect((await ask(owner, id)).status).toBe(424);
@@ -131,7 +119,7 @@ test("a key that is deleted while it is still being checked does not come back",
   expect((await admin.send("DELETE", "/api/astra/key")).status).toBe(200);
   check.release();
   expect((await saving).status).toBe(409);
-  expect(await status(admin)).toMatchObject({ source: "server", keyHint: null });
+  expect(await status(admin)).toMatchObject({ source: "none", keyHint: null });
 });
 
 test("a slow check of an older key does not overwrite the newer one", async () => {
@@ -259,7 +247,10 @@ test("no key is on disk or in the output of the real programs, and a deleted one
       expect(stored.includes(sealed)).toBe(true);
       for (const key of [OWN_KEY, SERVER_KEY])
         for (const form of disguises(key)) expect(stored.includes(form)).toBe(false);
-      expect((await send("DELETE")).status).toBe(200);
+      const removed = await send("DELETE");
+      expect(removed.status).toBe(200);
+      // The key in the server's surroundings, left over from an older version, pays for nobody.
+      expect(await removed.json()).toMatchObject({ source: "none" });
     } finally {
       server.kill();
       await server.exited;
@@ -274,9 +265,6 @@ test("no key is on disk or in the output of the real programs, and a deleted one
       expect(left.includes(sealed.slice(at, at + 12))).toBe(false);
 
     await collect(spawn("cli.ts", ["reset-password", "a@example.com"], env));
-    // A key that breaks the start is not repeated in the complaint either.
-    await collect(spawn("main.ts", [], { ...env, OPENAI_API_KEY: `${SERVER_KEY} ${OWN_KEY}` }));
-    expect(output.at(-1)).toContain("OPENAI_API_KEY");
     for (const key of [OWN_KEY, SERVER_KEY, secrets.SECRETS_KEY])
       for (const form of disguises(key)) expect(output.join("\n")).not.toContain(form);
   } finally {

@@ -10,7 +10,7 @@
 
 Listen for the chorus at 0:27. You’ll hear the same bar twice, first as written and then with the coach’s easier picking pattern.
 
-Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time, with the lyrics if you like. Then ask the built-in coach to make it easier. **Free to self-host, source on GitHub.** It runs on a normal CPU.
+Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time. Then ask the built-in coach to make it easier. **Free to self-host, source on GitHub.** It runs on a normal CPU.
 
 [![CI](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml/badge.svg)](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml)
 [![Runtime: Bun 1.5](https://img.shields.io/badge/runtime-Bun_1.5-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
@@ -34,12 +34,12 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 
 - 🎼 **Chords and tabs together.** The chord before, the current one and the next one, a chord grid that follows the music, and a tab in three versions: the original transcription, a simpler fingerpicking part, and a strumming part.
 - 🤚 **Chords your hand likes.** Show the finger placement of every chord in the song. If one is too hard, pick another shape of the same chord. It is marked as yours, and the song stays as it is.
-- 🎤 **Lyrics in time.** The words stand between the lines of the tab, each line under the beat it is sung on, and the word being sung is marked.
+- 🎤 **Lyrics in time,** if you [switch them on](#-lyrics). The words stand between the lines of the tab, each line under the beat it is sung on, and the word being sung is marked.
 - 🎧 **Real play-along.** Switch between the original, the version without vocals, and the version without guitar, without losing your place. Slow it down, or type the tempo you want: the page always shows what you hear and how far it is from the song, like `72 BPM (−24)`. Loop a section, set the volume, add a count-in or a metronome.
 - 🔁 **Practice that remembers.** Save the bars you work on, let the loop speed itself up, open the song where you stopped, and see which days you played. Keep a streak that survives a day off, and share it as a picture.
 - 🎚️ **Any six-string tuning.** Standard, Drop D, DADGAD, open tunings, or your own. Change the tuning or capo and the tab is fingered again to fit. The built-in tuner gets your guitar there.
 - 💬 **A coach that rewrites the tab for you.** Say "make this easier" or "turn these bars into Travis picking". It writes new notes into the tab, shows and plays them as a preview, and you keep them or not.
-- ✏️ **Everything is editable.** Fix a chord, move a note to another string, nudge the sync. Share a read-only link that shows the music and never the audio.
+- ✏️ **Everything is editable.** Fix a chord, move a note to another string, nudge the sync. Print it, or save it as a Guitar Pro file.
 
 > **Treat the tab as a strong first draft, not the truth.** Even when every note is known, published methods pick the same string and fret as the real player only [58 to 72% of the time](https://arxiv.org/abs/2506.14223). That is why the editor and the simplified versions matter as much as the transcription.
 
@@ -94,7 +94,7 @@ The API owns the accounts, the database and the files. A separate Python worker 
 ```mermaid
 flowchart TB
     IN(["🎵 YouTube link · audio file · video file · mic"])
-    API["🌐 API: Bun + Hono<br/>accounts · jobs · sharing"]
+    API["🌐 API: Bun + Hono<br/>accounts · jobs · songs"]
     DB[("🗄️ SQLite + media on disk<br/>audio deleted after 7 days<br/>unless the admin keeps it")]
     subgraph WORKER["🐍 Python worker: CPU, CUDA or Metal"]
         direction TB
@@ -105,16 +105,14 @@ flowchart TB
         FRET --> ARR["Original + simplified versions"]
     end
     SONG[("📄 Song JSON<br/><b>single source of truth</b>")]
-    ASTRA["🧠 Wren, optional, on GPT-6.3 Astra and GPT-6.2 Sol<br/>checks the chords · coaches you<br/><i>hears the recording, unless you turn that off</i>"]
+    ASTRA["🧠 Wren, optional, on GPT-6.3 Astra and GPT-6.2 Sol<br/>checks the chords · coaches you<br/><i>reads notes and chords, never hears the recording</i>"]
     WEB["🎸 Web app: React + alphaTab<br/>play along · edit · practise"]
-    SHARE["🔗 Share link<br/>tabs and chords only"]
     IN --> API
     API <--> DB
     API -- "worker asks for a job" --> WORKER
     WORKER --> SONG --> API
     API <-. "your key, your cap" .-> ASTRA
     API --> WEB
-    API --> SHARE
 ```
 
 The same picture in plain ASCII:
@@ -133,9 +131,8 @@ The same picture in plain ASCII:
                               ▼
                  song JSON (source of truth)
                               │
-               ┌──────────────┴──────────────┐
-               ▼                             ▼
-     web app: play, edit, practise    share link: tabs only
+                              ▼
+                web app: play, edit, practise
 ```
 
 The worker only needs an address and a token. It can sit on the same PC, or on a different machine with a better GPU.
@@ -205,11 +202,11 @@ winget install --id ezwinports.make -e
 
 | Path | What it is |
 | --- | --- |
-| [`apps/web`](apps/web) | The React app: player, tabs, editor, share page |
+| [`apps/web`](apps/web) | The React app: player, tabs, editor |
 | [`apps/api`](apps/api) | Bun and Hono server: accounts, uploads, jobs, sharing |
 | [`apps/worker`](apps/worker) | Python worker: the whole audio pipeline |
 | [`packages/schema`](packages/schema) | The song format and API contracts. The Python models are generated from it |
-| [`packages/score`](packages/score) | Turns a song into alphaTex, applies edits, finds chord shapes, builds the public share view |
+| [`packages/score`](packages/score) | Turns a song into alphaTex, applies edits, finds chord shapes |
 | [`e2e`](e2e) | Playwright browser tests |
 | [`fixtures`](fixtures) | A small demo song that every test suite shares |
 | [`docs`](docs) | Design, plan and research |
@@ -231,22 +228,16 @@ alphaTex, the format alphaTab reads, is always generated from this document and 
 
 ## 🧠 Wren, the musician in the room
 
-Wren is the coach in Fretsight. It runs on OpenAI's models. With an OpenAI key, it does two jobs:
+Wren is the coach in Fretsight. It runs on OpenAI's models. With an OpenAI key of your own, it does two jobs:
 
-1. **It checks every song.** It listens to the recording, reads what our models heard in it, and fixes chords, removes notes that were not played, and names sections. (GPT-6.3 Astra)
+1. **It checks every song.** It reads what our models heard in the recording, and fixes chords, removes notes that were not played, and names sections. (GPT-6.3 Astra)
 2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?" (GPT-6.2 Sol)
 
-**The recording goes to OpenAI for the first job,** with the title, the artist and what our models heard. That includes songs from YouTube, and the songs of everyone who uses your server with a key. Set `ASTRA_SEND_AUDIO=false` in `.env` to send only notes and chords, or add no key to send nothing. The coach only ever reads. Songs over 20 minutes are checked without their sound.
+**OpenAI gets the title, the artist, the notes and chords our models heard, and your questions. Never the recording.** Letting it listen as well [helped a little](docs/research/2026-12-25-audio.md) in our test, 98.0% of chord roots instead of 96.6%, but not enough to send your music to another company.
 
-**Listening helps a little, not a lot.** In [ten made-up bands](docs/research/2026-12-25-audio.md) the check got 98.0% of chord roots right with the recording and 96.6% without, and 81% of sevenths instead of 77%. With no check at all it was 98.9% of roots, but only 68% of sevenths. The notes stayed the same. Ten short clips are a hint, not proof.
+**Everybody uses a key of their own.** Add it in Settings and choose a monthly limit. It pays for your songs and questions and for nobody else's. The server has no key to share, not even for its admin. Without a key Wren is off, and everything else still works.
 
-| Whose key | Pays for | Limit |
-| --- | --- | --- |
-| Yours, added in Settings | Your own songs and questions | A monthly cap you choose |
-| The server's `OPENAI_API_KEY` | The admin, and people the admin switches on | `ASTRA_MONTHLY_BUDGET_USD`, 5 by default |
-| None | Nothing. Everything else still works | |
-
-A coach answer costs about 1 cent, or up to about 6 when it writes many bars anew, and a 4-minute song about 27 cents, 6 of them for the recording (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
+A coach answer costs about 1 cent, or up to about 6 when it writes many bars anew, and a 4-minute song about 20 cents (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
 
 Each job has the model that did it best for its price in [our test](docs/research/2026-12-25-models.md).
 
@@ -298,44 +289,28 @@ When is a CPU not enough? When several people queue songs at once, or you want a
 
 ## 🎤 Lyrics
 
-Press **Lyrics** above the tab to see the words between the lines of music, each line under the beat it is sung on. They come from [LRCLIB](https://lrclib.net), a free collection that people write together, so not every song is there.
+**Off unless you switch them on.** LRCLIB gives no licence for the words it collects, and most of them belong to somebody. Set `LYRICS_ENABLED=true` in `.env` to have them on your own server, and leave them off on one that is open to the public.
+
+Then press **Lyrics** above the tab to see the words between the lines of music, each line under the beat it is sung on. They come from [LRCLIB](https://lrclib.net), a free collection that people write together, so not every song is there.
 
 - **Word by word.** The word being sung is marked. LRCLIB calls some songs "Word Synced", and for those it knows the time of every word. For the others it only knows when a line starts, and the words within it are an estimate.
-- **Nothing is asked until you turn it on.** Then your server sends LRCLIB the title, the artist and the name of the YouTube channel. Your browser does not talk to it.
+- **Nothing is asked until you press the button.** Then your server sends LRCLIB the title, the artist and the name of the YouTube channel. Your browser does not talk to it.
 - **Words that fit come first.** The recording must have the same length, within two seconds, and the same artist. Without an artist, there must be only one song like it.
 - **Otherwise, another version by the same artist.** A line above the tab then says so. The words are right, but their timing is stretched to your recording and can be 5 to 15 seconds off.
 - **If nothing is found,** a line above the tab says that too. Check the title and artist under **Edit**. The server log says what each search came to.
-- **Not stored, and not shared.** They are looked up again each time, and shared pages never show them.
+- **Not stored.** They are looked up again each time.
 
 ## 🤚 Finger placements and other shapes
 
 - **Finger placements,** above the chord grid, draws the diagram under every chord. On a phone, open **Chords** first.
 - **Other shapes** lists more ways to hold each chord of the song, from the nut up the neck. The shape of the song always comes first, and the others are labelled as not in the song.
-- A shape you choose is marked **Your shape** and counts for that chord in the whole song, in this browser. The tab, the sound and shared pages keep the notes of the song.
+- A shape you choose is marked **Your shape** and counts for that chord in the whole song, in this browser. The tab and the sound keep the notes of the song.
 
 ## 📺 YouTube links
 
-A YouTube embed plays a video but gives an app no audio to analyse. So by default Fretsight downloads the audio with `yt-dlp`.
+Paste a link, and the song page shows the video while you play. The app cannot get the sound from there, so it asks you for an audio file of the song and works out the tab from that.
 
-**That conflicts with YouTube's terms of service**, which bar downloading. It is on because this is a private, self-hosted tool, and you decide whether to use it. Set `YTDLP_ENABLED=false` to turn it off, and do that for anything public. A YouTube link then shows the video and asks you for an audio file.
-
-YouTube often refuses anyway ("Sign in to confirm you're not a bot"), from cloud servers most of all but from home connections too. The song then asks for an audio file, and everything else works the same.
-
-### Optional: let it sign in with Firefox
-
-When YouTube refuses, Fretsight can try once more with the YouTube sign-in of the Firefox on the same computer. This is off by default.
-
-> [!WARNING]
-> Google can restrict or close an account that is used this way. Use a spare account, never your main one. `yt-dlp` also reads the cookies of every other site in that Firefox profile, so use that Firefox for nothing else.
-
-1. Sign in to YouTube in Firefox with the spare account, then close Firefox. A new sign-in can only be read once Firefox has saved it.
-2. Add `YTDLP_COOKIES_FROM_BROWSER=firefox` to `.env` and start Fretsight again.
-
-- **Everybody on your server uses it.** The links of the people you invite go through the same account.
-- **Only after a refusal.** Every link is tried without the account first.
-- **Nothing is stored or logged.** `yt-dlp` reads the cookies itself, for that one download.
-- **More than one Firefox profile?** Then `yt-dlp` takes the one used last, which may be the wrong account. Name the right one: `YTDLP_COOKIES_FROM_BROWSER=firefox:abcd1234.spare`. The names are on the `about:profiles` page, as the last part of "Root Directory".
-- **Not in Docker,** which cannot see your browser. Other browsers are not supported, because `yt-dlp` often cannot read them on Windows.
+**Downloads are off, and we suggest that you leave them off.** YouTube's terms of service do not allow them, and courts have ruled against services that offer them. If you run your own server and take that on yourself, `YTDLP_ENABLED=true` in `.env` lets the server fetch the sound with `yt-dlp`. Never do this on a server that is open to the public. YouTube often refuses anyway ("Sign in to confirm you're not a bot"), and the song then asks for a file as before.
 
 ## 🔁 Practising
 
@@ -388,7 +363,7 @@ bun scripts/restore.ts backups/fretsight-2026-12-25-073512
 - **Checked first.** A damaged or incomplete backup, or one from a newer version, is refused before anything changes. So is a restore while Fretsight is running.
 - **Keep your `.env` file too.** It is not in the backup. Without its `SECRETS_KEY`, saved OpenAI keys have to be entered again. Everything else works.
 - **Treat a backup like a password.** It holds everybody's songs and password hashes. It holds no sign-ins, so everybody signs in again after a restore.
-- **It brings back everything as it was,** also old passwords, and share links you have stopped since. Only what Wren has cost stays counted, because OpenAI bills it all the same.
+- **It brings back everything as it was,** also old passwords. Only what Wren has cost stays counted, because OpenAI bills it all the same.
 - **Nothing happens by itself.** Make a backup before an update, and keep one on another disk.
 
 <details>
@@ -449,7 +424,7 @@ This app helps you to learn songs you love. Musicians wrote those songs, so we w
 - Musicians and publishers have a way to complain, and get an answer.
 - People who keep breaking the rules lose their account.
 
-> **We are not done yet.** The confirmation, the complaints page, closing accounts and deleting your own account are still being built. The read-only links for sharing a tab are still in the app and will be removed. [This list](docs/legal/README.md#before-a-public-server-opens) shows what is left. Until then, please do not open a server to the public.
+> **We are not done yet.** The confirmation, the complaints page, closing accounts and deleting your own account are still being built. [This list](docs/legal/README.md#before-a-public-server-opens) shows what is left. Until then, please do not open a server to the public.
 
 Do you run a server for others? [Read this first](docs/legal/self-hosting.md). The [paperwork](docs/legal/README.md) has drafts of the terms, the privacy policy and the copyright page.
 
@@ -457,7 +432,7 @@ Do you run a server for others? [Read this first](docs/legal/self-hosting.md). T
 
 ## 🔒 Non-negotiables
 
-1. **Share links never carry audio.** They show tabs, chords, tuning, capo and sections. The public page is built from an allow-list, field by field.
+1. **Tabs are private.** A song opens only for the person who added it. There are no public links and no public pages.
 2. **Your songs are yours.** Every query is scoped to its owner, and nothing is cached across users. One exception: to manage storage, the admin sees the title, artist and size of songs that have audio, and can delete that audio. Never the tab.
 3. **Audio expires.** Uploads and stems are deleted after 7 days by default. Your tabs and edits stay. The admin's own audio is kept, and so is that of everyone the admin switches on in Settings.
 4. **Suggested, never detected.** Pitch alone cannot prove a tuning or capo, so the app never claims it can.
@@ -493,7 +468,7 @@ In Docker, put `docker compose exec app` in front of it.
 <details>
 <summary><b>Can I put it behind a reverse proxy?</b></summary>
 
-Yes. Set `PUBLIC_URL` to the address people open, use HTTPS, set `TRUST_PROXY=true` so rate limits see real addresses, and allow requests to take up to 3 minutes, because the coach can think for a while. Turn YouTube downloads off for anything public. If other people upload files, prefer Docker: it keeps the part that opens them away from your secrets.
+Yes. Set `PUBLIC_URL` to the address people open, use HTTPS, set `TRUST_PROXY=true` so rate limits see real addresses, and allow requests to take up to 3 minutes, because the coach can think for a while. Leave YouTube downloads and lyrics off for anything public. If other people upload files, prefer Docker: it keeps the part that opens them away from your secrets.
 </details>
 
 <details>

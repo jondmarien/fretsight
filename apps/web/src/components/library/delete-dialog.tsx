@@ -14,8 +14,8 @@ export function DeleteDialog({ title, pending, problem, onCancel, onConfirm }: D
     <Dialog title="Delete this song?" onClose={onCancel}>
       <div className="grid gap-5">
         <p>
-          <strong>{title}</strong> goes away with its tab, your edits, the audio and any share link.
-          This cannot be undone.
+          <strong>{title}</strong> goes away with its tab, your edits and the audio. This cannot be
+          undone.
         </p>
         {problem ? <Problem>{problem}</Problem> : null}
         <div className="flex flex-wrap justify-end gap-3">

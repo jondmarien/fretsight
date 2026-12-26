@@ -24,7 +24,6 @@ const detail = (revision: number, title: string): SongDetail => ({
   tracks: [],
   mediaExpiresAt: null,
   audioRemoved: false,
-  shared: false,
   astra: null,
 });
 
@@ -44,8 +43,8 @@ test("an unchanged poll keeps the same objects, so nothing is drawn again", () =
   const { queryKey } = songQuery("s1");
   client.setQueryDefaults(queryKey, songQuery("s1") as object);
   const first = client.setQueryData(queryKey, detail(5, "Song"));
-  const second = client.setQueryData(queryKey, { ...detail(5, "Song"), shared: true });
-  expect(second?.shared).toBe(true);
+  const second = client.setQueryData(queryKey, { ...detail(5, "Song"), audioRemoved: true });
+  expect(second?.audioRemoved).toBe(true);
   expect(Object.is(second?.analysis, first?.analysis)).toBe(true);
 });
 

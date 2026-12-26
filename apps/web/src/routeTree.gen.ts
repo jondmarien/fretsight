@@ -13,7 +13,6 @@ import { Route as AuthedRouteImport } from "./routes/_authed";
 import { Route as SignInRouteImport } from "./routes/sign-in";
 import { Route as SignUpRouteImport } from "./routes/sign-up";
 import { Route as AuthedShellRouteImport } from "./routes/_authed/_shell";
-import { Route as STokenRouteImport } from "./routes/s.$token";
 import { Route as AuthedShellIndexRouteImport } from "./routes/_authed/_shell/index";
 import { Route as AuthedShellInvitesRouteImport } from "./routes/_authed/_shell/invites";
 import { Route as AuthedShellNewRouteImport } from "./routes/_authed/_shell/new";
@@ -39,11 +38,6 @@ const SignUpRoute = SignUpRouteImport.update({
 const AuthedShellRoute = AuthedShellRouteImport.update({
   id: "/_shell",
   getParentRoute: () => AuthedRoute,
-} as any);
-const STokenRoute = STokenRouteImport.update({
-  id: "/s/$token",
-  path: "/s/$token",
-  getParentRoute: () => rootRouteImport,
 } as any);
 const AuthedShellIndexRoute = AuthedShellIndexRouteImport.update({
   id: "/",
@@ -85,7 +79,6 @@ export interface FileRoutesByFullPath {
   "/": typeof AuthedShellIndexRoute;
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
-  "/s/$token": typeof STokenRoute;
   "/invites": typeof AuthedShellInvitesRoute;
   "/new": typeof AuthedShellNewRoute;
   "/practice": typeof AuthedShellPracticeRoute;
@@ -97,7 +90,6 @@ export interface FileRoutesByTo {
   "/": typeof AuthedShellIndexRoute;
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
-  "/s/$token": typeof STokenRoute;
   "/invites": typeof AuthedShellInvitesRoute;
   "/new": typeof AuthedShellNewRoute;
   "/practice": typeof AuthedShellPracticeRoute;
@@ -111,7 +103,6 @@ export interface FileRoutesById {
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
   "/_authed/_shell": typeof AuthedShellRouteWithChildren;
-  "/s/$token": typeof STokenRoute;
   "/_authed/_shell/invites": typeof AuthedShellInvitesRoute;
   "/_authed/_shell/new": typeof AuthedShellNewRoute;
   "/_authed/_shell/practice": typeof AuthedShellPracticeRoute;
@@ -126,7 +117,6 @@ export interface FileRouteTypes {
     | "/"
     | "/sign-in"
     | "/sign-up"
-    | "/s/$token"
     | "/invites"
     | "/new"
     | "/practice"
@@ -138,7 +128,6 @@ export interface FileRouteTypes {
     | "/"
     | "/sign-in"
     | "/sign-up"
-    | "/s/$token"
     | "/invites"
     | "/new"
     | "/practice"
@@ -151,7 +140,6 @@ export interface FileRouteTypes {
     | "/sign-in"
     | "/sign-up"
     | "/_authed/_shell"
-    | "/s/$token"
     | "/_authed/_shell/invites"
     | "/_authed/_shell/new"
     | "/_authed/_shell/practice"
@@ -165,7 +153,6 @@ export interface RootRouteChildren {
   AuthedRoute: typeof AuthedRouteWithChildren;
   SignInRoute: typeof SignInRoute;
   SignUpRoute: typeof SignUpRoute;
-  STokenRoute: typeof STokenRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -197,13 +184,6 @@ declare module "@tanstack/react-router" {
       fullPath: "/";
       preLoaderRoute: typeof AuthedShellRouteImport;
       parentRoute: typeof AuthedRoute;
-    };
-    "/s/$token": {
-      id: "/s/$token";
-      path: "/s/$token";
-      fullPath: "/s/$token";
-      preLoaderRoute: typeof STokenRouteImport;
-      parentRoute: typeof rootRouteImport;
     };
     "/_authed/_shell/": {
       id: "/_authed/_shell/";
@@ -296,7 +276,6 @@ const rootRouteChildren: RootRouteChildren = {
   AuthedRoute: AuthedRouteWithChildren,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
-  STokenRoute: STokenRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -35,7 +35,7 @@ class Job:
     def check(self) -> None:
         self.progress.check()
 
-    def ingest(self, report: Report, *, ytdlp_enabled: bool, browser: str | None = None) -> Audio:
+    def ingest(self, report: Report, *, ytdlp_enabled: bool) -> Audio:
         """Fetch the song from wherever it is and decode it."""
         source = self.lease.source
         if source is None:
@@ -53,7 +53,6 @@ class Job:
                 folder,
                 max_ms=self.lease.maxDurationMs,
                 check=self.check,
-                browser=browser,
             )
         else:
             raw = self.folder / "upload"

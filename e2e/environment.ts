@@ -19,9 +19,8 @@ export const serverEnv = {
   AUTH_SECRET: "e2e-only-auth-secret-0123456789abcdef",
   WORKER_TOKEN: "e2e-only-worker-token-0123456789abcdef",
   SECRETS_KEY: "e2e-only-secrets-key-0123456789abcdef",
-  OPENAI_API_KEY: "",
   PIPELINE: "fixture",
   FIXTURE_STAGE_SECONDS: "0.15",
-  // Never contact YouTube from a test.
-  YTDLP_ENABLED: "false",
+  // The tests answer in place of LRCLIB.
+  LYRICS_ENABLED: "true",
 };

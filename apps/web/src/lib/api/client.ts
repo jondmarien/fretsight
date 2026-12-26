@@ -17,9 +17,6 @@ import {
   PracticeSchema,
   type SavedLoop,
   SavedLoopSchema,
-  ShareCreatedSchema,
-  type SharedSong,
-  SharedSongSchema,
   type SongDetail,
   type Lyrics,
   LyricsSchema,
@@ -53,7 +50,6 @@ export interface Api {
   deleteLoop(songId: string, loopId: string): Promise<void>;
   /** `today` is the calendar day here, such as `2026-12-25`. */
   practiceLog(today: string): Promise<PracticeLog>;
-  shared(token: string): Promise<SharedSong>;
   createFromYouTube(url: string): Promise<{ id: string }>;
   createFromFile(
     file: Blob,
@@ -64,8 +60,6 @@ export interface Api {
   rearrange(id: string, request: RearrangeRequest & { revision: number }): Promise<SongDetail>;
   retry(id: string): Promise<SongDetail>;
   remove(id: string): Promise<void>;
-  share(id: string): Promise<{ token: string; path: string }>;
-  unshare(id: string): Promise<void>;
   createInvite(): Promise<{ code: string; expiresAt: number }>;
   astra(): Promise<AstraStatus>;
   saveAstraKey(key: string): Promise<AstraStatus>;
@@ -142,7 +136,6 @@ export function createApi(
       await call("DELETE", songPath(id, `/practice/loops/${encodeURIComponent(loopId)}`));
     },
     practiceLog: (today) => read(PracticeLogSchema, "GET", `/api/practice?today=${today}`),
-    shared: (token) => read(SharedSongSchema, "GET", `/api/shared/${encodeURIComponent(token)}`),
     createFromYouTube: (url) => read(CreatedSongSchema, "POST", "/api/songs/youtube", { url }),
     async createFromFile(file, { title, source, ...options }) {
       const query = new URLSearchParams({ title, source });
@@ -158,10 +151,6 @@ export function createApi(
     retry: (id) => read(SongDetailSchema, "POST", songPath(id, "/retry")),
     async remove(id) {
       await call("DELETE", songPath(id));
-    },
-    share: (id) => read(ShareCreatedSchema, "POST", songPath(id, "/share")),
-    async unshare(id) {
-      await call("DELETE", songPath(id, "/share"));
     },
     createInvite: () => read(InviteSchema, "POST", "/api/invites"),
     astra: () => read(AstraStatusSchema, "GET", "/api/astra"),

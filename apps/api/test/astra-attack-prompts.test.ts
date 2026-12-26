@@ -7,11 +7,9 @@ import { cleanAnswer } from "../src/astra/model-text.ts";
 import { planInterpretation } from "../src/astra/interpret/run.ts";
 import { evidence, note, reply } from "./astra-samples.ts";
 import { answer, FakeOpenAi } from "./fake-openai.ts";
-import { createHarness, demoSong, readySong } from "./harness.ts";
+import { createHarness, demoSong, giveKey, readySong } from "./harness.ts";
 
 // Attempts to steer Astra with texts from strangers, and to get a harmful or impossible answer through.
-
-const SERVER_KEY = "sk-server-0123456789abcdefghijklmnopqrstuv";
 
 /** Letters no screen shows, but which a model reads: the player would see only "Nice song". */
 const hidden = (text: string): string =>
@@ -61,10 +59,10 @@ const LINKS = [
 test.each(LINKS)("Astra cannot be made to show the link %p to a player", async (link) => {
   const openai = new FakeOpenAi();
   await using harness = await createHarness({
-    config: { openaiApiKey: SERVER_KEY },
     deps: { openAiFetcher: openai.fetch },
   });
   const { owner, id } = await readySong(harness);
+  giveKey(harness, "owner@example.com");
   const shown = (value: unknown): void =>
     expect(JSON.stringify(value).replaceAll("\u200b", "")).not.toMatch(/evil/i);
 
@@ -116,10 +114,10 @@ test.each(LINKS)("Astra cannot be made to show the link %p to a player", async (
 test("musical words with dots are not mistaken for links", async () => {
   const openai = new FakeOpenAi();
   await using harness = await createHarness({
-    config: { openaiApiKey: SERVER_KEY },
     deps: { openAiFetcher: openai.fetch },
   });
   const { owner, id } = await readySong(harness);
+  giveKey(harness, "owner@example.com");
   const text = "Mute it (N.C.) in bar 3. Then D/F#, e.g. at 2.5 beats.Slowly... 👨‍👩‍👧";
   openai.next(answer({ onTopic: true, text, summary: null, bars: [], chords: [] }));
   const question = {

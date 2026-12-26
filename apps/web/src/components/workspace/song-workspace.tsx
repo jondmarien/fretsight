@@ -1,7 +1,7 @@
 import type { ArrangementId, LyricLine, SongAnalysis, SongDetail } from "@fretsight/schema";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { lyricsQuery } from "../../lib/api/queries.ts";
+import { configQuery, lyricsQuery } from "../../lib/api/queries.ts";
 import { sessionQuery } from "../../lib/auth.ts";
 import { barOf } from "../../lib/edit/positions.ts";
 import type { CoachSession } from "../../lib/coach/session.ts";
@@ -34,7 +34,6 @@ import { NowPanel } from "./now-panel.tsx";
 import { ProblemBanner } from "./problem-banner.tsx";
 import { ScorePanel } from "./score-panel.tsx";
 import { ShapesDialog } from "./shapes-dialog.tsx";
-import { ShareDialog } from "./share-dialog.tsx";
 import { Transport } from "./transport.tsx";
 import { TuningDialog } from "./tuning-dialog.tsx";
 import { useEditQueue } from "./use-edit-queue.ts";
@@ -68,7 +67,9 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [scale, setScale] = useState(savedScale);
   const userId = useSuspenseQuery(sessionQuery).data?.id ?? "";
-  const [lyricsOn, setLyricsOn] = useState(() => savedLyricsOn(userId));
+  const hasLyrics = useQuery(configQuery).data?.lyricsEnabled === true;
+  const [wantsLyrics, setWantsLyrics] = useState(() => savedLyricsOn(userId));
+  const lyricsOn = hasLyrics && wantsLyrics;
   const lyrics = useQuery({ ...lyricsQuery(detail), enabled: lyricsOn });
   const lines = (lyricsOn && lyrics.data?.lines) || NO_LINES;
   const otherVersion = lyrics.data?.otherVersion;
@@ -210,13 +211,15 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
                     }}
                   />
                 )}
-                <LyricsToggle
-                  on={lyricsOn}
-                  onChange={(on) => {
-                    setLyricsOn(on);
-                    saveLyricsOn(userId, on);
-                  }}
-                />
+                {hasLyrics ? (
+                  <LyricsToggle
+                    on={lyricsOn}
+                    onChange={(on) => {
+                      setWantsLyrics(on);
+                      saveLyricsOn(userId, on);
+                    }}
+                  />
+                ) : null}
                 <ScalePicker
                   scale={scale}
                   onChange={(next) => {
@@ -255,7 +258,6 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
         </div>
       </div>
       {dialog === "tuning" ? <TuningDialog onClose={closeDialog} /> : null}
-      {dialog === "share" ? <ShareDialog onClose={closeDialog} /> : null}
       {dialog === "export" ? <ExportDialog view={view} onClose={closeDialog} /> : null}
       {dialog === "help" ? <HelpDialog onClose={closeDialog} /> : null}
       {dialog === "shapes" ? <ShapesDialog onClose={closeDialog} /> : null}

@@ -83,12 +83,7 @@ def build_pipeline(settings: Settings) -> Pipeline:
         return FixturePipeline(settings.fixture_song, settings.fixture_stage_seconds)
     if settings.ytdlp_enabled and not youtube.is_installed():
         log.warning("yt-dlp is not installed, so YouTube songs will ask for an audio file")
-    browser = settings.ytdlp_cookies_from_browser
-    if settings.ytdlp_enabled and browser:
-        log.info("the Firefox sign-in is used when YouTube refuses a song")
-    return AnalysisPipeline(
-        build_stages(settings), ytdlp_enabled=settings.ytdlp_enabled, browser=browser
-    )
+    return AnalysisPipeline(build_stages(settings), ytdlp_enabled=settings.ytdlp_enabled)
 
 
 def serve(settings: Settings, stop: threading.Event) -> bool:

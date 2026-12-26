@@ -1,7 +1,7 @@
-import type { ArrangementId, SongAnalysis, SharedSong } from "@fretsight/schema";
+import type { ArrangementId, SongAnalysis } from "@fretsight/schema";
 
 type Drawn = Pick<
-  SongAnalysis | SharedSong,
+  SongAnalysis,
   "title" | "artist" | "tuning" | "capo" | "tempoBpm" | "sections" | "chords" | "arrangements"
 >;
 

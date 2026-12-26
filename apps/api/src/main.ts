@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyEdits, toSharedSong } from "@fretsight/score";
+import { applyEdits } from "@fretsight/score";
 import { createApp } from "./app.ts";
 import { ConfigError, loadConfig } from "./config.ts";
 import { openDatabase } from "./db/client.ts";
@@ -31,7 +31,6 @@ function start(): void {
     store,
     log,
     applyEdits,
-    toSharedSong,
   });
   const stopSweeper = startSweeper({ db: database.db, store, jobs, now: Date.now }, log);
 

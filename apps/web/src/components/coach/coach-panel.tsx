@@ -131,8 +131,7 @@ function Conversation({ coach, scope, status }: ConversationProps) {
         thinking={thinking}
       />
       <p className="coach-spent" data-testid="coach-spent">
-        {status.source === "own" ? "Your key pays." : "This server's key pays."}{" "}
-        {formatUsd(status.spentUsd)} used this month.
+        Your key pays. {formatUsd(status.spentUsd)} used this month.
       </p>
     </>
   );
