@@ -7,6 +7,9 @@ import { watchPosition } from "../../lib/player/use-player.ts";
 import { useStore } from "../../lib/use-store.ts";
 import { useWorkspace } from "./context.ts";
 
+/** Places the head can stand on, about one for each pixel of a wide screen. */
+const STEPS = 1000;
+
 /** The whole song on one line, with its sections marked and the loop shaded. */
 export function Scrubber({ disabled }: { disabled: boolean }) {
   const { player, song, timeline } = useWorkspace();
@@ -20,10 +23,17 @@ export function Scrubber({ disabled }: { disabled: boolean }) {
 
   useEffect(() => {
     let second = -1;
+    let shown = -1;
     return watchPosition(player, () => {
       const ms = player.positionMs;
-      track.current?.style.setProperty("--at", String(Math.min(1, ms / duration)));
-      if (input.current) input.current.value = String(ms);
+      // The head crawls: on most frames it would not move by a visible amount, and every write makes
+      // the browser work out the styles of the page again.
+      const step = Math.round(Math.min(1, ms / duration) * STEPS);
+      if (step !== shown) {
+        shown = step;
+        track.current?.style.setProperty("--at", String(step / STEPS));
+        if (input.current) input.current.value = String(ms);
+      }
       // Text and labels change once a second; writing them every frame would be noise.
       const now = Math.floor(ms / 1000);
       if (now === second) return;
@@ -69,7 +79,9 @@ export function Scrubber({ disabled }: { disabled: boolean }) {
           ) : null}
           <span className="scrubber-fill" />
         </div>
-        <span className="scrubber-head" aria-hidden="true" />
+        <span className="scrubber-rail" aria-hidden="true">
+          <span className="scrubber-head" />
+        </span>
         <input
           ref={input}
           type="range"
