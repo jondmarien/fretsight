@@ -1,7 +1,7 @@
 import type { CoachRequest, SongAnalysis } from "@fretsight/schema";
 import type { AstraRequest, Message } from "../openai.ts";
 import { DATA_RULE } from "../quoting.ts";
-import { type BarRange, draftText, songText } from "./song-text.ts";
+import { type BarRange, draftText, MAX_TAB_CHARACTERS, songText } from "./song-text.ts";
 
 const INSTRUCTIONS = `You are Plucky, a friendly guitar coach inside a tab app. A player asks about the song in front of them. You answer, and when they want the music changed you also propose new bars or chord names. The player sees your proposal in the tab and decides whether to keep it.
 
@@ -75,13 +75,23 @@ const SCHEMA = {
   },
 };
 
-/** More would take minutes to write, and an answer that gets cut off is paid for but useless. */
-const MAX_CHANGED_BARS = 16;
+/** How much of a song one answer may be about. */
+export interface Room {
+  changedBars: number;
+  tabCharacters: number;
+  /** Hidden thinking before the answer. */
+  thinkingTokens: number;
+}
 // Room for the text, plus eight strummed chords in every bar that may change.
 const BASE_TOKENS = 1200;
 const TOKENS_PER_BAR = 260;
-/** The most we saw was 217, but an answer that gets cut off is useless. */
-const THINKING_TOKENS = 3000;
+const ROOM: Room = {
+  // More would take minutes to write, and an answer that gets cut off is paid for but useless.
+  changedBars: 16,
+  tabCharacters: MAX_TAB_CHARACTERS,
+  // The most we saw was 217, but an answer that gets cut off is useless.
+  thinkingTokens: 3000,
+};
 
 const barsIn = ({ start, end }: BarRange): string =>
   end - start === 1 ? `bar ${end}` : `bars ${start + 1} to ${end}`;
@@ -107,19 +117,20 @@ export function coachRequest(
   { arrangement, range, history, message }: Omit<CoachRequest, "revision">,
   /** The song as the proposal that is still open would make it. */
   draft: SongAnalysis | null = null,
+  { changedBars, tabCharacters, thinkingTokens }: Room = ROOM,
 ): { request: AstraRequest; shown: BarRange } {
   const wanted = range
     ? { start: range.startBar, end: range.endBar }
     : { start: 0, end: song.bars.length };
-  const { text, shown } = songText(song, arrangement, wanted);
+  const { text, shown } = songText(song, arrangement, wanted, tabCharacters);
   const scope = range
     ? `The player selected ${barsIn(wanted)}.`
     : "The player selected nothing, so this is about the whole song.";
   const size = shown.end - shown.start;
   const limits = [
-    ...(size > MAX_CHANGED_BARS
+    ...(size > changedBars
       ? [
-          `Change at most ${MAX_CHANGED_BARS} bars in one answer. If more are needed, do the first ones and offer to go on.`,
+          `Change at most ${changedBars} bars in one answer. If more are needed, do the first ones and offer to go on.`,
         ]
       : []),
     ...(shown.end < wanted.end ? ["For later bars, ask the player to select a smaller part."] : []),
@@ -140,10 +151,12 @@ export function coachRequest(
         ? [
             {
               role: "user" as const,
-              content: draftText(draft, arrangement, {
-                start: proposal.startBar,
-                end: proposal.endBar,
-              }),
+              content: draftText(
+                draft,
+                arrangement,
+                { start: proposal.startBar, end: proposal.endBar },
+                tabCharacters,
+              ),
             },
           ]
         : []),
@@ -151,7 +164,7 @@ export function coachRequest(
     { role: "user", content: message },
   ];
   const maxOutputTokens =
-    THINKING_TOKENS + BASE_TOKENS + TOKENS_PER_BAR * Math.min(size, MAX_CHANGED_BARS);
+    thinkingTokens + BASE_TOKENS + TOKENS_PER_BAR * Math.min(size, changedBars);
   return {
     request: {
       // Passed the same checks as Astra for under a third of the price. Measured in

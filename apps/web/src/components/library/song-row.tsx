@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useDeleteSong, useRetrySong } from "../../lib/api/mutations.ts";
 import { formatTime } from "../../lib/format.ts";
-import { failureMessage, needsOtherFile, songErrorMessage } from "../../lib/messages.ts";
+import { failureMessage, needsOtherFile, codeMessage } from "../../lib/messages.ts";
 import { TrashIcon } from "../ui/icons.tsx";
 import { AttachAudio } from "./attach-audio.tsx";
 import { DeleteDialog } from "./delete-dialog.tsx";
@@ -83,9 +83,7 @@ function FailedState({ song }: { song: SongSummary }) {
   const retry = useRetrySong(song.id);
   return (
     <div className="grid gap-2" data-testid="song-failed">
-      <p className="text-sm text-danger">
-        {songErrorMessage(song.error?.code ?? "analysis_failed")}
-      </p>
+      <p className="text-sm text-danger">{codeMessage(song.error?.code ?? "analysis_failed")}</p>
       {needsOtherFile(song.error?.code) ? (
         <AttachAudio songId={song.id}>Use another file</AttachAudio>
       ) : (

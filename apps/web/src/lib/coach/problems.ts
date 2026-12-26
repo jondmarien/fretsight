@@ -52,7 +52,11 @@ export function questionProblem(error: unknown, payer: Payer): AstraProblem {
         next: "ask-again",
       };
     case "astra_unavailable":
-      return { message: "There is no key for Plucky on your account any more.", next: "settings" };
+      return { message: "Plucky is no longer set up on your account.", next: "settings" };
+    case "endpoint_address":
+    case "endpoint_key":
+    case "endpoint_model":
+      return { message: failureMessage(error), next: "settings" };
     case "not_found":
     case "forbidden":
     case "unauthorized":

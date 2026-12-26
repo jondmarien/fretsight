@@ -173,7 +173,9 @@ describe("over a real connection", () => {
       },
     });
     servers.push(other);
-    const { attempt } = await serve(() => Response.redirect(`http://127.0.0.1:${other.port}/`, 307));
+    const { attempt } = await serve(() =>
+      Response.redirect(`http://127.0.0.1:${other.port}/`, 307),
+    );
     expect(attempt).toMatchObject({ ok: false, code: "endpoint_address" });
     expect(keys).toEqual([]);
   });
@@ -245,7 +247,9 @@ describe("a test of the connection", () => {
   });
 
   test("keeps a silly list of models short", async () => {
-    const data = Array.from({ length: 5000 }, (_, i) => ({ id: i % 2 ? `m${i}` : "x".repeat(900) }));
+    const data = Array.from({ length: 5000 }, (_, i) => ({
+      id: i % 2 ? `m${i}` : "x".repeat(900),
+    }));
     fake.models = () => Response.json({ data: [...data, { id: "a\u0000b" }, { id: 5 }] });
     const { models } = await check(null);
     expect(models.length).toBeLessThanOrEqual(500);

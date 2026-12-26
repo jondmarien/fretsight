@@ -1,4 +1,12 @@
-import type { AstraStatus, UserView } from "@fretsight/schema";
+import type {
+  AstraProvider,
+  AstraStatus,
+  EndpointTest,
+  SaveEndpoint,
+  TestEndpoint,
+  UserView,
+} from "@fretsight/schema";
+import { isDeepStrictEqual } from "node:util";
 import { asc, eq } from "drizzle-orm";
 import type { SessionUser } from "../auth.ts";
 import type { Config } from "../config.ts";
@@ -6,6 +14,7 @@ import { type Db, writeTransaction } from "../db/client.ts";
 import { astraSettings, user } from "../db/schema.ts";
 import { HttpError, notFound } from "../errors.ts";
 import { setKeepAudio } from "../media/expiry.ts";
+import type { EndpointAccess, EndpointClient } from "./endpoint/client.ts";
 import { type AstraErrorCode, astraHttpError } from "./errors.ts";
 import type { KeyVault } from "./key-vault.ts";
 import { type Ledger, monthStart } from "./ledger.ts";
@@ -28,30 +37,49 @@ const hasOwnKey = (settings: Settings | undefined): boolean =>
   (settings?.sealedKey ?? null) !== null;
 
 export interface UserAccount extends PaidAccount {
+  provider: "openai";
   userId: string;
-  /** False once this key may no longer be used: deleted or replaced. */
+  /** False once this key may no longer be used: deleted, replaced, or given up for something else. */
   isCurrent: () => boolean;
 }
+
+/** An AI server of the user's own. What it costs is between them and it. */
+export interface EndpointAccount extends EndpointAccess {
+  provider: "endpoint";
+  /** Whether it may go over the notes and chords of new songs. */
+  checkSongs: boolean;
+  /** False once the address, the model or the key has changed. */
+  isCurrent: () => boolean;
+}
+
+/** Tied to the address, so a key can never be opened for another one. A user id has no line break. */
+const endpointOwner = (userId: string, url: string): string => `${userId}\n${url}`;
 
 interface AccountsDeps {
   db: Db;
   vault: KeyVault;
   ledger: Ledger;
   client: OpenAiClient;
-  config: Pick<Config, "mediaTtlHours">;
+  endpoints: EndpointClient;
+  config: Pick<Config, "mediaTtlHours" | "publicServer">;
   now: () => number;
 }
 
-/** Who may use Astra: everybody with an OpenAI key of their own, which pays for it. */
+/** Who may use Astra: everybody with an OpenAI key of their own, which pays for it, or with their own AI. */
 export class AstraAccounts {
-  /** Per user, the latest key that is being checked. A newer key or a deletion makes it void. */
+  /** Per user, the latest key that is being checked. Every later decision of theirs makes it void. */
   readonly #checking = new Map<string, symbol>();
 
   constructor(private readonly deps: AccountsDeps) {}
 
-  /** The user's own key, or why there is none. Nobody else's money is ever spent instead. */
-  resolve(userId: string): UserAccount | "astra_unavailable" | "astra_key_rejected" {
-    if (!hasOwnKey(this.#settings(userId))) return "astra_unavailable";
+  /**
+   * What answers this user, or why nothing does. Nobody else's money is ever spent instead, and who
+   * chose their own AI is never sent to OpenAI because of a problem with it.
+   */
+  resolve(userId: string): UserAccount | EndpointAccount | AstraErrorCode {
+    const settings = this.#settings(userId);
+    if (settings?.provider === "endpoint") return this.#endpointAccount(userId);
+    if (!hasOwnKey(settings)) return "astra_unavailable";
     const apiKey = this.#openKey(userId);
     if (!apiKey) {
       this.#noteProblem(userId, "key_rejected");
@@ -59,6 +87,7 @@ export class AstraAccounts {
     }
     const capOf = (): Nanos | null => this.#settings(userId)?.cap ?? null;
     return {
+      provider: "openai",
       userId,
       apiKey,
       person: this.deps.vault.codeFor(userId),
@@ -66,8 +95,103 @@ export class AstraAccounts {
       get cap() {
         return capOf();
       },
-      isCurrent: () => this.#openKey(userId) === apiKey,
+      isCurrent: () =>
+        this.#settings(userId)?.provider === "openai" && this.#openKey(userId) === apiKey,
     };
+  }
+
+  #endpointAccount(userId: string): EndpointAccount | AstraErrorCode {
+    const read = (): Omit<EndpointAccount, "provider" | "isCurrent"> | AstraErrorCode => {
+      const settings = this.#endpointSettings(userId);
+      if (!settings) return "astra_unavailable";
+      const { url, model, sealedKey, checkSongs } = settings;
+      if (sealedKey === null) return { url, model, apiKey: null, checkSongs };
+      const apiKey = this.deps.vault.open(endpointOwner(userId, url), sealedKey);
+      // Null when it was sealed with another secret.
+      return apiKey === null ? "endpoint_key" : { url, model, apiKey, checkSongs };
+    };
+    const account = read();
+    if (typeof account === "string") return account;
+    return {
+      provider: "endpoint",
+      ...account,
+      isCurrent: () =>
+        this.#settings(userId)?.provider === "endpoint" && isDeepStrictEqual(read(), account),
+    };
+  }
+
+  /** Null on a public server, whoever saved what before: there it could be used to look around inside. */
+  #endpointSettings(userId: string) {
+    const settings = this.#settings(userId);
+    if (this.deps.config.publicServer || !settings?.endpointUrl || !settings.endpointModel)
+      return null;
+    return {
+      url: settings.endpointUrl,
+      model: settings.endpointModel,
+      sealedKey: settings.endpointSealedKey,
+      checkSongs: settings.endpointCheckSongs,
+    };
+  }
+
+  #requireEndpoints(): void {
+    if (this.deps.config.publicServer)
+      throw new HttpError(403, "forbidden", "This server does not connect to other AI servers.");
+  }
+
+  /** Without a question to the server first, because that computer may just be switched off. */
+  saveEndpoint(userId: string, { url, model, checkSongs, key }: SaveEndpoint): AstraStatus {
+    this.#requireEndpoints();
+    const saved = this.#endpointSettings(userId);
+    const kept = saved?.url === url ? saved.sealedKey : null;
+    this.#checking.delete(userId);
+    this.#save(userId, {
+      provider: "endpoint",
+      endpointUrl: url,
+      endpointModel: model,
+      endpointCheckSongs: checkSongs,
+      endpointSealedKey:
+        key === undefined ? kept : key && this.deps.vault.seal(endpointOwner(userId, url), key),
+    });
+    return this.status(userId);
+  }
+
+  testEndpoint(
+    userId: string,
+    { url, model, key }: TestEndpoint,
+    signal: AbortSignal,
+  ): Promise<EndpointTest> {
+    this.#requireEndpoints();
+    const saved = this.#endpointSettings(userId);
+    // For any other address this opens nothing.
+    const kept = saved?.sealedKey
+      ? this.deps.vault.open(endpointOwner(userId, url), saved.sealedKey)
+      : null;
+    return this.deps.endpoints.test({ url, model, apiKey: key === undefined ? kept : key, signal });
+  }
+
+  /** Goes back to the OpenAI key, if there is one. */
+  deleteEndpoint(userId: string): AstraStatus {
+    if (this.#settings(userId)?.endpointUrl)
+      this.#save(userId, {
+        provider: "openai",
+        endpointUrl: null,
+        endpointModel: null,
+        endpointSealedKey: null,
+        endpointCheckSongs: false,
+      });
+    return this.status(userId);
+  }
+
+  setProvider(userId: string, provider: AstraProvider): AstraStatus {
+    if (provider === "endpoint") this.#requireEndpoints();
+    const isSetUp =
+      provider === "endpoint"
+        ? this.#endpointSettings(userId) !== null
+        : hasOwnKey(this.#settings(userId));
+    if (!isSetUp) throw new HttpError(409, "conflict", "Set this up first.");
+    this.#checking.delete(userId);
+    this.#save(userId, { provider });
+    return this.status(userId);
   }
 
   /**
@@ -83,13 +207,21 @@ export class AstraAccounts {
 
   status(userId: string): AstraStatus {
     const settings = this.#settings(userId);
-    const own = hasOwnKey(settings);
+    const hasKey = hasOwnKey(settings);
+    const own = hasKey && settings?.provider === "openai";
+    const endpoint = this.#endpointSettings(userId);
     return {
-      source: own ? "own" : "none",
-      keyHint: (own && settings?.keyHint) || null,
+      source: own ? "own" : endpoint && settings?.provider === "endpoint" ? "endpoint" : "none",
+      keyHint: (hasKey && settings?.keyHint) || null,
       spentUsd: toUsd(this.deps.ledger.spentBy(userId)),
       capUsd: settings?.cap == null ? null : toUsd(settings.cap),
       problem: own ? this.#currentProblem(settings) : null,
+      endpoint: endpoint && {
+        url: endpoint.url,
+        model: endpoint.model,
+        checkSongs: endpoint.checkSongs,
+        hasKey: endpoint.sealedKey !== null,
+      },
     };
   }
 
@@ -114,6 +246,7 @@ export class AstraAccounts {
         "OpenAI could not be reached to check the key, so it was not saved. Try again.",
       );
     this.#save(userId, {
+      provider: "openai",
       sealedKey: this.deps.vault.seal(userId, key),
       keyHint: key.slice(-4),
       ...NO_PROBLEM,

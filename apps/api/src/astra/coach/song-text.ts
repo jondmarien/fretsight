@@ -10,7 +10,7 @@ export interface BarRange {
 }
 
 /** Roughly 10,000 tokens. Of a longer song the rest is only summed up. */
-const MAX_TAB_CHARACTERS = 16_000;
+export const MAX_TAB_CHARACTERS = 16_000;
 
 function chordsOf(song: SongAnalysis): Map<number, string[]> {
   const chords = new Map<number, string[]>();
@@ -57,8 +57,9 @@ export function songText(
   song: SongAnalysis,
   arrangementId: ArrangementId,
   range: BarRange,
+  maxCharacters = MAX_TAB_CHARACTERS,
 ): { text: string; shown: BarRange } {
-  const { tab, end } = tabLines(song, arrangementId, range);
+  const { tab, end } = tabLines(song, arrangementId, range, maxCharacters);
   const { key, tuning } = song;
   const text = [
     "<song>",
@@ -81,8 +82,9 @@ export function draftText(
   draft: SongAnalysis,
   arrangementId: ArrangementId,
   range: BarRange,
+  maxCharacters = MAX_TAB_CHARACTERS,
 ): string {
-  const { tab } = tabLines(draft, arrangementId, range);
+  const { tab } = tabLines(draft, arrangementId, range, maxCharacters);
   return ["<song>", "YOUR PROPOSAL, not in the tab yet", ...tab, "</song>"].join("\n");
 }
 
@@ -91,6 +93,7 @@ function tabLines(
   song: SongAnalysis,
   arrangementId: ArrangementId,
   range: BarRange,
+  maxCharacters: number,
 ): { tab: string[]; end: number } {
   const arrangement = song.arrangements.find((item) => item.id === arrangementId);
   const chords = chordsOf(song);
@@ -112,7 +115,7 @@ function tabLines(
       same === undefined ? notes : `same notes as bar ${same}`,
     ].join(" ");
     size += line.length;
-    if (size > MAX_TAB_CHARACTERS && end > range.start) break;
+    if (size > maxCharacters && end > range.start) break;
     tab.push(line);
   }
   return { tab, end };

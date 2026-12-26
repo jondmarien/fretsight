@@ -1,9 +1,13 @@
 import {
+  AstraProviderSchema,
   AstraSettingsSchema,
   AstraStatusSchema,
   CoachReplySchema,
   CoachRequestSchema,
+  EndpointTestSchema,
   SaveAstraKeySchema,
+  SaveEndpointSchema,
+  TestEndpointSchema,
   UserChangeSchema,
   UserViewSchema,
 } from "@fretsight/schema";
@@ -44,9 +48,39 @@ const saveKeyRoute = createRoute({
   responses: status,
 });
 const deleteKeyRoute = createRoute({ method: "delete", path: "/key", responses: status });
+const saveEndpointRoute = createRoute({
+  method: "put",
+  path: "/endpoint",
+  middleware: limitBody(SMALL_JSON),
+  request: { body: jsonBody(SaveEndpointSchema) },
+  responses: status,
+});
+const deleteEndpointRoute = createRoute({
+  method: "delete",
+  path: "/endpoint",
+  responses: status,
+});
+const testEndpointRoute = createRoute({
+  method: "post",
+  path: "/endpoint/test",
+  middleware: limitBody(SMALL_JSON),
+  request: { body: jsonBody(TestEndpointSchema) },
+  responses: { 200: json(EndpointTestSchema, "What came of it."), ...errors },
+});
+const providerRoute = createRoute({
+  method: "put",
+  path: "/provider",
+  middleware: limitBody(SMALL_JSON),
+  request: { body: jsonBody(AstraProviderSchema) },
+  responses: status,
+});
 
 /** Expects the signed-in user in `c.var.user`, like all routes in this file. */
-export const astraRoutes = (accounts: AstraAccounts, keyLimiter: RateLimiter) =>
+export const astraRoutes = (
+  accounts: AstraAccounts,
+  keyLimiter: RateLimiter,
+  testLimiter: RateLimiter,
+) =>
   createRouter()
     .openapi(statusRoute, (c) => c.json(accounts.status(c.var.user.id), 200))
     .openapi(settingsRoute, (c) =>
@@ -57,7 +91,23 @@ export const astraRoutes = (accounts: AstraAccounts, keyLimiter: RateLimiter) =>
       keyLimiter.take(c.var.user.id);
       return c.json(await accounts.saveKey(c.var.user.id, c.req.valid("json").key), 200);
     })
-    .openapi(deleteKeyRoute, (c) => c.json(accounts.deleteKey(c.var.user.id), 200));
+    .openapi(deleteKeyRoute, (c) => c.json(accounts.deleteKey(c.var.user.id), 200))
+    .openapi(saveEndpointRoute, (c) =>
+      c.json(accounts.saveEndpoint(c.var.user.id, c.req.valid("json")), 200),
+    )
+    .openapi(deleteEndpointRoute, (c) => c.json(accounts.deleteEndpoint(c.var.user.id), 200))
+    .openapi(testEndpointRoute, async (c) => {
+      testLimiter.take(c.var.user.id);
+      allowSlowReply(c);
+      const { user } = c.var;
+      return c.json(
+        await accounts.testEndpoint(user.id, c.req.valid("json"), c.req.raw.signal),
+        200,
+      );
+    })
+    .openapi(providerRoute, (c) =>
+      c.json(accounts.setProvider(c.var.user.id, c.req.valid("json").provider), 200),
+    );
 
 const usersRoute = createRoute({
   method: "get",
@@ -96,5 +146,5 @@ export const coachRoutes = (coach: Coach) =>
   createRouter().openapi(coachRoute, async (c) => {
     allowSlowReply(c);
     const { id } = c.req.valid("param");
-    return c.json(await coach.ask(c.var.user.id, id, c.req.valid("json")), 200);
+    return c.json(await coach.ask(c.var.user.id, id, c.req.valid("json"), c.req.raw.signal), 200);
   });

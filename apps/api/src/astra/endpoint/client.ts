@@ -64,14 +64,21 @@ const AnswerSchema = z.object({
   usage: z.object({ prompt_tokens: count, completion_tokens: count }).nullish().catch(null),
 });
 const ModelsSchema = z.object({ data: z.array(z.unknown()) });
-const ModelSchema = z.object({ id: z.string().min(1).max(MAX_MODEL_NAME).regex(/^\P{C}+$/u) });
+const ModelSchema = z.object({
+  id: z
+    .string()
+    .min(1)
+    .max(MAX_MODEL_NAME)
+    .regex(/^\P{C}+$/u),
+});
 /** Ollama's list of what is in memory. Nobody else has it. */
 const LoadedSchema = z.object({
   models: z.array(z.object({ name: z.string(), context_length: z.int().min(1) })),
 });
 
 const NO_ROOM = /context (size|length|window)|maximum context|exceed_context/i;
-const NO_MODEL = /model\b.{0,300}\b(not found|not exist|not loaded)|(invalid|unknown|no) models?\b/is;
+const NO_MODEL =
+  /model\b.{0,300}\b(not found|not exist|not loaded)|(invalid|unknown|no) models?\b/is;
 const THINKING = /reason|think/i;
 /** Refusals of what we asked for, rather than of who asks or how often. */
 const REFUSES_REQUEST = new Set([400, 422, 500, 501]);
@@ -104,7 +111,7 @@ export class EndpointClient {
   ): Promise<{ attempt: ChatAttempt; manner: Manner }> {
     const timeout = AbortSignal.timeout(timeoutMs);
     const until = signal ? AbortSignal.any([timeout, signal]) : timeout;
-    for (let current = manner; ; ) {
+    for (let current = manner; ;) {
       const attempt = await this.#ask(access, request, current, until);
       const next = attempt.ok ? null : simpler(current, attempt.about);
       if (!next) return { attempt, manner: current };
@@ -253,7 +260,8 @@ async function readBody(response: Response): Promise<string> {
   const decoder = new TextDecoder();
   let text = "";
   let size = 0;
-  for await (const chunk of response.body ?? []) {
+  const chunks: AsyncIterable<Uint8Array> | Iterable<Uint8Array> = response.body ?? [];
+  for await (const chunk of chunks) {
     size += chunk.byteLength;
     // Leaving the loop also closes the connection.
     if (size > MAX_BODY_BYTES) throw new TooLong();
@@ -311,8 +319,7 @@ function broken(error: unknown): Extract<ChatAttempt, { ok: false }> {
   if (name === "AbortError") return { ok: false, code: "endpoint_slow", detail: "stopped" };
   if (code === "UnexpectedRedirect")
     return { ok: false, code: "endpoint_address", detail: "redirect" };
-  if (error instanceof TooLong)
-    return { ok: false, code: "endpoint_address", detail: "too long" };
+  if (error instanceof TooLong) return { ok: false, code: "endpoint_address", detail: "too long" };
   return {
     ok: false,
     code: "endpoint_unreachable",

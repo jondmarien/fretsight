@@ -1,4 +1,11 @@
-import type { CoachReply, CoachRequest, Edit, SongAnalysis, TabBar } from "@fretsight/schema";
+import type {
+  CoachReply,
+  CoachRequest,
+  Edit,
+  ErrorCode,
+  SongAnalysis,
+  TabBar,
+} from "@fretsight/schema";
 import { applyEdits } from "@fretsight/score";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { RequestError } from "../src/lib/api/errors.ts";
@@ -326,6 +333,21 @@ describe("when there is no answer", () => {
     expect(questionProblem(fail("astra_failed"), own).next).toBe("ask-again");
     expect(questionProblem(fail("astra_no_credit"), own).next).toBe("ask-again");
     expect(questionProblem(new UnsavedEditsError(), own).message).toContain("not saved");
+  });
+
+  test("an own AI that is set up wrong leads to Settings, one that is off to another try", () => {
+    const next = (code: ErrorCode) => questionProblem(new RequestError(code, 424, ""), undefined);
+    for (const code of ["endpoint_address", "endpoint_key", "endpoint_model"] as const)
+      expect(next(code).next).toBe("settings");
+    for (const code of [
+      "endpoint_unreachable",
+      "endpoint_context",
+      "endpoint_slow",
+      "endpoint_refused",
+    ] as const) {
+      expect(next(code).next).toBe("ask-again");
+      expect(next(code).message).not.toContain("OpenAI");
+    }
   });
 
   test("the same words are used in Settings", () => {

@@ -59,6 +59,19 @@ const SCHEMA = {
   },
 };
 
+/** The same with rules for entries that small models get wrong, for servers that can hold them to it. */
+export const OWN_AI_SCHEMA: Record<string, unknown> = {
+  ...SCHEMA,
+  properties: {
+    ...SCHEMA.properties,
+    chords: { type: "array", items: { type: "string", pattern: "^[0-9]{1,5} [A-GN][^ ]{0,14}$" } },
+    sections: {
+      type: "array",
+      items: { type: "string", pattern: "^[0-9]{1,5} [A-Z][^0-9]{0,24}$" },
+    },
+  },
+};
+
 // What a long but honest answer needs, in tokens.
 const BASE_TOKENS = 1000;
 const TOKENS_PER_BEAT = 3;

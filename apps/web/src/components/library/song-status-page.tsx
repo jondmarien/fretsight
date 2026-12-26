@@ -1,7 +1,7 @@
 import type { SongDetail } from "@fretsight/schema";
 import { Link } from "@tanstack/react-router";
 import { useRetrySong } from "../../lib/api/mutations.ts";
-import { failureMessage, needsOtherFile, songErrorMessage } from "../../lib/messages.ts";
+import { failureMessage, needsOtherFile, codeMessage } from "../../lib/messages.ts";
 import { useTitle } from "../../lib/use-title.ts";
 import { BackIcon } from "../ui/icons.tsx";
 import { Problem } from "../ui/screens.tsx";
@@ -70,7 +70,7 @@ function Failed({ song }: { song: SongDetail }) {
   return (
     <>
       <p className="text-lg">
-        {songErrorMessage(song.error?.code ?? "analysis_failed")}{" "}
+        {codeMessage(song.error?.code ?? "analysis_failed")}{" "}
         {useless
           ? "Use another recording of the song."
           : "You can try again, or use another recording of the song."}

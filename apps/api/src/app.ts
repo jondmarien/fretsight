@@ -4,6 +4,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { compress } from "hono/compress";
 import { AstraAccounts } from "./astra/accounts.ts";
 import { Coach } from "./astra/coach/service.ts";
+import { EndpointClient } from "./astra/endpoint/client.ts";
 import { Interpreter } from "./astra/interpret/service.ts";
 import { KeyVault } from "./astra/key-vault.ts";
 import { Ledger } from "./astra/ledger.ts";
@@ -50,6 +51,8 @@ export interface AppDeps {
   fetcher?: FetchLike;
   /** Used only for OpenAI. Tests must replace it, because a real call costs money. */
   openAiFetcher?: FetchLike;
+  /** Used only for the AI servers that people enter in their settings. */
+  endpointFetcher?: FetchLike;
   now?: () => number;
   leasePollMs?: number;
   uploadTimeouts?: typeof DEFAULT_TIMEOUTS;
@@ -84,13 +87,14 @@ export function createApp(deps: AppDeps) {
   const signal = new JobSignal();
   const auth = createAuth({ db, config, log, now });
   const client = new OpenAiClient(deps.openAiFetcher ?? fetch);
+  const endpoints = new EndpointClient(deps.endpointFetcher ?? fetch);
   const ledger = new Ledger(db, now);
   const vault = new KeyVault(config.secretsKey);
-  const accounts = new AstraAccounts({ db, vault, ledger, client, config, now });
+  const accounts = new AstraAccounts({ db, vault, ledger, client, endpoints, config, now });
   const jobs = new JobService({ db, store, signal, config, now, log });
   const songs = new SongService({ db, store, jobs, applyEdits, config, now });
   const practice = new PracticeService({ db, now });
-  const astra = { client, ledger, log, accounts };
+  const astra = { client, endpoints, ledger, log, accounts };
   const interpreter = new Interpreter({ ...astra, jobs });
   const coachLimiter = new RateLimiter(10, MINUTE, now);
   const coach = new Coach({ ...astra, songs, applyEdits, limiter: coachLimiter });
@@ -145,7 +149,10 @@ export function createApp(deps: AppDeps) {
   });
 
   app.use("/api/astra/*", signedIn(auth));
-  app.route("/api/astra", astraRoutes(accounts, new RateLimiter(5, MINUTE, now)));
+  app.route(
+    "/api/astra",
+    astraRoutes(accounts, new RateLimiter(5, MINUTE, now), new RateLimiter(10, MINUTE, now)),
+  );
   app.use("/api/users/*", signedIn(auth));
   app.route("/api/users", userRoutes(accounts));
   app.use("/api/storage/*", signedIn(auth));

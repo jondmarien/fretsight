@@ -114,6 +114,7 @@ describe("Astra", () => {
     spentUsd: 0.4,
     capUsd: 5,
     problem: null,
+    endpoint: null,
   };
 
   test("sends the key once, in the body, and never in the address", async () => {
@@ -122,6 +123,22 @@ describe("Astra", () => {
     expect(await api.saveAstraKey(key)).toMatchObject({ keyHint: "ab12" });
     expect(calls[0]).toMatchObject({ url: "/api/astra/key", init: { method: "PUT" } });
     expect(await new Response(calls[0]?.init.body).json()).toEqual({ key });
+  });
+
+  test("sets up and tries out an own AI", async () => {
+    const { api, calls } = answering(200, status);
+    const url = "http://localhost:11434/v1";
+    await api.saveEndpoint({ url, model: "m", checkSongs: false, key: "secret" });
+    await api.chooseProvider("openai");
+    await api.deleteEndpoint();
+    const tested = answering(200, { models: ["m"], problem: null, contextTokens: 8192 });
+    expect((await tested.api.testEndpoint({ url, model: "m" })).models).toEqual(["m"]);
+    expect([...calls, ...tested.calls].map((call) => `${call.init.method} ${call.url}`)).toEqual([
+      "PUT /api/astra/endpoint",
+      "PUT /api/astra/provider",
+      "DELETE /api/astra/endpoint",
+      "POST /api/astra/endpoint/test",
+    ]);
   });
 
   test("changes limits and access where the server expects it", async () => {

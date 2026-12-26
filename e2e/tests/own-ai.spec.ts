@@ -1,0 +1,109 @@
+import type { Page } from "@playwright/test";
+import { expect, scoreReady, test } from "../helpers.ts";
+
+/** A little AI server on this computer, as Ollama would be one. */
+function serveAi(answer: (question: string) => unknown) {
+  const seen: { path: string; key: string | null }[] = [];
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(request) {
+      const { pathname } = new URL(request.url);
+      seen.push({ path: pathname, key: request.headers.get("authorization") });
+      if (pathname === "/v1/models") return Response.json({ data: [{ id: "small:4b" }] });
+      if (pathname !== "/v1/chat/completions") return new Response("Not here", { status: 404 });
+      const { model, messages } = (await request.json()) as {
+        model: string;
+        messages: { content: string }[];
+      };
+      if (model !== "small:4b")
+        return Response.json({ error: { message: `model '${model}' not found` } }, { status: 404 });
+      const content = JSON.stringify(answer(messages.at(-1)?.content ?? ""));
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content } }] });
+    },
+  });
+  return { url: `http://127.0.0.1:${server.port}/v1`, seen, stop: () => server.stop(true) };
+}
+
+const openOwnAi = async (page: Page): Promise<void> => {
+  await page.goto("/settings");
+  await page.getByTestId("provider-endpoint").click();
+};
+/** The other tests in this process use the same account. */
+const forget = (page: Page) =>
+  page.request.delete("/api/astra/endpoint", { headers: { origin: new URL(page.url()).origin } });
+
+test("an own AI is set up in Settings, and says what is wrong until it works", async ({
+  player: page,
+}) => {
+  const ai = serveAi(() => ({ ok: true }));
+  try {
+    await openOwnAi(page);
+    await page.getByTestId("own-ai-url").fill("localhost:11434/v1");
+    await page.getByTestId("own-ai-test").click();
+    await expect(page.getByText("Write the whole address")).toBeVisible();
+
+    await page.getByTestId("own-ai-url").fill("http://127.0.0.1:1/v1");
+    await page.getByTestId("own-ai-test").click();
+    await expect(page.getByTestId("own-ai-problem")).toContainText("Nothing answers");
+
+    await page.getByTestId("own-ai-url").fill(ai.url);
+    await page.getByTestId("own-ai-key").fill("house-key");
+    await page.getByTestId("own-ai-model").fill("another");
+    await page.getByTestId("own-ai-test").click();
+    await expect(page.getByTestId("own-ai-problem")).toContainText("does not have that model");
+    await page.getByTestId("own-ai-found").click();
+    await page.getByTestId("own-ai-test").click();
+    await expect(page.getByTestId("own-ai-news")).toContainText("It works");
+    expect(new Set(ai.seen.map(({ key }) => key))).toEqual(new Set(["Bearer house-key"]));
+
+    await expect(page.getByTestId("own-ai-songs")).not.toBeChecked();
+    await page.getByTestId("own-ai-save").click();
+    await expect(page.getByTestId("own-ai-state")).toContainText("your own AI: small:4b");
+    await page.reload();
+    await expect(page.getByTestId("own-ai-url")).toHaveValue(ai.url);
+    await expect(page.getByTestId("own-ai-key")).toHaveValue("");
+    await expect(page.getByTestId("own-ai")).toContainText("A key is saved for this address");
+    await expect(page.locator("body")).not.toContainText("house-key");
+
+    await page.getByTestId("own-ai-delete").click();
+    await expect(page.getByTestId("own-ai-news")).toContainText("Plucky is off");
+  } finally {
+    await forget(page);
+    await ai.stop();
+  }
+});
+
+test("the coach answers through an own AI, and no money is mentioned", async ({
+  songPage: page,
+}) => {
+  const songUrl = page.url();
+  const ai = serveAi(() => ({
+    onTopic: true,
+    text: "Strum it once and let it ring.",
+    summary: "One slow strum.",
+    bars: [{ bar: 1, beats: ["0+16 down 3:0 2:0 1:0"] }],
+    chords: [],
+  }));
+  try {
+    await openOwnAi(page);
+    await page.getByTestId("own-ai-url").fill(ai.url);
+    await page.getByTestId("own-ai-model").fill("small:4b");
+    await page.getByTestId("own-ai-save").click();
+    await expect(page.getByTestId("own-ai-state")).toContainText("small:4b");
+
+    await page.goto(songUrl);
+    await scoreReady(page);
+    if (!(await page.getByTestId("coach").isVisible()))
+      await page.getByTestId("toggle-coach").click();
+    await page.getByTestId("coach-input").fill("Make the first bar very easy");
+    await page.getByTestId("coach-ask").click();
+    await expect(page.getByTestId("coach-answer")).toHaveText("Strum it once and let it ring.");
+    await expect(page.getByTestId("proposal-preview")).toBeVisible();
+    await expect(page.getByTestId("coach-spent")).toContainText("small:4b answers");
+    await expect(page.getByTestId("coach")).not.toContainText(/OpenAI|\$|cost/);
+  } finally {
+    await forget(page);
+    await ai.stop();
+  }
+});

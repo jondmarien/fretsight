@@ -32,7 +32,15 @@ type Body = NonNullable<RequestInit["body"]>;
 export interface HarnessOptions {
   config?: Partial<Config>;
   deps?: Partial<
-    Pick<AppDeps, "fetcher" | "openAiFetcher" | "leasePollMs" | "uploadTimeouts" | "clientAddress">
+    Pick<
+      AppDeps,
+      | "fetcher"
+      | "openAiFetcher"
+      | "endpointFetcher"
+      | "leasePollMs"
+      | "uploadTimeouts"
+      | "clientAddress"
+    >
   >;
   unlink?: (path: string) => Promise<void>;
   /** Uses this data folder, with its database on disk, and leaves it there. */
@@ -79,6 +87,7 @@ export async function createHarness({ config, deps, unlink, dataDir }: HarnessOp
     applyEdits,
     fetcher: oEmbed,
     openAiFetcher: () => Promise.reject(new Error("This test did not expect a call to OpenAI")),
+    endpointFetcher: () => Promise.reject(new Error("This test did not expect a call to an AI")),
     now,
     leasePollMs: 0,
     clientAddress: (c) => c.req.header("x-test-address") ?? "127.0.0.1",

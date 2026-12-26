@@ -3,10 +3,11 @@ import type { JobService, LeaseCredentials } from "../../jobs/service.ts";
 import { errorFields } from "../../log.ts";
 import { sha256 } from "../../security.ts";
 import type { AstraAccounts } from "../accounts.ts";
+import type { EndpointDeps } from "../endpoint/run.ts";
 import type { AstraDeps } from "../session.ts";
-import { runInterpretation } from "./run.ts";
+import { runInterpretation, runOwnAiInterpretation } from "./run.ts";
 
-interface InterpreterDeps extends AstraDeps {
+interface InterpreterDeps extends AstraDeps, EndpointDeps {
   jobs: JobService;
   accounts: AstraAccounts;
 }
@@ -44,11 +45,17 @@ export class Interpreter {
     try {
       const account = accounts.resolve(song.ownerId);
       if (account === "astra_unavailable") return { run: null, interpretation: null };
-      if (account === "astra_key_rejected") return { run: failed, interpretation: null };
+      if (typeof account === "string") return { run: failed, interpretation: null };
+      if (account.provider === "endpoint" && !account.checkSongs)
+        return { run: null, interpretation: null };
       const mayContinue = (): boolean => isWanted() && account.isCurrent();
-      const outcome = await runInterpretation(this.deps, account, { evidence, song }, mayContinue);
+      const task = { evidence, song };
+      const outcome =
+        account.provider === "endpoint"
+          ? await runOwnAiInterpretation(this.deps, account, task, mayContinue)
+          : await runInterpretation(this.deps, account, task, mayContinue);
       const { costUsd } = outcome;
-      accounts.note(account, outcome.ok ? null : outcome.code);
+      if (account.provider === "openai") accounts.note(account, outcome.ok ? null : outcome.code);
       if (outcome.ok) {
         const { interpretation, tips } = outcome.value;
         return { run: { outcome: "used", costUsd, tips }, interpretation };

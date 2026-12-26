@@ -1,14 +1,22 @@
+import type { AstraProvider } from "@fretsight/schema";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { AstraFacts } from "../../../components/settings/astra-facts.tsx";
+import { useState } from "react";
+import { AstraFacts, OwnAiFacts } from "../../../components/settings/astra-facts.tsx";
 import { AstraKey } from "../../../components/settings/astra-key.tsx";
 import { AstraLimit } from "../../../components/settings/astra-limit.tsx";
 import { AudioStorage } from "../../../components/settings/audio-storage.tsx";
+import { OwnAi } from "../../../components/settings/own-ai.tsx";
 import { ErrorScreen, Problem } from "../../../components/ui/screens.tsx";
-import { astraQuery } from "../../../lib/api/queries.ts";
+import { astraQuery, configQuery } from "../../../lib/api/queries.ts";
 import { sessionQuery } from "../../../lib/auth.ts";
 import { keyProblem } from "../../../lib/coach/problems.ts";
 import { useTitle } from "../../../lib/use-title.ts";
+
+const PROVIDERS: { id: AstraProvider; name: string }[] = [
+  { id: "openai", name: "OpenAI" },
+  { id: "endpoint", name: "Your own AI" },
+];
 
 export const Route = createFileRoute("/_authed/_shell/settings")({ component: SettingsPage });
 
@@ -16,6 +24,12 @@ function SettingsPage() {
   useTitle("Settings");
   const { data: user } = useSuspenseQuery(sessionQuery);
   const { data: status, error, refetch } = useQuery(astraQuery);
+  // Until the server has said so, nothing is offered that it may refuse.
+  const mayUseOwnAi = useQuery(configQuery).data?.publicServer === false;
+  const [picked, setPicked] = useState<AstraProvider | null>(null);
+  const shown = !mayUseOwnAi
+    ? "openai"
+    : (picked ?? (status?.source === "endpoint" ? "endpoint" : "openai"));
 
   if (!status && error) return <ErrorScreen error={error} reset={() => void refetch()} />;
   return (
@@ -29,9 +43,12 @@ function SettingsPage() {
                 Plucky
               </h2>
               <p className="max-w-[62ch]">
-                Plucky is your guitar coach, run by OpenAI's models GPT-6.3 Astra and GPT-6.2 Sol.
-                With a key it corrects the chords and notes of every new song, gives you playing
-                tips, and coaches you next to the tab. Without one, everything else works as before.
+                Plucky is your guitar coach. It explains the song next to the tab and rewrites bars
+                for you.{" "}
+                {shown === "openai"
+                  ? "With a key it is run by OpenAI's models GPT-6.3 Astra and GPT-6.2 Sol, and it also corrects the chords and notes of every new song."
+                  : "It can be run by a model on your own computer, with Ollama, LM Studio, llama.cpp or anything else that speaks the same language."}{" "}
+                Without Plucky, everything else works as before.
               </p>
               {status.problem ? (
                 <Problem testId="astra-problem">
@@ -40,12 +57,27 @@ function SettingsPage() {
                   </p>
                 </Problem>
               ) : null}
-              <AstraKey status={status} />
+              {mayUseOwnAi ? (
+                <div className="segments justify-self-start" role="group" aria-label="What answers">
+                  {PROVIDERS.map(({ id, name }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={shown === id}
+                      onClick={() => setPicked(id)}
+                      data-testid={`provider-${id}`}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {shown === "openai" ? <AstraKey status={status} /> : <OwnAi status={status} />}
             </section>
-            <AstraLimit status={status} />
+            {shown === "openai" ? <AstraLimit status={status} /> : null}
             {user?.isAdmin ? <AudioStorage /> : null}
           </div>
-          <AstraFacts />
+          {shown === "openai" ? <AstraFacts /> : <OwnAiFacts />}
         </div>
       ) : (
         <div className="grid gap-3" aria-label="Loading your settings" role="status">

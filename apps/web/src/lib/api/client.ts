@@ -1,4 +1,5 @@
 import {
+  type AstraProvider,
   type AstraSettings,
   type AstraStatus,
   AstraStatusSchema,
@@ -6,6 +7,8 @@ import {
   CoachReplySchema,
   type CoachRequest,
   type Edit,
+  type EndpointTest,
+  EndpointTestSchema,
   type Promised,
   type RearrangeRequest,
   type ServerConfig,
@@ -18,6 +21,7 @@ import {
   PracticeSchema,
   type SavedLoop,
   SavedLoopSchema,
+  type SaveEndpoint,
   type SongDetail,
   type Lyrics,
   LyricsSchema,
@@ -25,6 +29,7 @@ import {
   type SongSummary,
   SongSummarySchema,
   type SourceKind,
+  type TestEndpoint,
   type UserChange,
   type UserStorage,
   UserStorageSchema,
@@ -75,6 +80,11 @@ export interface Api {
   saveAstraKey(key: string): Promise<AstraStatus>;
   deleteAstraKey(): Promise<AstraStatus>;
   changeAstra(settings: AstraSettings): Promise<AstraStatus>;
+  saveEndpoint(endpoint: SaveEndpoint): Promise<AstraStatus>;
+  deleteEndpoint(): Promise<AstraStatus>;
+  /** Saves nothing. */
+  testEndpoint(endpoint: TestEndpoint): Promise<EndpointTest>;
+  chooseProvider(provider: AstraProvider): Promise<AstraStatus>;
   askCoach(songId: string, request: CoachRequest, signal: AbortSignal): Promise<CoachReply>;
   users(): Promise<UserView[]>;
   changeUser(userId: string, change: UserChange): Promise<UserView>;
@@ -169,6 +179,12 @@ export function createApi(request: Fetch = send, sendFile: SendFile = sendOne): 
     saveAstraKey: (key) => read(AstraStatusSchema, "PUT", "/api/astra/key", { key }),
     deleteAstraKey: () => read(AstraStatusSchema, "DELETE", "/api/astra/key"),
     changeAstra: (settings) => read(AstraStatusSchema, "PATCH", "/api/astra", settings),
+    saveEndpoint: (endpoint) => read(AstraStatusSchema, "PUT", "/api/astra/endpoint", endpoint),
+    deleteEndpoint: () => read(AstraStatusSchema, "DELETE", "/api/astra/endpoint"),
+    testEndpoint: (endpoint) =>
+      read(EndpointTestSchema, "POST", "/api/astra/endpoint/test", endpoint),
+    chooseProvider: (provider) =>
+      read(AstraStatusSchema, "PUT", "/api/astra/provider", { provider }),
     askCoach: async (songId, request, signal) =>
       parse(CoachReplySchema, await call("POST", songPath(songId, "/coach"), request, { signal })),
     users: () => read(z.array(UserViewSchema), "GET", "/api/users"),
