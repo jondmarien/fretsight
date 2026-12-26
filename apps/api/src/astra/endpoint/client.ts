@@ -40,7 +40,7 @@ export type ChatAttempt =
       /** For our log: only ever our own words and numbers, never the server's. */
       detail: string;
       /** What another try could leave out. */
-      about?: "request" | "thinking";
+      about?: "request" | "thinking" | "unknown";
     };
 
 /** Far more than any answer needs. Whoever runs the server can send whatever they like. */
@@ -80,6 +80,8 @@ const NO_ROOM = /context (size|length|window)|maximum context|exceed_context/i;
 const NO_MODEL =
   /model\b.{0,300}\b(not found|not exist|not loaded)|(invalid|unknown|no) models?\b/is;
 const THINKING = /reason|think/i;
+/** Asking again would only make the computer load the model once more. */
+const BROKE_DOWN = /memory|insufficient|terminated|crash|killed|exit (status|code)/i;
 /** Refusals of what we asked for, rather than of who asks or how often. */
 const REFUSES_REQUEST = new Set([400, 422, 500, 501]);
 
@@ -111,11 +113,27 @@ export class EndpointClient {
   ): Promise<{ attempt: ChatAttempt; manner: Manner }> {
     const timeout = AbortSignal.timeout(timeoutMs);
     const until = signal ? AbortSignal.any([timeout, signal]) : timeout;
+    let unknown = 0;
     for (let current = manner; ;) {
       const attempt = await this.#ask(access, request, current, until);
-      const next = attempt.ok ? null : simpler(current, attempt.about);
+      if (!attempt.ok && attempt.about === "unknown") unknown += 1;
+      const next = attempt.ok || unknown > 1 ? null : simpler(current, attempt.about);
       if (!next) return { attempt, manner: current };
       current = next;
+    }
+  }
+
+  /**
+   * Whether somebody is there at all. A firewall that drops everything would otherwise look like a slow
+   * model, and only after minutes.
+   */
+  async isThere({ url, apiKey }: EndpointAccess, signal?: AbortSignal): Promise<boolean> {
+    try {
+      const response = await this.#get(`${url}/models`, apiKey, signal);
+      await response.body?.cancel();
+      return true;
+    } catch (error) {
+      return !isSilent(broken(error));
     }
   }
 
@@ -185,7 +203,8 @@ export class EndpointClient {
         .flatMap((item) => ModelSchema.safeParse(item).data?.id ?? [])
         .slice(0, MAX_MODELS);
     } catch (error) {
-      return broken(error).code;
+      const problem = broken(error);
+      return isSilent(problem) ? "endpoint_unreachable" : problem.code;
     }
   }
 
@@ -202,11 +221,12 @@ export class EndpointClient {
     }
   }
 
-  #get(url: string, apiKey: string | null): Promise<Response> {
+  #get(url: string, apiKey: string | null, signal?: AbortSignal): Promise<Response> {
+    const timeout = AbortSignal.timeout(LIST_TIMEOUT_MS);
     return this.fetcher(url, {
       headers: authorization(apiKey),
       redirect: "error",
-      signal: AbortSignal.timeout(LIST_TIMEOUT_MS),
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     });
   }
 }
@@ -243,7 +263,7 @@ export function withoutRules(schema: Record<string, unknown>): Record<string, un
 /** The next thing to try after a refusal, or null when nothing is left to leave out. */
 function simpler(
   { format, noThinking }: Manner,
-  about: "request" | "thinking" | undefined,
+  about: Extract<ChatAttempt, { ok: false }>["about"],
 ): Manner | null {
   if (!about) return null;
   if (about === "thinking" && noThinking) return { format, noThinking: false };
@@ -304,12 +324,18 @@ function readAnswer(body: string, { noThinking }: Manner): ChatAttempt {
 function refused(status: number, body: string): Extract<ChatAttempt, { ok: false }> {
   const failed = (code: AstraErrorCode) => ({ ok: false, code, detail: `http ${status}` }) as const;
   if (status === 401 || status === 403) return failed("endpoint_key");
+  if (status === 402) return failed("endpoint_credit");
   if (NO_ROOM.test(body)) return failed("endpoint_context");
   if (NO_MODEL.test(body)) return failed("endpoint_model");
   if (status === 404 || status === 405) return failed("endpoint_address");
-  if (!REFUSES_REQUEST.has(status)) return failed("endpoint_refused");
-  return { ...failed("endpoint_refused"), about: THINKING.test(body) ? "thinking" : "request" };
+  if (!REFUSES_REQUEST.has(status) || BROKE_DOWN.test(body)) return failed("endpoint_refused");
+  const about = THINKING.test(body) ? "thinking" : status === 500 ? "unknown" : "request";
+  return { ...failed("endpoint_refused"), about };
 }
+
+/** For something as small as a list of models, no answer in time means that nobody is there. */
+const isSilent = ({ code, detail }: Extract<ChatAttempt, { ok: false }>): boolean =>
+  code === "endpoint_unreachable" || detail === "timeout";
 
 /** Only names we know go on, because an error can repeat the address. */
 function broken(error: unknown): Extract<ChatAttempt, { ok: false }> {

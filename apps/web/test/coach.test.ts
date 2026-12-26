@@ -343,6 +343,7 @@ describe("when there is no answer", () => {
       "endpoint_unreachable",
       "endpoint_context",
       "endpoint_slow",
+      "endpoint_credit",
       "endpoint_refused",
     ] as const) {
       expect(next(code).next).toBe("ask-again");

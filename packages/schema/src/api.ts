@@ -52,6 +52,7 @@ export const ErrorCodeSchema = z.enum([
   "endpoint_model",
   "endpoint_context",
   "endpoint_slow",
+  "endpoint_credit",
   "endpoint_refused",
   "internal",
 ]);

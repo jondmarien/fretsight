@@ -103,6 +103,23 @@ describe("a server that refuses part of the request", () => {
     expect(fake.sent).toHaveLength(8);
   });
 
+  test("is not asked again and again when it breaks down", async () => {
+    const errors: [number, string, number][] = [
+      [500, "model requires more system memory (9.1 GiB) than is available (5.0 GiB)", 1],
+      [500, "llama runner process has terminated: exit status 2", 1],
+      [400, "The model has crashed without additional information", 1],
+      // It says too little to know, so one simpler try is worth it.
+      [500, "internal error", 2],
+    ];
+    for (const [status, message, times] of errors) {
+      fake = new FakeEndpoint();
+      client = new EndpointClient(fake.fetch);
+      fake.next(...Array.from({ length: 8 }, () => () => chatError(status, message)));
+      expect((await chat()).attempt).toMatchObject({ ok: false, code: "endpoint_refused" });
+      expect(fake.sent).toHaveLength(times);
+    }
+  });
+
   test("a model that thinks all the same gets room for it", async () => {
     expect(await outcome(completion("", "length"), completion("{}"))).toBe("{}");
     expect(fake.sent[1]?.body.max_tokens).toBeGreaterThan(2000);
@@ -135,7 +152,7 @@ describe("what went wrong", () => {
     ],
     ["endpoint_context", completion('{"text":"cut o', "length")],
     ["endpoint_refused", chatError(429, "Slow down")],
-    ["endpoint_refused", chatError(402, "Pay")],
+    ["endpoint_credit", chatError(402, "Insufficient credits, or fewer max_tokens for this model")],
   ])("%s", async (code, reply) => {
     expect(await outcome(reply)).toBe(code);
     expect(fake.sent).toHaveLength(1);
@@ -244,6 +261,17 @@ describe("a test of the connection", () => {
     });
     fake.models = () => Promise.reject(Object.assign(new Error("x"), { code: "ECONNREFUSED" }));
     expect(await check()).toMatchObject({ models: [], problem: "endpoint_unreachable" });
+  });
+
+  test("does not wait for an answer where even the list never comes", async () => {
+    // A firewall that drops everything looks like this: only our own time limit ends the request.
+    fake.models = () => Promise.reject(new DOMException("x", "TimeoutError"));
+    expect(await check()).toEqual({
+      models: [],
+      problem: "endpoint_unreachable",
+      contextTokens: null,
+    });
+    expect(fake.sent).toEqual([]);
   });
 
   test("keeps a silly list of models short", async () => {

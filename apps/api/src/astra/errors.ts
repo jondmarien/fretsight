@@ -17,6 +17,7 @@ const MESSAGES: Record<AstraErrorCode, string> = {
   endpoint_model: "Your AI server does not have this model.",
   endpoint_context: "The model had too little room for the song and the answer.",
   endpoint_slow: "Your AI did not finish in time.",
+  endpoint_credit: "The service behind your AI wants to be paid first.",
   endpoint_refused: "Your AI server answered with an error.",
 };
 
@@ -33,6 +34,7 @@ const STATUS = {
   endpoint_model: 424,
   endpoint_context: 424,
   endpoint_slow: 424,
+  endpoint_credit: 402,
   endpoint_refused: 424,
 } as const satisfies Record<AstraErrorCode, number>;
 
