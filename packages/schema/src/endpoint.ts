@@ -18,6 +18,9 @@ export const EndpointUrlSchema = z
   .refine((text) => endpointUrl(text) !== null, "Not an address that starts with http or https")
   .overwrite((text) => endpointUrl(text) ?? text);
 
+/** The context length we ask for: room for the instructions, the song and an answer. */
+export const OWN_AI_TOKENS = 8192;
+
 /** An AI server that somebody runs or chose, which speaks OpenAI's Chat Completions. */
 export const EndpointSchema = z.object({
   /** Such as `http://localhost:11434/v1`. */

@@ -4,6 +4,7 @@ import type { Purpose } from "../ledger.ts";
 import type { AstraRequest } from "../openai.ts";
 import type { Outcome } from "../session.ts";
 import { type EndpointAccess, type EndpointClient, FIRST_MANNER } from "./client.ts";
+import { roomLeft, tokensIn } from "./room.ts";
 import { chatRequest, jsonIn, type Refused } from "./text.ts";
 
 export interface EndpointDeps {
@@ -43,6 +44,7 @@ export class EndpointSession {
   readonly #deadline: number;
   #manner = FIRST_MANNER;
   #lastMs = 0;
+  #isThere = false;
 
   constructor(
     private readonly deps: EndpointDeps,
@@ -52,15 +54,24 @@ export class EndpointSession {
     this.#deadline = performance.now() + limits.totalMs;
   }
 
-  /** Whether another answer like the last one would come in time. */
-  get hasTimeForMore(): boolean {
-    return this.#deadline - performance.now() > Math.max(this.#lastMs, MIN_CALL_MS);
+  /** Asks for another answer instead of a refused one. Null without time or room for one as long. */
+  async again(request: AstraRequest, refused: Refused): Promise<{ text: string } | null> {
+    if (this.#deadline - performance.now() < Math.max(this.#lastMs, MIN_CALL_MS)) return null;
+    const room = roomLeft(chatRequest({ ...request, maxOutputTokens: 0 }, refused));
+    if (room < tokensIn(refused.text)) return null;
+    const maxOutputTokens = Math.min(request.maxOutputTokens, room);
+    return this.ask({ ...request, maxOutputTokens }, refused);
   }
 
   /** The JSON of the answer. Throws `AstraError` when none came. */
   async ask(request: AstraRequest, refused?: Refused): Promise<{ text: string }> {
     const { purpose, mayContinue, signal } = this.limits;
     if (!mayContinue() || signal?.aborted) throw new AstraError("astra_unavailable");
+    this.#isThere ||= await this.deps.endpoints.isThere(this.access, signal);
+    if (!this.#isThere) {
+      this.deps.log.warn("endpoint call", { purpose, outcome: "endpoint_unreachable" });
+      throw new AstraError("endpoint_unreachable");
+    }
     const start = performance.now();
     const timeoutMs = Math.floor(this.#deadline - start);
     if (timeoutMs < MIN_CALL_MS) throw new AstraError("endpoint_slow");

@@ -17,7 +17,8 @@ import {
   runAstra,
   worstCost,
 } from "../session.ts";
-import { ownAiRequest, strayBars } from "./own-ai.ts";
+import { ownAiRequest } from "./own-ai.ts";
+import { copiedExamples, remarks } from "./own-ai-checks.ts";
 import { coachRequest, correctionText } from "./prompt.ts";
 import { buildProposal, type CoachAnswer, readCoachReply } from "./proposal.ts";
 import type { BarRange } from "./song-text.ts";
@@ -38,9 +39,6 @@ const OFF_TOPIC =
   "I can only help with this song, guitar and music. Ask me about a chord, a hard bar, or how to practise a part.";
 const NO_VALID_CHANGE =
   "I also tried to write this into the tab, but the change did not pass the app's checks, so there is nothing to apply.";
-
-/** Smaller models like to say so, and the player would look for the change in vain. */
-const NOTHING_CHANGED = "Nothing in the tab was changed.";
 
 interface CoachDeps extends AstraDeps, EndpointDeps {
   songs: SongService;
@@ -147,10 +145,8 @@ export class Coach {
     return runEndpoint(this.deps, account, limits, (session) =>
       this.#converse(question, {
         first: () => session.ask(first),
-        again: async ({ text }, problems) =>
-          session.hasTimeForMore
-            ? session.ask(first, { text, feedback: correctionText(problems) })
-            : null,
+        again: ({ text }, problems) =>
+          session.again(first, { text, feedback: correctionText(problems) }),
         allowed: shown,
         ownAi: true,
       }),
@@ -171,7 +167,7 @@ export class Coach {
   }
 
   async #converse(
-    { song, request: { arrangement, revision } }: Question,
+    { song, draft, request: { arrangement, revision } }: Question,
     { first, again, allowed, ownAi }: Answerer,
   ): Promise<Draft> {
     const { applyEdits, log } = this.deps;
@@ -179,17 +175,14 @@ export class Coach {
       const idPrefix = `astra-${crypto.randomUUID().slice(0, 13)}`;
       const scope = { song, arrangement, allowed, applyEdits, idPrefix };
       const { edits, problems } = buildProposal(answer, scope);
-      const stray = ownAi && problems.length === 0 ? strayBars(edits, song, arrangement) : [];
-      return { edits, problems: [...problems, ...stray] };
+      const copied =
+        ownAi && problems.length === 0 ? copiedExamples({ edits, song, arrangement }) : [];
+      return { edits, problems: [...problems, ...copied] };
     };
     const finish = (answer: CoachAnswer, { edits }: ReturnType<typeof check>): Draft => {
-      const wroteMusic = answer.bars.length + answer.chords.length > 0;
-      const text =
-        edits.length === 0 && wroteMusic && ownAi
-          ? textWith(answer, NOTHING_CHANGED)
-          : textOf(answer, MAX_TEXT);
+      const notes = ownAi ? remarks(answer, { edits, song, arrangement }, draft) : [];
       return {
-        text,
+        text: notes.length > 0 ? textWith(answer, notes.join(" ")) : textOf(answer, MAX_TEXT),
         proposal: edits.length > 0 ? { summary: summaryOf(answer), revision, edits } : null,
       };
     };

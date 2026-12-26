@@ -1,6 +1,8 @@
 import type { Interpretation, InterpretRequest } from "@fretsight/schema";
 import type { EndpointAccount } from "../accounts.ts";
+import { roomLeft } from "../endpoint/room.ts";
 import { type EndpointDeps, runEndpoint } from "../endpoint/run.ts";
+import { chatRequest } from "../endpoint/text.ts";
 import { AstraError } from "../errors.ts";
 import type { Logger } from "../../log.ts";
 import { type AstraDeps, type Outcome, type PaidAccount, runAstra, worstCost } from "../session.ts";
@@ -29,13 +31,29 @@ export interface PlannedPassage {
 export function planInterpretation(
   evidence: InterpretRequest,
   song: SongName | null,
+  finer = 1,
 ): { placed: PlacedNote[]; passages: PlannedPassage[] } {
   const placed = placeNotes(evidence);
-  const passages = splitIntoPassages(evidence, placed).map((passage) => ({
+  const passages = splitIntoPassages(evidence, placed, finer).map((passage) => ({
     passage,
     request: interpretRequest(evidence, placed, passage, song),
   }));
   return { placed, passages };
+}
+
+/** With more parts than this, no computer would finish in time. */
+const FINEST = 8;
+
+/** The same in parts that are small enough for the context length we ask for. */
+export function planOwnAi(
+  evidence: InterpretRequest,
+  song: SongName | null,
+): ReturnType<typeof planInterpretation> {
+  for (let finer = 1; ; finer++) {
+    const plan = planInterpretation(evidence, song, finer);
+    const fits = plan.passages.every(({ request }) => roomLeft(chatRequest(request)) >= 0);
+    if (fits || finer === FINEST) return plan;
+  }
 }
 
 /**
@@ -68,7 +86,7 @@ export function runOwnAiInterpretation(
   { evidence, song }: { evidence: InterpretRequest; song: SongName | null },
   mayContinue: () => boolean,
 ): Promise<Outcome<SongReading>> {
-  const plan = planInterpretation(evidence, song);
+  const plan = planOwnAi(evidence, song);
   const limits = { purpose: "interpret", totalMs: TOTAL_MS, mayContinue } as const;
   return runEndpoint(deps, account, limits, (session) =>
     readSong(plan, evidence, deps.log, 1, (request) => session.ask(request)),
