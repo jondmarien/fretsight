@@ -4,6 +4,7 @@ import { BackupError, createBackup, restoreBackup, type Summary } from "./backup
 import { ConfigError, loadDataDir } from "./config.ts";
 import { type Db, openDatabase } from "./db/client.ts";
 import { runMigrations } from "./db/migrate.ts";
+import { install } from "./install.ts";
 import { createInvite } from "./invites.ts";
 import { resetPassword } from "./passwords.ts";
 
@@ -13,6 +14,7 @@ const USAGE = `Usage:
   bun src/cli.ts backup <folder>         Puts a new backup in this folder. The server may be running.
       --no-audio                         Leaves the recordings out, which makes it small.
   bun src/cli.ts restore <backup>        Goes back to a backup. Stop the server first.
+  bun src/cli.ts setup <folder>          Puts a compose.yaml and a .env with new secrets there, for Docker.
 `;
 
 function findDataDir(mayBeNew: boolean): string {
@@ -83,6 +85,21 @@ ${result.spendingKept ? "" : "The old database could not be read, so what Plucky
   );
 }
 
+async function setUp(folder: string): Promise<void> {
+  const made = await install(folder);
+  const line = (name: string, isNew: boolean): string =>
+    isNew ? `Wrote ${name}.` : `${name} was there already and stays as it is.`;
+  process.stderr.write(
+    `${line("compose.yaml", made.compose)}
+${line(".env", made.env)}
+
+Start it:              docker compose up -d
+Get an invite code:    docker compose exec app plucksight invite
+Then open:             http://localhost:8787
+`,
+  );
+}
+
 const [command, ...rest] = process.argv.slice(2);
 const args = rest.filter((arg) => !arg.startsWith("--"));
 const flags = rest.filter((arg) => arg.startsWith("--"));
@@ -98,6 +115,8 @@ try {
     await backup(target, flags.length === 0);
   } else if (command === "restore" && target && rest.length === 1) {
     await restore(target);
+  } else if (command === "setup" && target && rest.length === 1) {
+    await setUp(resolve(target));
   } else {
     process.stderr.write(USAGE);
     process.exitCode = 2;

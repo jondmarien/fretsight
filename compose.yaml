@@ -28,7 +28,7 @@ services:
     build:
       context: .
       dockerfile: docker/worker.Dockerfile
-      args: { DEVICE: "${DEVICE:-cpu}" }
+      args: { DEVICE: "${DEVICE:-cpu}", YOUTUBE: "${YOUTUBE-youtube}" }
     restart: unless-stopped
     depends_on: { app: { condition: service_healthy } }
     environment:

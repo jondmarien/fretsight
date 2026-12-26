@@ -66,6 +66,11 @@ Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Mo
 2. Accuracy with a full band. A made-up band scores 0.79; real songs need chords and notes corrected by hand.
 3. Triplets, then hammer-ons, slides and bends.
 
+## Releases
+Tag a version, such as `v0.1.0`, or make a release with a new tag on GitHub. `.github/workflows/release.yml` then builds both images for Intel and ARM and publishes them at `ghcr.io/jondmarien/plucksight` and `plucksight-worker`. People install them with the `setup` command (`apps/api/src/install.ts`), which copies `docker/compose.images.yaml`. A test keeps that file the same as `compose.yaml`.
+- **The images have no `yt-dlp`.** It brings `mutagen`, which is under the GPL, and downloads are off anyway. ffmpeg stays, and the image says where its source code is.
+- GitHub makes new packages private. Jon has to set both to public once.
+
 ## The demo
 `bun run build:demo` makes the same app without a server, for [plucksight.app](https://plucksight.app). `apps/web/src/demo/server.ts` answers in the browser what the API would, for one song, and forgets everything with the page. Nothing of it may end up in the normal build: `e2e/demo` checks that, and that the demo sends nothing to anybody.
 - `vercel.json` has the build, the headers and the rewrites. `e2e/demo/serve.ts` reads the same file, so the tests run under the real Content-Security-Policy.

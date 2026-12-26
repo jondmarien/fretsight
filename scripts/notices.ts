@@ -27,8 +27,9 @@ const CREDITS = `This list
 ---------
 It covers the web app and its server. The worker, which works out the songs, is a program of its own
 that never reaches a browser. Its Python packages are listed in apps/worker/uv.lock and are installed
-with their own licences. Whoever passes on a finished image of the worker passes on those too, and
-some of them (ffmpeg, for one) ask for more than a notice.
+with their own licences, which are also in the Docker image, next to each package. The image has
+programs from Debian as well, such as ffmpeg, which is under the GPL. The file
+/usr/share/doc/SOURCES.txt in it says where to get the source code of exactly those versions.
 
 Models
 ------
