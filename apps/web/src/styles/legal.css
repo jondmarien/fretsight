@@ -1,0 +1,28 @@
+@layer components {
+  .legal {
+    display: grid;
+    max-width: 62ch;
+    gap: 0.875rem;
+  }
+  .legal h2 {
+    margin-top: 1rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .legal :is(ol, ul) {
+    display: grid;
+    gap: 0.5rem;
+    padding-left: 1.5rem;
+  }
+  .legal ol {
+    list-style: decimal;
+  }
+  .legal ul {
+    list-style: disc;
+  }
+  .legal address {
+    display: grid;
+    font-style: normal;
+    white-space: pre-line;
+  }
+}

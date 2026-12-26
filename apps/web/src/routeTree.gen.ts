@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as AuthedRouteImport } from "./routes/_authed";
+import { Route as CopyrightRouteImport } from "./routes/copyright";
 import { Route as SignInRouteImport } from "./routes/sign-in";
 import { Route as SignUpRouteImport } from "./routes/sign-up";
 import { Route as AuthedShellRouteImport } from "./routes/_authed/_shell";
@@ -23,6 +24,11 @@ import { Route as AuthedSongsSongIdRouteImport } from "./routes/_authed/songs.$s
 
 const AuthedRoute = AuthedRouteImport.update({
   id: "/_authed",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CopyrightRoute = CopyrightRouteImport.update({
+  id: "/copyright",
+  path: "/copyright",
   getParentRoute: () => rootRouteImport,
 } as any);
 const SignInRoute = SignInRouteImport.update({
@@ -77,6 +83,7 @@ const AuthedSongsSongIdRoute = AuthedSongsSongIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   "/": typeof AuthedShellIndexRoute;
+  "/copyright": typeof CopyrightRoute;
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
   "/invites": typeof AuthedShellInvitesRoute;
@@ -88,6 +95,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   "/": typeof AuthedShellIndexRoute;
+  "/copyright": typeof CopyrightRoute;
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
   "/invites": typeof AuthedShellInvitesRoute;
@@ -100,6 +108,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/_authed": typeof AuthedRouteWithChildren;
+  "/copyright": typeof CopyrightRoute;
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
   "/_authed/_shell": typeof AuthedShellRouteWithChildren;
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | "/"
+    | "/copyright"
     | "/sign-in"
     | "/sign-up"
     | "/invites"
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
+    | "/copyright"
     | "/sign-in"
     | "/sign-up"
     | "/invites"
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
   id:
     | "__root__"
     | "/_authed"
+    | "/copyright"
     | "/sign-in"
     | "/sign-up"
     | "/_authed/_shell"
@@ -151,6 +163,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthedRoute: typeof AuthedRouteWithChildren;
+  CopyrightRoute: typeof CopyrightRoute;
   SignInRoute: typeof SignInRoute;
   SignUpRoute: typeof SignUpRoute;
 }
@@ -162,6 +175,13 @@ declare module "@tanstack/react-router" {
       path: "";
       fullPath: "/";
       preLoaderRoute: typeof AuthedRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/copyright": {
+      id: "/copyright";
+      path: "/copyright";
+      fullPath: "/copyright";
+      preLoaderRoute: typeof CopyrightRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/sign-in": {
@@ -274,6 +294,7 @@ const AuthedRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   AuthedRoute: AuthedRouteWithChildren,
+  CopyrightRoute: CopyrightRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
 };

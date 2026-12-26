@@ -1,4 +1,5 @@
 import { join, resolve } from "node:path";
+import type { ServerConfig } from "@fretsight/schema";
 import { z } from "zod";
 
 const MIB = 1024 * 1024;
@@ -25,6 +26,9 @@ const EnvSchema = z.object({
   WEB_DIST: optional(z.string().optional()),
   TRUST_PROXY: flag(false),
   PUBLIC_SERVER: flag(false),
+  COPYRIGHT_EMAIL: optional(z.email().optional()),
+  OPERATOR_NAME: optional(z.string().max(200).optional()),
+  OPERATOR_ADDRESS: optional(z.string().max(500).optional()),
   YTDLP_ENABLED: flag(false),
   LYRICS_ENABLED: flag(false),
   MAX_UPLOAD_MB: count(200, 4096),
@@ -52,6 +56,8 @@ export interface Config {
    * every upload, no YouTube downloads and no lyrics without a licence.
    */
   publicServer: boolean;
+  /** Where musicians and publishers can complain. Null on somebody's own server. */
+  copyrightContact: ServerConfig["copyrightContact"];
   /** Off unless switched on: YouTube's terms do not allow downloads. */
   ytdlpEnabled: boolean;
   /** Off unless switched on: the collection they come from gives no licence for them. */
@@ -101,6 +107,14 @@ export function loadConfig(env: Env): Config {
     webDist: values.WEB_DIST ? resolve(values.WEB_DIST) : null,
     trustProxy: values.TRUST_PROXY,
     publicServer: values.PUBLIC_SERVER,
+    copyrightContact:
+      values.PUBLIC_SERVER && values.COPYRIGHT_EMAIL
+        ? {
+            email: values.COPYRIGHT_EMAIL,
+            name: values.OPERATOR_NAME ?? null,
+            address: values.OPERATOR_ADDRESS ?? null,
+          }
+        : null,
     ytdlpEnabled: values.YTDLP_ENABLED,
     lyricsEnabled: values.LYRICS_ENABLED,
     maxUploadBytes: values.MAX_UPLOAD_MB * MIB,
@@ -117,6 +131,7 @@ function assertFitForThePublic(values: z.output<typeof EnvSchema>): void {
     values.YTDLP_ENABLED && "YTDLP_ENABLED: must be off, because YouTube does not allow downloads",
     values.LYRICS_ENABLED &&
       "LYRICS_ENABLED: must be off, because the words come without a licence",
+    !values.COPYRIGHT_EMAIL && "COPYRIGHT_EMAIL: is required, so that musicians can complain",
     !values.PUBLIC_URL?.startsWith("https://") && "PUBLIC_URL: must be an https address",
   ].filter((problem) => problem !== false);
   if (problems.length > 0)

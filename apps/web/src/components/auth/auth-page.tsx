@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CopyrightLink } from "../legal/copyright-link.tsx";
 import { BrandMark } from "../ui/brand-mark.tsx";
 import { ThemeButton } from "../ui/theme-button.tsx";
 
@@ -10,7 +11,7 @@ interface AuthPageProps {
 
 export function AuthPage({ title, intro, children }: AuthPageProps) {
   return (
-    <main className="grid min-h-dvh grid-rows-[auto_1fr] px-4 pt-2 pb-6 sm:px-6">
+    <main className="grid min-h-dvh grid-rows-[auto_1fr_auto] px-4 pt-2 pb-6 sm:px-6">
       <div className="flex min-h-11 items-center justify-between">
         <span className="flex items-center gap-2.5 text-lg font-bold">
           <BrandMark />
@@ -25,6 +26,7 @@ export function AuthPage({ title, intro, children }: AuthPageProps) {
         </div>
         {children}
       </div>
+      <CopyrightLink />
     </main>
   );
 }

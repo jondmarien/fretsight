@@ -12,6 +12,9 @@ services:
       SECRETS_KEY: ${SECRETS_KEY:?run bun scripts/setup.ts or fill in .env}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${PORT:-8787}}
       PUBLIC_SERVER: ${PUBLIC_SERVER:-false}
+      COPYRIGHT_EMAIL: ${COPYRIGHT_EMAIL:-}
+      OPERATOR_NAME: ${OPERATOR_NAME:-}
+      OPERATOR_ADDRESS: ${OPERATOR_ADDRESS:-}
       YTDLP_ENABLED: ${YTDLP_ENABLED:-false}
       LYRICS_ENABLED: ${LYRICS_ENABLED:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}

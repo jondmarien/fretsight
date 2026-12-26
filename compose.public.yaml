@@ -1,7 +1,8 @@
-# For a server with an address of its own, open to the internet. Put these two lines in .env, and every
+# For a server with an address of its own, open to the internet. Put these lines in .env, and every
 # `docker compose` command uses this file too (on Windows with a semicolon instead of the colon):
 #   DOMAIN=songs.example.com
 #   COMPOSE_FILE=compose.yaml:compose.public.yaml
+#   COPYRIGHT_EMAIL=copyright@example.com
 # How to set up a whole server: docs/deploy/README.md
 
 x-logging: &logging
@@ -13,6 +14,7 @@ services:
     environment:
       PUBLIC_URL: https://${DOMAIN:?add DOMAIN to .env}
       PUBLIC_SERVER: "true"
+      COPYRIGHT_EMAIL: ${COPYRIGHT_EMAIL:?add COPYRIGHT_EMAIL to .env}
       TRUST_PROXY: "true"
     logging: *logging
 

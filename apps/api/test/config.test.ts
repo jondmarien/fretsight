@@ -52,8 +52,22 @@ test.each(["true", "1", "yes", "on"])(
 );
 
 test("a public server does not start with what the public may not have", () => {
-  const env = { ...SECRETS, PUBLIC_SERVER: "true", PUBLIC_URL: "https://songs.example.com" };
-  expect(loadConfig(env)).toMatchObject({ publicServer: true, ytdlpEnabled: false });
+  const contact = { COPYRIGHT_EMAIL: "copyright@example.com", OPERATOR_NAME: "Ann" };
+  const env = {
+    ...SECRETS,
+    ...contact,
+    PUBLIC_SERVER: "true",
+    PUBLIC_URL: "https://songs.example.com",
+  };
+  expect(loadConfig(env)).toMatchObject({
+    publicServer: true,
+    ytdlpEnabled: false,
+    copyrightContact: { email: "copyright@example.com", name: "Ann", address: null },
+  });
+  // Nobody should put an address online by accident.
+  expect(loadConfig({ ...env, PUBLIC_SERVER: "false" }).copyrightContact).toBeNull();
+  expect(failure({ ...env, COPYRIGHT_EMAIL: "" })).toContain("COPYRIGHT_EMAIL: is required");
+  expect(failure({ ...env, COPYRIGHT_EMAIL: "nobody" })).toContain("COPYRIGHT_EMAIL");
   const wrong = { YTDLP_ENABLED: "true", LYRICS_ENABLED: "true", PUBLIC_URL: "http://1.2.3.4" };
   for (const [name, value] of Object.entries(wrong)) {
     const message = failure({ ...env, [name]: value });

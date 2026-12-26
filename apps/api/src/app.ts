@@ -97,6 +97,7 @@ export function createApp(deps: AppDeps) {
 
   const serverConfig: ServerConfig = {
     publicServer: config.publicServer,
+    copyrightContact: config.copyrightContact,
     ytdlpEnabled: config.ytdlpEnabled,
     lyricsEnabled: config.lyricsEnabled,
     maxUploadBytes: config.maxUploadBytes,

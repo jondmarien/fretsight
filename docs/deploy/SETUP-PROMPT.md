@@ -25,7 +25,7 @@ You are on a new Ubuntu 24.04 server, in a clone of this repository. Set Plucksi
 - `systemctl is-enabled docker` says enabled.
 
 ## 3. Settings
-Only if there is no `.env` yet. Put in the real address:
+Only if there is no `.env` yet. Put in the real address, and ask the person for the email address for complaints about copyright. Everybody can read it at `/copyright`:
 
 ```bash
 (
@@ -33,6 +33,7 @@ Only if there is no `.env` yet. Put in the real address:
   {
     echo "DOMAIN=example.com"
     echo "COMPOSE_FILE=compose.yaml:compose.public.yaml"
+    echo "COPYRIGHT_EMAIL=copyright@example.com"
     for name in AUTH_SECRET WORKER_TOKEN SECRETS_KEY; do echo "$name=$(openssl rand -hex 32)"; done
   } > .env
 )
@@ -50,6 +51,7 @@ The first build downloads a few GB. Then check each of these, and keep the answe
 - `docker compose ps` shows `app`, `worker` and `caddy` running.
 - `curl -sS -o /dev/null -w '%{http_code}\n' https://<address>/healthz` says 200, without `-k`. If not, read `docker compose logs caddy`.
 - `https://<address>/worker/v1/lease` says 404. `http://<address>` leads to https, and `https://www.<address>` leads to the one without www.
+- `https://<address>/copyright` opens without signing in and shows the right email address. Ask the person to send a message to it from another account, and to say whether it arrived.
 - `ss -tlnp` shows Docker on 80, 443 and, only for 127.0.0.1, 8787. Nothing else of this app may be open to the outside.
 - **Do not take a test song through with `scripts/smoke.ts` yet.** The first account becomes the admin, and that has to be the person.
 

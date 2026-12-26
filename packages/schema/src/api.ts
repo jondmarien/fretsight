@@ -137,6 +137,10 @@ export const RearrangeSongSchema = RearrangeRequestSchema.extend({ revision: z.i
 export const ServerConfigSchema = z.object({
   /** Strangers can have an account, so every upload needs the promise. */
   publicServer: z.boolean(),
+  /** Shown to everybody, also without an account. Null unless this is a public server. */
+  copyrightContact: z
+    .object({ email: z.string(), name: z.string().nullable(), address: z.string().nullable() })
+    .nullable(),
   ytdlpEnabled: z.boolean(),
   /** Whether songs can show their words, which are looked up at LRCLIB. */
   lyricsEnabled: z.boolean(),

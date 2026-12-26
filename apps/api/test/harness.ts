@@ -62,6 +62,7 @@ export async function createHarness({ config, deps, unlink, dataDir }: HarnessOp
     webDist: null,
     trustProxy: false,
     publicServer: true,
+    copyrightContact: { email: "copyright@example.com", name: null, address: null },
     ytdlpEnabled: true,
     lyricsEnabled: true,
     maxUploadBytes: 1024 * 1024,

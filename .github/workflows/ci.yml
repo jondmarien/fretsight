@@ -126,7 +126,10 @@ jobs:
           test "$(stat -c %a "./backups/$(basename "$made")")" = 700
           docker compose up --detach --wait --wait-timeout 120
       - name: The same behind Caddy, as on a public server
-        env: { DOMAIN: localhost, COMPOSE_FILE: "compose.yaml:compose.public.yaml" }
+        env:
+          DOMAIN: localhost
+          COMPOSE_FILE: "compose.yaml:compose.public.yaml"
+          COPYRIGHT_EMAIL: copyright@example.com
         run: |
           docker compose up --detach --wait --wait-timeout 120
           # For localhost Caddy makes its own certificate.
