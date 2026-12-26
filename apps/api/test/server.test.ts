@@ -11,7 +11,7 @@ import { webRoutes } from "../src/web.ts";
 
 // What `app.request` cannot show: real sockets, real framing, and what Bun adds to responses.
 
-const INDEX = "<!doctype html><title>Fretsight</title>";
+const INDEX = "<!doctype html><title>Plucksight</title>";
 let harness: Harness;
 let server: Bun.Server<undefined>;
 let folder: string;

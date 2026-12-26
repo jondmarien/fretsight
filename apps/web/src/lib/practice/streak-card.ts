@@ -99,7 +99,7 @@ export async function drawStreakCard(card: Card): Promise<Blob> {
 /** The same as `BrandMark`, with the name next to it. */
 function drawBrand(ctx: CanvasRenderingContext2D, top: number): void {
   ctx.font = `700 36px ${SANS}`;
-  const name = "Fretsight";
+  const name = "Plucksight";
   const mark = 48;
   const gap = 16;
   const left = MIDDLE - (mark + gap + ctx.measureText(name).width) / 2;

@@ -26,7 +26,7 @@ const SMALL_JSON = 16 * 1024;
 /** Eight earlier turns and a message in the widest characters there are, and the bars of one proposal. */
 const COACH_JSON = 1024 * 1024;
 
-const status = { 200: json(AstraStatusSchema, "Wren settings of this user."), ...errors };
+const status = { 200: json(AstraStatusSchema, "Plucky settings of this user."), ...errors };
 
 const statusRoute = createRoute({ method: "get", path: "/", responses: status });
 const settingsRoute = createRoute({
@@ -89,7 +89,7 @@ const coachRoute = createRoute({
   path: "/{id}/coach",
   middleware: limitBody(COACH_JSON),
   request: { params: IdParam, body: jsonBody(CoachRequestSchema) },
-  responses: { 200: json(CoachReplySchema, "What Wren says and proposes."), ...errors },
+  responses: { 200: json(CoachReplySchema, "What Plucky says and proposes."), ...errors },
 });
 
 export const coachRoutes = (coach: Coach) =>

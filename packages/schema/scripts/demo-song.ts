@@ -176,7 +176,7 @@ const last = bars.at(-1)!;
 const song: SongAnalysis = {
   schemaVersion: 1,
   title: "Porch Light",
-  artist: "Fretsight Demo",
+  artist: "Plucksight Demo",
   durationMs: last.endMs,
   tempoBpm: BPM,
   key: { tonic: "A", mode: "major", confidence: 0.88 },

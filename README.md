@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🎸 Fretsight
+# 🎸 Plucksight
 
 ### Hear a song. *See how to play it.*
 
-<a href="brag-output-2026-12-25-020000/brag.mp4?raw=true"><img alt="Fretsight turns a recording into guitar tab, previews the coach’s easier chorus, shows alternate chord shapes and tuning options, and tunes an A string." src="brag-output-2026-12-25-020000/demo.webp" width="880" /></a>
+<a href="brag-output-2026-12-25-020000/brag.mp4?raw=true"><img alt="Plucksight turns a recording into guitar tab, previews the coach’s easier chorus, shows alternate chord shapes and tuning options, and tunes an A string." src="brag-output-2026-12-25-020000/demo.webp" width="880" /></a>
 
 **[Download the demo with sound](brag-output-2026-12-25-020000/brag.mp4?raw=true)** (50 seconds, 9 MB) · [Original tour](brag-output/brag.mp4?raw=true) (45 seconds, 9.8 MB)
 
@@ -18,11 +18,10 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 [![React 19](https://img.shields.io/badge/UI-React_19-61dafb?logo=react&logoColor=black)](https://react.dev)
 [![Hono 5](https://img.shields.io/badge/API-Hono_5-e36002?logo=hono&logoColor=white)](https://hono.dev)
 [![alphaTab](https://img.shields.io/badge/tabs-alphaTab_1.9-4a5568)](https://alphatab.net)
-[![Coach: Wren, on GPT-6.3 Astra and GPT-6.2 Sol](https://img.shields.io/badge/coach-GPT--6.3_Astra_+_GPT--6.2_Sol-111111)](#-wren-the-musician-in-the-room)
 [![Platforms](https://img.shields.io/badge/runs_on-Windows_%C2%B7_Linux_%C2%B7_Apple_Silicon-2b6cb0)](#-quick-start)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm_Noncommercial-yellow.svg)](LICENSE)
 
-[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Wren](#-wren-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [Backups](#-backups) · [Free & Fair](#-free-private-and-fair) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
+[Quick Start](#-quick-start) · [Screenshots](#-screenshots) · [How It Works](#-how-it-works) · [The Repo](#-whats-in-this-repo) · [Song Anatomy](#-anatomy-of-a-song) · [Plucky](#-plucky-the-musician-in-the-room) · [Models](#%EF%B8%8F-hardware--models) · [Lyrics](#-lyrics) · [Tuner](#-tuner) · [Backups](#-backups) · [Free & Fair](#-free-private-and-fair) · [The Rules](#-non-negotiables) · [FAQ](#-faq--troubleshooting) · [Status](#-status--roadmap)
 
 </div>
 
@@ -30,7 +29,7 @@ Give it a YouTube link, an audio or video file, or a mic recording. It works out
 
 ## 💡 What is this?
 
-Fretsight is a practice tool for guitarists, built for one person plus friends and family. You bring a song, and it gives you one screen with everything you need to play it:
+Plucksight is a practice tool for guitarists, built for one person plus friends and family. You bring a song, and it gives you one screen with everything you need to play it:
 
 - 🎼 **Chords and tabs together.** The chord before, the current one and the next one, a chord grid that follows the music, and a tab in three versions: the original transcription, a simpler fingerpicking part, and a strumming part.
 - 🤚 **Chords your hand likes.** Show the finger placement of every chord in the song. If one is too hard, pick another shape of the same chord. It is marked as yours, and the song stays as it is.
@@ -50,7 +49,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 - [Quick start](#-quick-start)
 - [What's in this repo](#-whats-in-this-repo)
 - [Anatomy of a song](#-anatomy-of-a-song)
-- [Wren, the musician in the room](#-wren-the-musician-in-the-room)
+- [Plucky, the musician in the room](#-plucky-the-musician-in-the-room)
 - [How accurate is it?](#-how-accurate-is-it)
 - [Hardware & models](#%EF%B8%8F-hardware--models)
 - [Lyrics](#-lyrics)
@@ -67,7 +66,7 @@ Fretsight is a practice tool for guitarists, built for one person plus friends a
 
 ## 📸 Screenshots
 
-The song is the built-in demo, and its lyrics are made up for these pictures. The coach's answer is one that Wren really gave, shown again in the current version.
+The song is the built-in demo. The coach's answer is one that Plucky really gave, shown again in the current version.
 
 <p align="center">
   <img alt="The coach's easier chorus shown as a preview in the tab, with Before, After, Hear it, Discard and Accept" src="docs/readme/preview.png" width="820" />
@@ -84,7 +83,7 @@ The song is the built-in demo, and its lyrics are made up for these pictures. Th
 </p>
 
 <p align="center">
-  <img alt="The player on a phone, with lyrics" src="docs/readme/phone.png" width="280" />
+  <img alt="The player on a phone" src="docs/readme/phone.png" width="280" />
 </p>
 
 ## 🔭 How it works
@@ -105,7 +104,7 @@ flowchart TB
         FRET --> ARR["Original + simplified versions"]
     end
     SONG[("📄 Song JSON<br/><b>single source of truth</b>")]
-    ASTRA["🧠 Wren, optional, on GPT-6.3 Astra and GPT-6.2 Sol<br/>checks the chords · coaches you<br/><i>reads notes and chords, never hears the recording</i>"]
+    ASTRA["🧠 Plucky, optional, on GPT-6.3 Astra and GPT-6.2 Sol<br/>checks the chords · coaches you<br/><i>reads notes and chords, never hears the recording</i>"]
     WEB["🎸 Web app: React + alphaTab<br/>play along · edit · practise"]
     IN --> API
     API <--> DB
@@ -226,16 +225,16 @@ Every song is one JSON document, checked by the same schema in TypeScript and Py
 
 alphaTex, the format alphaTab reads, is always generated from this document and never edited by hand. A future Android app can use the same document and the same API.
 
-## 🧠 Wren, the musician in the room
+## 🧠 Plucky, the musician in the room
 
-Wren is the coach in Fretsight. It runs on OpenAI's models. With an OpenAI key of your own, it does two jobs:
+Plucky is the coach in Plucksight. It runs on OpenAI's models. With an OpenAI key of your own, it does two jobs:
 
 1. **It checks every song.** It reads what our models heard in the recording, and fixes chords, removes notes that were not played, and names sections. (GPT-6.3 Astra)
 2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?" (GPT-6.2 Sol)
 
 **OpenAI gets the title, the artist, the notes and chords our models heard, and your questions. Never the recording.** Letting it listen as well [helped a little](docs/research/2026-12-25-audio.md) in our test, 98.0% of chord roots instead of 96.6%, but not enough to send your music to another company.
 
-**Everybody uses a key of their own.** Add it in Settings and choose a monthly limit. It pays for your songs and questions and for nobody else's. The server has no key to share, not even for its admin. Without a key Wren is off, and everything else still works.
+**Everybody uses a key of their own.** Add it in Settings and choose a monthly limit. It pays for your songs and questions and for nobody else's. The server has no key to share, not even for its admin. Without a key Plucky is off, and everything else still works.
 
 A coach answer costs about 1 cent, or up to about 6 when it writes many bars anew, and a 4-minute song about 20 cents (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
 
@@ -255,18 +254,18 @@ Most assistants tell you how a part could be easier. This one writes it:
 
 ## 🎯 How accurate is it?
 
-Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Wren, 15 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80.
+Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Plucky, 15 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80.
 
-| What | Without Wren, 60 recordings | With Wren, 22 of them |
+| What | Without Plucky, 60 recordings | With Plucky, 22 of them |
 | --- | --- | --- |
 | Right chord root | 83% | 84% (83% without, on the same ones) |
 | Major or minor right | 89% | 92% (91% without) |
 | Notes: pitch and timing (F1) | 0.86 | 0.85 (0.84 without) |
 | Same string as the player, for the right notes | 62% | not compared |
 
-- **Wren adds little to these.** It helped more with our earlier note model: 93% of chord roots instead of 87%, on other recordings. What this table does not show is that it also names the sections and gives you tips.
+- **Plucky adds little to these.** It helped more with our earlier note model: 93% of chord roots instead of 87%, on other recordings. What this table does not show is that it also names the sections and gives you tips.
 - **The string is a choice, not a mistake.** We prefer open positions. The players often sat around frets 6 to 10, so the same notes land elsewhere.
-- **Capos are guesses.** None of these recordings used one, and Fretsight still started 27% of them with a capo or another tuning, mostly in keys like Eb. One click changes it.
+- **Capos are guesses.** None of these recordings used one, and Plucksight still started 27% of them with a capo or another tuning, mostly in keys like Eb. One click changes it.
 
 You can repeat this yourself: see [the research notes](docs/research/2026-12-24-stack.md).
 
@@ -314,13 +313,13 @@ Paste a link, and the song page shows the video while you play. The app cannot g
 
 ### Optional: let it sign in with Firefox
 
-Only for a server of your own, and only with downloads switched on. When YouTube refuses, Fretsight can then try once more with the YouTube sign-in of the Firefox on the same computer. This is off by default, and it gets around a block that YouTube sets on purpose. Whether you want that is up to you.
+Only for a server of your own, and only with downloads switched on. When YouTube refuses, Plucksight can then try once more with the YouTube sign-in of the Firefox on the same computer. This is off by default, and it gets around a block that YouTube sets on purpose. Whether you want that is up to you.
 
 > [!WARNING]
 > Google can restrict or close an account that is used this way. Use a spare account, never your main one. `yt-dlp` also reads the cookies of every other site in that Firefox profile, so use that Firefox for nothing else.
 
 1. Sign in to YouTube in Firefox with the spare account, then close Firefox. A new sign-in can only be read once Firefox has saved it.
-2. Add `YTDLP_COOKIES_FROM_BROWSER=firefox` to `.env` and start Fretsight again.
+2. Add `YTDLP_COOKIES_FROM_BROWSER=firefox` to `.env` and start Plucksight again.
 
 - **Everybody on your server uses it.** The links of the people you invite go through the same account.
 - **Only after a refusal.** Every link is tried without the account first.
@@ -361,7 +360,7 @@ The idea is from Duolingo, and [the design](docs/superpowers/specs/2026-12-26-st
 
 ## 💾 Backups
 
-Everything is in one folder on one disk: accounts, songs, edits and audio. This makes a copy, also while Fretsight is running:
+Everything is in one folder on one disk: accounts, songs, edits and audio. This makes a copy, also while Plucksight is running:
 
 ```bash
 bun scripts/backup.ts
@@ -369,17 +368,17 @@ bun scripts/backup.ts
 
 It lands in `backups`, in a folder of its own with the date. Name another place to put it there, for example on a USB drive: `bun scripts/backup.ts E:\fretsight`. Add `--no-audio` for a small one with only the tabs. Its songs ask for the recording again after a restore.
 
-To go back, stop Fretsight and name the backup:
+To go back, stop Plucksight and name the backup:
 
 ```bash
-bun scripts/restore.ts backups/fretsight-2026-12-25-073512
+bun scripts/restore.ts backups/plucksight-2026-12-25-073512
 ```
 
 - **Nothing is deleted.** What was there before is moved to a folder called `before-restore-…` in `data`. Delete it when you no longer need it.
-- **Checked first.** A damaged or incomplete backup, or one from a newer version, is refused before anything changes. So is a restore while Fretsight is running.
+- **Checked first.** A damaged or incomplete backup, or one from a newer version, is refused before anything changes. So is a restore while Plucksight is running.
 - **Keep your `.env` file too.** It is not in the backup. Without its `SECRETS_KEY`, saved OpenAI keys have to be entered again. Everything else works.
 - **Treat a backup like a password.** It holds everybody's songs and password hashes. It holds no sign-ins, so everybody signs in again after a restore.
-- **It brings back everything as it was,** also old passwords. Only what Wren has cost stays counted, because OpenAI bills it all the same.
+- **It brings back everything as it was,** also old passwords. Only what Plucky has cost stays counted, because OpenAI bills it all the same.
 - **Nothing happens by itself.** Make a backup before an update, and keep one on another disk.
 
 <details>
@@ -402,14 +401,14 @@ docker compose stop app
 ```
 
 ```bash
-docker compose run --rm app bun apps/api/src/cli.ts restore /data/backups/fretsight-2026-12-25-073512
+docker compose run --rm app bun apps/api/src/cli.ts restore /data/backups/plucksight-2026-12-25-073512
 ```
 
 ```bash
 docker compose up -d
 ```
 
-On a new computer, start Fretsight once with `docker compose up -d`. Then copy the backups in, and hand them to the app's user, before you restore as above:
+On a new computer, start Plucksight once with `docker compose up -d`. Then copy the backups in, and hand them to the app's user, before you restore as above:
 
 ```bash
 docker compose cp ./backups/. app:/data/backups
@@ -445,6 +444,8 @@ This app helps you to learn songs you love. Musicians wrote those songs, so we w
 Do you run a server for others? [Read this first](docs/legal/self-hosting.md). The [paperwork](docs/legal/README.md) has drafts of the terms, the privacy policy and the copyright page.
 
 **Is this open source?** We say "free to self-host, source on GitHub". The strict meaning of open source includes commercial use, and the licence does not allow that. You can read all of the code, change it and host it yourself for free. Versions from before 26 December 2026 were MIT, and copies of those stay MIT.
+
+**Was this called Fretsight?** Yes, until 26 December 2026. The repository, the database file and some names in the code still say so. Your songs, settings and saved keys carry over.
 
 ## 🔒 Non-negotiables
 
@@ -523,6 +524,7 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 
 Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
 
+- [ ] **A server that is open to the public,** with room for 100 people at first. [The list](docs/legal/README.md#before-a-public-server-opens) shows what is missing, and [this plan](docs/superpowers/specs/2026-12-26-invite-links-design.md) how people will get in.
 - [ ] **Desktop app.** One download that installs the rest itself. The plan is [here](docs/superpowers/plans/2026-12-24-web-mvp.md).
 - [ ] **Triplets, hammer-ons, slides and bends.** Rhythm is written in sixteenths, and playing techniques are not detected yet.
 - [ ] **Accuracy with a full band,** measured and improved.
@@ -547,6 +549,6 @@ Tabs rendered by [alphaTab](https://alphatab.net) · [PolyForm Noncommercial](LI
 
 
 
-<a href="brag-output-2026-12-25-020000/brag.jpg"><img alt="Fretsight poster with the words “Hear a song. See how to play it.” above a bar of guitar tab." src="brag-output-2026-12-25-020000/brag.jpg" width="880" /></a>
+<a href="brag-output-2026-12-25-020000/brag.jpg"><img alt="Plucksight poster with the words “Hear a song. See how to play it.” above a bar of guitar tab." src="brag-output-2026-12-25-020000/brag.jpg" width="880" /></a>
 
 </div>

@@ -189,7 +189,7 @@ def test_an_interpretation_shapes_the_song(tmp_path: Path) -> None:
     assert ("interpret", "astra") in [
         (record.stage, record.implementation) for record in song.provenance.stages
     ]
-    assert not any("Wren" in warning for warning in song.provenance.warnings)
+    assert not any("Plucky" in warning for warning in song.provenance.warnings)
     assert [len(sent.notes) for sent in state.evidence] == [16]
 
 
@@ -204,7 +204,7 @@ def test_without_an_interpretation_doubtful_notes_go(tmp_path: Path, answer: byt
     state = analyze(tmp_path, stages(notes=DoubtfulNotes()), interpretation=answer)
     assert set(original_pitches(state)) == {55}
     provenance = state.completed.analysis.provenance
-    assert any("Wren did not check" in warning for warning in provenance.warnings)
+    assert any("Plucky did not check" in warning for warning in provenance.warnings)
     assert "interpret" not in [record.stage for record in provenance.stages]
 
 
@@ -215,7 +215,7 @@ def test_a_broken_interpreter_costs_nothing_but_a_warning(tmp_path: Path) -> Non
 
     state = analyze(tmp_path, stages(), pipeline={"interpreter": lambda _: Broken()})
     warnings = state.completed.analysis.provenance.warnings
-    assert any("Wren did not check" in warning for warning in warnings)
+    assert any("Plucky did not check" in warning for warning in warnings)
 
 
 def test_the_sound_never_leaves_the_worker_for_the_check(tmp_path: Path) -> None:

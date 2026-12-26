@@ -1,3 +1,4 @@
+# The app's old name. Docker names the volume after it, so with a new one all songs would seem gone.
 name: fretsight
 
 services:

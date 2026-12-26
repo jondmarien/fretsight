@@ -1,4 +1,4 @@
-# Fretsight: notes for coding agents
+# Plucksight: notes for coding agents
 
 Read [HANDOFF.md](HANDOFF.md) first. It has the state of the app, the checks to run and what never to touch.
 

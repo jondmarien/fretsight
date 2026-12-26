@@ -103,7 +103,7 @@ describe("toAlphaTex round trip through alphaTab", () => {
   test("keeps the demo song", () => {
     const score = expectSameMusic(loadDemo());
     expect(score.title).toBe("Porch Light");
-    expect(score.artist).toBe("Fretsight Demo");
+    expect(score.artist).toBe("Plucksight Demo");
     expect(score.tempo).toBe(96);
     expect(score.masterBars.map((b) => b.section?.text ?? null).filter(Boolean)).toEqual([
       "Intro",

@@ -328,7 +328,7 @@ describe("a restore that cannot work changes nothing", () => {
   });
   test("from a folder that is not a backup", async () => {
     await unlink(manifestOf(made));
-    await refuses("not a Fretsight backup");
+    await refuses("not a Plucksight backup");
   });
   test("with a damaged list", async () => {
     await Bun.write(manifestOf(made), '{"format": 1, "med');

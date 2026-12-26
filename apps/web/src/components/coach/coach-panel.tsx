@@ -62,7 +62,7 @@ export function CoachPanel({ coach, picked, onClose }: CoachPanelProps) {
       </header>
       {status?.source === "none" ? (
         <p className="coach-off" data-testid="coach-off">
-          With an OpenAI key, Wren can explain this song and rewrite parts of the tab for you.{" "}
+          With an OpenAI key, Plucky can explain this song and rewrite parts of the tab for you.{" "}
           <Link to="/settings" className="link">
             Set it up in Settings
           </Link>

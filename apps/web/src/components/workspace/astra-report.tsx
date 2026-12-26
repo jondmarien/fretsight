@@ -6,7 +6,7 @@ export function AstraReport({ run }: { run: AstraRun }) {
   const { outcome, tips, costUsd } = run;
   const cost = costUsd > 0 ? ` That cost ${formatCost(costUsd)}.` : "";
   return (
-    <section className="mb-6 grid gap-3" aria-label="Wren" data-testid="astra-report">
+    <section className="mb-6 grid gap-3" aria-label="Plucky" data-testid="astra-report">
       {tips.length > 0 ? (
         <>
           <h3 className="font-semibold">Tips for playing it</h3>
@@ -19,10 +19,10 @@ export function AstraReport({ run }: { run: AstraRun }) {
       ) : null}
       <p className="text-sm text-soft" data-testid="astra-outcome">
         {outcome === "used"
-          ? `Wren went over the chords and notes of this song.${cost}`
+          ? `Plucky went over the chords and notes of this song.${cost}`
           : outcome === "failed"
-            ? `Wren gave no usable answer for this song, so the tab comes from the recording alone.${cost}`
-            : "The monthly limit for Wren was reached, so the tab comes from the recording alone."}
+            ? `Plucky gave no usable answer for this song, so the tab comes from the recording alone.${cost}`
+            : "The monthly limit for Plucky was reached, so the tab comes from the recording alone."}
       </p>
     </section>
   );

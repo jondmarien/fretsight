@@ -1,4 +1,4 @@
-"""Fretsight audio analysis worker."""
+"""Plucksight audio analysis worker."""
 
 from importlib.metadata import PackageNotFoundError, version
 

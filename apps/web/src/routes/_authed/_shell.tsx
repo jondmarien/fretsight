@@ -30,7 +30,7 @@ function ShellLayout() {
         >
           <BrandMark />
           {/* A phone has no room for it beside the links. */}
-          <span className="max-sm:sr-only">Fretsight</span>
+          <span className="max-sm:sr-only">Plucksight</span>
         </Link>
         {user?.isAdmin ? (
           <Link to="/invites" className="btn btn-quiet max-sm:px-2.5" data-testid="nav-invites">

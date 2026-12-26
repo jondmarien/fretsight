@@ -1,5 +1,5 @@
 Hear a song. See how to play it.
 
-Fretsight turns a link, a file or a mic recording into chords and guitar tab. Pick a comfortable chord shape, choose a tuning and capo, then tune up and play with the band. Ask the coach to rewrite a tricky chorus and listen to both versions before you keep the edit.
+Plucksight turns a link, a file or a mic recording into chords and guitar tab. Pick a comfortable chord shape, choose a tuning and capo, then tune up and play with the band. Ask the coach to rewrite a tricky chorus and listen to both versions before you keep the edit.
 
 Free to self-host, source on GitHub: https://github.com/jondmarien/fretsight
