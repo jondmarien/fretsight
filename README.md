@@ -597,7 +597,7 @@ Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback
 
 Tabs rendered by [alphaTab](https://alphatab.net) · [PolyForm Noncommercial](LICENSE) · [Notices of others](apps/web/public/third-party-notices.txt)
 
-
+**Share the 15-second demo** · [Vertical (9:16)](docs/assets/demo/plucksight-vertical.mp4?raw=true) · [Horizontal (16:9)](docs/assets/demo/plucksight-horizontal.mp4?raw=true)
 
 <a href="docs/assets/demo/plucksight.png"><img alt="Plucksight — Hear a song. See how to play it. A cabin glows above the four chords of Porch Light." src="docs/assets/demo/plucksight.png" width="880" /></a>
 

@@ -114,7 +114,7 @@ Make a release with a new tag, such as `v0.1.0`, on GitHub. Cloud sessions of ag
 - `vercel.json` has the build, the headers and the rewrites. `e2e/demo/serve.ts` reads the same file, so the tests run under the real Content-Security-Policy.
 - The four recordings come from `apps/worker/scripts/demo_tracks.py`. Run it again when `fixtures/demo-song.json` changes.
 - The home page plays the first four chords of Porch Light. The optional tour uses `#tour` on the demo song and controls the same player as the rest of the app.
-- Keep only the finished MP4, animated WebP and 1200 × 630 PNG poster in `docs/assets/demo/`. Brag working folders stay local and ignored. The demo build copies only the PNG.
+- Keep only the finished videos (the full tour and both 15-second social cuts), animated WebP and 1200 × 630 PNG poster in `docs/assets/demo/`. Brag working folders stay local and ignored. The demo build copies only the PNG.
 - What needs the worker or a key (another tuning, the coach, uploads) says that it only works in one's own copy.
 
 ## Working on Jon's PC
