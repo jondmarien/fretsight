@@ -10,9 +10,34 @@ dependencies = ["httpx", "numpy", "psutil", "pydantic", "pydantic-settings"]
 fretsight-worker = "fretsight_worker.main:main"
 
 [project.optional-dependencies]
-# Pick exactly one of cpu / cuda. Apple Silicon uses cpu: that wheel includes Metal (MPS).
+# Pick exactly one of cpu / cuda / xpu / rocm. Apple Silicon uses cpu: that wheel includes Metal (MPS).
 cpu = ["fretsight-worker[models]", "torch==2.16.0", "torchaudio==2.11.1"]
 cuda = ["fretsight-worker[models]", "torch==2.16.0", "torchaudio==2.11.1"]
+# Graphics cards from Intel, on Windows and Linux.
+xpu = ["fretsight-worker[models]", "torch==2.16.0", "torchaudio==2.11.1"]
+# Graphics cards from AMD, on Linux only: PyTorch has no ROCm build for Windows.
+rocm = [
+  "fretsight-worker[models]",
+  "torch==2.16.0",
+  "torchaudio==2.11.1",
+  "rocm[libraries]==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-core==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-libraries==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-device-gfx1030==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-device-gfx1100==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-device-gfx1101==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-device-gfx1102==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-device-gfx1103==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-device-gfx1150==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-device-gfx1151==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-device-gfx1200==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-device-gfx1201==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+# Add this to `rocm` for a card from a data centre, such as a rented one: MI200 and MI300 series.
+rocm-instinct = [
+  "rocm-sdk-device-gfx90a==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "rocm-sdk-device-gfx942==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
 models = [
   "basic-pitch==0.4.0",
   "beat-this==1.1.0",
@@ -37,13 +62,17 @@ build-backend = "hatchling.build"
 packages = ["src/fretsight_worker"]
 
 [tool.uv]
-conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }, { extra = "xpu" }, { extra = "rocm" }]]
 # basic-pitch pins an old TensorFlow. We run its ONNX model, so TensorFlow is never installed.
 override-dependencies = [
   "tensorflow ; sys_platform == 'never'",
   "tensorflow-macos ; sys_platform == 'never'",
   # basic-pitch pins a resampy that needs an outdated, vulnerable setuptools. 0.4.3 does not.
   "resampy==0.4.3",
+  # Only `torch.compile` needs these, which we do not use.
+  "triton-xpu ; sys_platform == 'never'",
+  "triton-rocm ; sys_platform == 'never'",
+  "rocm[libraries]==10.2.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
 environments = [
   "sys_platform == 'linux'",
@@ -65,11 +94,30 @@ required-environments = [
 torch = [
   { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
   { index = "pytorch-cu132", extra = "cuda", marker = "sys_platform == 'win32'" },
+  { index = "pytorch-xpu", extra = "xpu", marker = "sys_platform == 'win32' or (sys_platform == 'linux' and platform_machine == 'x86_64')" },
+  { index = "pytorch-rocm", extra = "rocm", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
 ]
 torchaudio = [
   { index = "pytorch-cpu", extra = "cpu", marker = "sys_platform != 'darwin'" },
   { index = "pytorch-cu132", extra = "cuda", marker = "sys_platform == 'win32'" },
+  { index = "pytorch-xpu", extra = "xpu", marker = "sys_platform == 'win32' or (sys_platform == 'linux' and platform_machine == 'x86_64')" },
+  { index = "pytorch-cpu", extra = "rocm", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
 ]
+
+rocm = { index = "pytorch-rocm" }
+rocm-sdk-core = { index = "pytorch-rocm" }
+rocm-sdk-libraries = { index = "pytorch-rocm" }
+rocm-sdk-device-gfx1030 = { index = "pytorch-rocm" }
+rocm-sdk-device-gfx1100 = { index = "pytorch-rocm" }
+rocm-sdk-device-gfx1101 = { index = "pytorch-rocm" }
+rocm-sdk-device-gfx1102 = { index = "pytorch-rocm" }
+rocm-sdk-device-gfx1103 = { index = "pytorch-rocm" }
+rocm-sdk-device-gfx1150 = { index = "pytorch-rocm" }
+rocm-sdk-device-gfx1151 = { index = "pytorch-rocm" }
+rocm-sdk-device-gfx1200 = { index = "pytorch-rocm" }
+rocm-sdk-device-gfx90a = { index = "pytorch-rocm" }
+rocm-sdk-device-gfx942 = { index = "pytorch-rocm" }
+rocm-sdk-device-gfx1201 = { index = "pytorch-rocm" }
 
 [[tool.uv.index]]
 name = "pytorch-cu132"
@@ -79,6 +127,16 @@ explicit = true
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-xpu"
+url = "https://download.pytorch.org/whl/xpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-rocm"
+url = "https://download.pytorch.org/whl/rocm10.2"
 explicit = true
 
 [tool.ruff]

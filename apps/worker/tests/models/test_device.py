@@ -1,18 +1,24 @@
 from __future__ import annotations
 
+import subprocess
 import sys
 from types import SimpleNamespace
 
 import pytest
 
+from fretsight_worker.models import device as device_module
 from fretsight_worker.models.device import (
+    describe_device,
+    device_label,
     half_precision,
     pick_device,
     placed_on,
     run_model,
     run_on_device,
+    working_device,
 )
 from fretsight_worker.models.loading import Lazy
+from fretsight_worker.process import Completed, ProcessTimeout
 from fretsight_worker.types import JobCancelled, StageError
 
 
@@ -93,29 +99,156 @@ def test_cpu_needs_no_torch_and_nonsense_is_refused() -> None:
         pick_device("tpu")
 
 
-def fake_torch(monkeypatch: pytest.MonkeyPatch, *, cuda: bool, mps: bool) -> None:
+def fake_torch(
+    monkeypatch: pytest.MonkeyPatch,
+    *found: str,
+    build: str = "cuda",
+    name: str = "Test card",
+) -> list[str]:
+    """PyTorch built for `build`, which finds the devices in `found`. Returns the caches emptied."""
+    emptied: list[str] = []
+
+    def part(device: str) -> SimpleNamespace:
+        return SimpleNamespace(
+            is_available=lambda: device in found,
+            get_device_name=lambda: name,
+            empty_cache=lambda: emptied.append(device),
+        )
+
     torch = SimpleNamespace(
-        cuda=SimpleNamespace(is_available=lambda: cuda),
-        backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: mps)),
+        **{device: part(device) for device in ("cuda", "xpu", "mps")},
+        backends=SimpleNamespace(mps=part("mps")),
+        version=SimpleNamespace(**{kind: kind == build or None for kind in ("cuda", "hip", "xpu")}),
     )
     monkeypatch.setitem(sys.modules, "torch", torch)
+    return emptied
 
 
 @pytest.mark.parametrize(
-    ("cuda", "mps", "best"),
-    [(True, True, "cuda"), (True, False, "cuda"), (False, True, "mps"), (False, False, "cpu")],
+    ("found", "best"),
+    [
+        (("cuda", "xpu", "mps"), "cuda"),
+        (("cuda",), "cuda"),
+        (("xpu",), "xpu"),
+        (("mps",), "mps"),
+        ((), "cpu"),
+    ],
 )
-def test_the_best_device_is_picked(monkeypatch, cuda: bool, mps: bool, best: str) -> None:
-    fake_torch(monkeypatch, cuda=cuda, mps=mps)
+def test_the_best_device_is_picked(monkeypatch, found: tuple[str, ...], best: str) -> None:
+    fake_torch(monkeypatch, *found)
     assert pick_device() == best
     assert pick_device("cpu") == "cpu"
 
 
-def test_a_device_that_is_not_there_is_refused(monkeypatch) -> None:
-    fake_torch(monkeypatch, cuda=False, mps=True)
+@pytest.mark.parametrize("device", ["cuda", "rocm", "xpu"])
+def test_a_device_that_is_not_there_is_refused(monkeypatch, device: str) -> None:
+    fake_torch(monkeypatch, "mps")
     assert pick_device("mps") == "mps"
-    with pytest.raises(ValueError, match="'cuda' was requested"):
-        pick_device("cuda")
+    with pytest.raises(ValueError, match=f"'{device}' was requested"):
+        pick_device(device)
+
+
+def test_a_card_from_amd_is_cuda_to_pytorch_and_rocm_to_people(monkeypatch) -> None:
+    fake_torch(monkeypatch, "cuda", build="hip", name="AMD Radeon RX 7900 XTX")
+    assert pick_device() == pick_device("rocm") == pick_device("cuda") == "cuda"
+    assert device_label("cuda") == "rocm"
+    assert describe_device("cuda") == "rocm (AMD Radeon RX 7900 XTX)"
+
+
+def test_a_card_from_nvidia_is_not_taken_for_one_from_amd(monkeypatch) -> None:
+    fake_torch(monkeypatch, "cuda", name="NVIDIA GeForce RTX 3080")
+    assert describe_device("cuda") == "cuda (NVIDIA GeForce RTX 3080)"
+    with pytest.raises(ValueError, match="'rocm' was requested"):
+        pick_device("rocm")
+
+
+def test_a_card_from_intel_is_named(monkeypatch) -> None:
+    fake_torch(monkeypatch, "xpu", build="xpu", name="Intel(R) Arc(TM) B580 Graphics")
+    assert describe_device("xpu") == "xpu (Intel(R) Arc(TM) B580 Graphics)"
+
+
+@pytest.mark.parametrize(("build", "maker"), [("cuda", "NVIDIA"), ("hip", "AMD"), ("xpu", "Intel")])
+def test_a_build_without_its_card_says_so(monkeypatch, caplog, build: str, maker: str) -> None:
+    fake_torch(monkeypatch, build=build)
+    assert pick_device() == "cpu"
+    assert f"for cards from {maker}, but finds none" in caplog.text
+
+
+def test_the_processor_build_has_nothing_to_say(monkeypatch, caplog) -> None:
+    fake_torch(monkeypatch, build="none")
+    assert pick_device() == "cpu"
+    assert not caplog.text
+
+
+@pytest.mark.parametrize("device", ["cuda", "xpu", "mps"])
+def test_a_failure_gives_its_memory_back(monkeypatch, caplog, device: str) -> None:
+    emptied = fake_torch(monkeypatch, device, build="hip" if device == "cuda" else device)
+
+    def work(place: str) -> str:
+        if place != "cpu":
+            raise RuntimeError
+        return "done"
+
+    assert run_on_device(device, work, task="T") == ("done", "cpu")
+    assert emptied == [device]
+    assert f"T failed on {'rocm' if device == 'cuda' else device}" in caplog.text
+
+
+def test_a_device_that_calculates_well_is_kept(monkeypatch) -> None:
+    asked: list[str] = []
+    monkeypatch.setattr(device_module, "calculate", asked.append)
+    monkeypatch.setattr(device_module, "run", lambda *_, **__: Completed(0, "", ""))
+    fake_torch(monkeypatch, "cuda", "xpu", "mps")
+    for device in ("cuda", "xpu", "mps", "cpu"):
+        assert working_device(device) == device
+    assert asked == ["cuda", "mps"]
+
+
+def test_a_device_that_calculates_badly_is_replaced_by_the_processor(monkeypatch, caplog) -> None:
+    def broken(_: str) -> None:
+        raise RuntimeError("no kernel image is available")
+
+    monkeypatch.setattr(device_module, "calculate", broken)
+    fake_torch(monkeypatch, "cuda")
+    assert working_device("cuda") == "cpu"
+    assert "cuda (Test card) does not work here (no kernel image is available)" in caplog.text
+    assert "run on the processor" in caplog.text
+
+
+@pytest.mark.parametrize(("device", "build"), [("xpu", "xpu"), ("cuda", "hip")])
+@pytest.mark.parametrize(
+    ("end", "reason"),
+    [
+        (Completed(1, "", "Traceback\nRuntimeError: HIP error: invalid device function\n"), "HIP"),
+        (Completed(-6, "", ""), "it stopped with code -6"),
+        (ProcessTimeout("python took more than 90 s"), "took more than 90 s"),
+        (OSError("no more processes"), "no more processes"),
+    ],
+)
+def test_a_card_that_takes_its_process_down_does_not_take_the_worker(  # noqa: PLR0917
+    monkeypatch, caplog, device: str, build: str, end: Completed | Exception, reason: str
+) -> None:
+    def run(command: list[str], **_: object) -> Completed:
+        assert command[-1] == device
+        if isinstance(end, Exception):
+            raise end
+        return end
+
+    monkeypatch.setattr(device_module, "run", run)
+    fake_torch(monkeypatch, device, build=build)
+    assert working_device(device) == "cpu"
+    assert reason in caplog.text
+
+
+def test_the_calculation_runs_as_a_program_of_its_own() -> None:
+    pytest.importorskip("torch")
+    command = [sys.executable, "-m", "fretsight_worker.models.device"]
+    good, bad = (
+        subprocess.run([*command, device], capture_output=True, text=True, check=False)  # noqa: S603
+        for device in ("cpu", "xpu")
+    )
+    assert (good.returncode, good.stderr) == (0, "")
+    assert bad.returncode == 1
 
 
 class BrokenTorch:

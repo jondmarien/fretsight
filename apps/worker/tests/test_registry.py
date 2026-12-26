@@ -1,10 +1,12 @@
 import subprocess
 import sys
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import pytest
 
 from fretsight_worker import registry
+from fretsight_worker.models import device
 from fretsight_worker.settings import Settings, SettingsError
 
 
@@ -38,13 +40,24 @@ def test_builds_every_alternative() -> None:
     assert registry.build_stages(settings(separator="none")).separator.name == "none"
 
 
+def fake_torch(monkeypatch: pytest.MonkeyPatch, get_device_name: Callable[[], str]) -> None:
+    """With a graphics card that calculates well."""
+    cuda = SimpleNamespace(is_available=lambda: True, get_device_name=get_device_name)
+    other = SimpleNamespace(is_available=lambda: False)
+    torch = SimpleNamespace(
+        cuda=cuda,
+        xpu=other,
+        backends=SimpleNamespace(mps=other),
+        version=SimpleNamespace(hip=None),
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setattr(device, "calculate", lambda _: None)
+
+
 def test_the_log_names_the_graphics_card(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    cuda = SimpleNamespace(is_available=lambda: True, get_device_name=lambda: "Test GPU")
-    mps = SimpleNamespace(is_available=lambda: False)
-    torch = SimpleNamespace(cuda=cuda, backends=SimpleNamespace(mps=mps))
-    monkeypatch.setitem(sys.modules, "torch", torch)
+    fake_torch(monkeypatch, lambda: "Test GPU")
     with caplog.at_level("INFO"):
         registry.build_stages(settings(device="auto"))
     assert "models run on cuda (Test GPU)" in caplog.text
@@ -56,14 +69,25 @@ def test_a_graphics_card_without_a_name_does_not_stop_the_worker(
     def broken() -> str:
         raise RuntimeError("CUDA driver initialization failed")
 
-    cuda = SimpleNamespace(is_available=lambda: True, get_device_name=broken)
-    mps = SimpleNamespace(is_available=lambda: False)
-    torch = SimpleNamespace(cuda=cuda, backends=SimpleNamespace(mps=mps))
-    monkeypatch.setitem(sys.modules, "torch", torch)
+    fake_torch(monkeypatch, broken)
     with caplog.at_level("INFO"):
         # The models themselves fall back to the CPU, see run_on_device.
         assert registry.build_stages(settings(device="auto")).device == "cuda"
     assert "models run on cuda" in caplog.text
+
+
+def test_a_graphics_card_that_does_not_work_is_left_alone(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(_: str) -> None:
+        raise RuntimeError("no kernel image is available")
+
+    fake_torch(monkeypatch, lambda: "Test GPU")
+    monkeypatch.setattr(device, "calculate", broken)
+    with caplog.at_level("INFO"):
+        assert registry.build_stages(settings(device="auto")).device == "cpu"
+    assert "cuda (Test GPU) does not work here" in caplog.text
+    assert "models run on cpu" in caplog.text
 
 
 def test_missing_model_packages_are_explained(monkeypatch: pytest.MonkeyPatch) -> None:
