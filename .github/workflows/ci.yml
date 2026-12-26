@@ -67,6 +67,10 @@ jobs:
       - run: bun --bun playwright install --with-deps chromium
         working-directory: e2e
       - run: bun run test:e2e
+      - name: The demo without a server
+        run: |
+          bun run build:demo
+          bun run --filter @fretsight/e2e test:demo
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: "playwright-${{ matrix.os }}", path: e2e/test-results, retention-days: 7 }

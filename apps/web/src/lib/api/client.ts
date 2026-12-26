@@ -33,7 +33,8 @@ import {
 } from "@fretsight/schema";
 import { z } from "zod";
 import { RequestError, toRequestError } from "./errors.ts";
-import { type SendFile, sendFileWithProgress, type UploadOptions } from "./upload.ts";
+import { type Fetch, request as send, sendFile as sendOne } from "./transport.ts";
+import type { SendFile, UploadOptions } from "./upload.ts";
 
 const CreatedSongSchema = z.object({ id: z.string() });
 const InviteSchema = z.object({ code: z.string(), expiresAt: z.number() });
@@ -82,12 +83,7 @@ export interface Api {
   removeAudio(songId: string): Promise<void>;
 }
 
-export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
-
-export function createApi(
-  request: Fetch = (url, init) => fetch(url, init),
-  sendFile: SendFile = sendFileWithProgress,
-): Api {
+export function createApi(request: Fetch = send, sendFile: SendFile = sendOne): Api {
   async function call(
     method: string,
     path: string,
@@ -107,8 +103,9 @@ export function createApi(
         ...(signal && { signal }),
         ...(keepalive && { keepalive }),
       });
-    } catch {
+    } catch (error) {
       signal?.throwIfAborted();
+      if (error instanceof RequestError) throw error;
       throw new RequestError("offline", 0, "No answer from the server");
     }
     const text = await response.text();

@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { astraQuery } from "../../lib/api/queries.ts";
 import { keyProblem } from "../../lib/coach/problems.ts";
+import { DEMO } from "../../lib/demo.ts";
 import type { CoachScope } from "../../lib/coach/scope.ts";
 import { suggestedQuestions } from "../../lib/coach/suggestions.ts";
 import { failureMessage } from "../../lib/messages.ts";
@@ -62,10 +63,16 @@ export function CoachPanel({ coach, picked, onClose }: CoachPanelProps) {
       </header>
       {status?.source === "none" ? (
         <p className="coach-off" data-testid="coach-off">
-          With an OpenAI key, Plucky can explain this song and rewrite parts of the tab for you.{" "}
-          <Link to="/settings" className="link">
-            Set it up in Settings
-          </Link>
+          {DEMO ? (
+            "In your own copy, Plucky can explain this song and rewrite parts of the tab for you. That needs an AI key of your own."
+          ) : (
+            <>
+              With an OpenAI key, Plucky can explain this song and rewrite parts of the tab for you.{" "}
+              <Link to="/settings" className="link">
+                Set it up in Settings
+              </Link>
+            </>
+          )}
         </p>
       ) : status ? (
         <Conversation coach={coach} scope={scope.scope} status={status} />

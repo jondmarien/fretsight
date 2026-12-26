@@ -3,8 +3,19 @@ import { createAuthClient } from "better-auth/client";
 import { inferAdditionalFields } from "better-auth/client/plugins";
 import { z } from "zod";
 import { RequestError } from "./api/errors.ts";
+import { request } from "./api/transport.ts";
+import { DEMO } from "./demo.ts";
 
 const authClient = createAuthClient({
+  // It brings a `fetch` of its own, which would look for a server in the demo as well.
+  ...(DEMO
+    ? {
+        fetchOptions: {
+          customFetchImpl: (url: string | URL | Request, init?: RequestInit) =>
+            request(url instanceof Request ? url.url : String(url), init ?? {}),
+        },
+      }
+    : {}),
   plugins: [
     inferAdditionalFields({ user: { role: { type: "string", input: false, required: false } } }),
   ],

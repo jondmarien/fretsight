@@ -25,6 +25,7 @@
     "start": "bun scripts/start.ts",
     "dev": "bun scripts/start.ts --dev",
     "build": "bun run --filter @fretsight/web build",
+    "build:demo": "bun run --filter @fretsight/web build:demo",
     "typecheck": "bun check -b",
     "lint:all": "bun lint --type-aware --max-warnings 0 .",
     "fmt:check": "bun fmt --check .",

@@ -468,3 +468,26 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+@layer components {
+  /* A song fills the rest of the window, so it has to know how high this is. */
+  :root:has(.demo-bar) {
+    --demo-bar: 2.25rem;
+  }
+  .demo-bar {
+    height: var(--demo-bar);
+    overflow: hidden;
+    padding: 0 0.5rem;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8125rem;
+    line-height: calc(var(--demo-bar) - 1px);
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media print {
+    .demo-bar {
+      display: none;
+    }
+  }
+}

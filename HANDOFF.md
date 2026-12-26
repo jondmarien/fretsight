@@ -66,6 +66,12 @@ Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Mo
 2. Accuracy with a full band. A made-up band scores 0.79; real songs need chords and notes corrected by hand.
 3. Triplets, then hammer-ons, slides and bends.
 
+## The demo
+`bun run build:demo` makes the same app without a server, for [plucksight.app](https://plucksight.app). `apps/web/src/demo/server.ts` answers in the browser what the API would, for one song, and forgets everything with the page. Nothing of it may end up in the normal build: `e2e/demo` checks that, and that the demo sends nothing to anybody.
+- `vercel.json` has the build, the headers and the rewrites. `e2e/demo/serve.ts` reads the same file, so the tests run under the real Content-Security-Policy.
+- The four recordings come from `apps/worker/scripts/demo_tracks.py`. Run it again when `fixtures/demo-song.json` changes.
+- What needs the worker or a key (another tuning, the coach, uploads) says that it only works in one's own copy.
+
 ## Working on Jon's PC
 - **`data/`, `backups/` and `.env` are Jon's real account, songs and secrets.** Never delete, overwrite, print or commit them. Run `bun scripts/backup.ts` before anything that touches `data/`. Database changes need a migration that keeps the data.
 - **Do not run `setup.ts --fixture` there.** It switches Jon's own app to the demo song. The browser tests start their own server on port 8799 with their own data, so they can run beside the real app.
