@@ -40,6 +40,7 @@ test("what is there already stays, because new secrets would lock everybody's ke
 });
 
 interface Compose {
+  name: string;
   services: Record<string, Record<string, unknown>>;
 }
 
@@ -51,6 +52,9 @@ test("the ready-made images run exactly like the ones built from source", async 
   };
   const built = await read("compose.yaml");
   const images = await read("docker/compose.images.yaml");
+  // With the same name a new installation would open the data of an old one, with the wrong secrets.
+  expect([built.name, images.name]).toEqual(["fretsight", "plucksight"]);
+  images.name = built.name;
   for (const service of Object.values(built.services)) delete service["build"];
   for (const service of Object.values(images.services)) {
     expect(service["image"]).toStartWith("ghcr.io/jondmarien/plucksight");

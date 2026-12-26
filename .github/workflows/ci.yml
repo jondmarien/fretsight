@@ -142,10 +142,19 @@ jobs:
           setup
           test "$(stat -c '%a %u' .env)" = "600 $(id -u)"
           before="$(sha256sum .env)" && setup && test "$(sha256sum .env)" = "$before"
-          export PLUCKSIGHT_VERSION=ci COMPOSE_PROJECT_NAME=fresh
+          export PLUCKSIGHT_VERSION=ci
           docker compose up --detach --wait --wait-timeout 120
+          # It starts empty, although the songs of the other installation are still on this computer.
+          accounts() { docker compose exec -T app plucksight backup /tmp 2>&1; }
+          accounts | grep "Saved 0 accounts,"
           bun "$GITHUB_WORKSPACE/scripts/smoke.ts" http://localhost:8787 "$(docker compose exec -T app plucksight invite)"
           docker compose exec -T worker grep '^ffmpeg ' /usr/share/doc/SOURCES.txt
           if docker compose exec -T worker .venv/bin/python -c "import yt_dlp"; then exit 1; fi
+          # Moving over: with the old .env and the old name it opens the old data.
+          docker compose down
+          cp "$GITHUB_WORKSPACE/.env" .env && echo COMPOSE_PROJECT_NAME=fretsight >> .env && setup
+          docker compose up --detach --wait --wait-timeout 120
+          docker compose ls --quiet | grep -x fretsight
+          accounts | grep "Saved 1 account,"
       - run: docker compose logs --tail 100
         if: failure()

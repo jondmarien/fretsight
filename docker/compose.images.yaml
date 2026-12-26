@@ -2,8 +2,9 @@
 # Update:    docker compose pull, then docker compose up -d
 # Settings:  add them to .env, see https://github.com/jondmarien/Plucksight/blob/main/.env.example
 
-# The app's old name. Docker names the volume after it, so with a new one all songs would seem gone.
-name: fretsight
+# Not the name in the compose.yaml of the repository. Docker names the volumes after it, and new secrets
+# must not meet the songs and keys of an older installation.
+name: plucksight
 
 services:
   app:

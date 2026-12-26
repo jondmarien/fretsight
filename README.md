@@ -156,6 +156,7 @@ The third line writes two files into the folder: `compose.yaml`, and `.env` with
 - **Update:** `docker compose pull`, then `docker compose up -d`. Make a [backup](#-backups) first.
 - **Settings** go into `.env`. [This file](.env.example) has all of them.
 - **It uses the processor.** For an NVIDIA card, or on a Mac with Apple Silicon, path 2 is much faster.
+- **Did you build the images yourself before?** This starts a new, empty Plucksight beside the old one. To take your songs along, stop the old one with `docker compose down`, copy its `.env` into the new folder before the third line, and add `COMPOSE_PROJECT_NAME=fretsight` to it.
 - **YouTube downloads are not in these images,** even when they are switched on. Paths 2 and 3 have them.
 
 ### Path 2: without Docker
