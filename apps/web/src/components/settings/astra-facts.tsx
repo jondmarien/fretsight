@@ -84,9 +84,9 @@ export function OwnAiFacts() {
         <div>
           <dt>What to expect</dt>
           <dd>
-            Small models answer questions well enough, but often write bars that do not pass our
-            checks. Then you get the text without a change. Bigger models do better. Without a
-            graphics card an answer takes one to four minutes.
+            A small model often misses what you asked for, or gets a detail wrong, so look at every
+            change before you keep it. Bigger models should do better. Without a graphics card an
+            answer took up to three minutes in our test.
           </dd>
         </div>
         <div>

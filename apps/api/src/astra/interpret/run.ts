@@ -7,7 +7,7 @@ import { type AstraDeps, type Outcome, type PaidAccount, runAstra, worstCost } f
 import type { AstraRequest } from "../openai.ts";
 import { type PlacedNote, placeNotes } from "./evidence.ts";
 import { type Passage, splitIntoPassages } from "./passages.ts";
-import { interpretRequest, OWN_AI_SCHEMA, type SongName } from "./prompt.ts";
+import { interpretRequest, type SongName } from "./prompt.ts";
 import { mergeReadings, type PassageReading, readPassage, ReplyError } from "./reply.ts";
 
 /** The worker waits 180 s for our answer, so all of it has to fit in less. */
@@ -71,9 +71,7 @@ export function runOwnAiInterpretation(
   const plan = planInterpretation(evidence, song);
   const limits = { purpose: "interpret", totalMs: TOTAL_MS, mayContinue } as const;
   return runEndpoint(deps, account, limits, (session) =>
-    readSong(plan, evidence, deps.log, 1, (request) =>
-      session.ask({ ...request, format: { name: request.format.name, schema: OWN_AI_SCHEMA } }),
-    ),
+    readSong(plan, evidence, deps.log, 1, (request) => session.ask(request)),
   );
 }
 

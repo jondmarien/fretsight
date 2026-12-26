@@ -53,6 +53,7 @@ test("an own AI is set up in Settings, and says what is wrong until it works", a
     await page.getByTestId("own-ai-test").click();
     await expect(page.getByTestId("own-ai-problem")).toContainText("does not have that model");
     await page.getByTestId("own-ai-found").click();
+    await expect(page.getByTestId("own-ai-problem")).toHaveCount(0);
     await page.getByTestId("own-ai-test").click();
     await expect(page.getByTestId("own-ai-news")).toContainText("It works");
     expect(new Set(ai.seen.map(({ key }) => key))).toEqual(new Set(["Bearer house-key"]));
@@ -65,6 +66,11 @@ test("an own AI is set up in Settings, and says what is wrong until it works", a
     await expect(page.getByTestId("own-ai-key")).toHaveValue("");
     await expect(page.getByTestId("own-ai")).toContainText("A key is saved for this address");
     await expect(page.locator("body")).not.toContainText("house-key");
+
+    await page.getByTestId("own-ai-songs").check();
+    await page.getByTestId("own-ai-save").click();
+    await expect(page.getByTestId("own-ai-news")).toContainText("Saved");
+    await expect(page.getByTestId("own-ai-songs")).toBeChecked();
 
     await page.getByTestId("own-ai-delete").click();
     await expect(page.getByTestId("own-ai-news")).toContainText("Plucky is off");

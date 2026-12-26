@@ -83,7 +83,10 @@
                 },
                 "mode": {
                   "type": "string",
-                  "enum": ["major", "minor"]
+                  "enum": [
+                    "major",
+                    "minor"
+                  ]
                 },
                 "confidence": {
                   "type": "number",
@@ -91,7 +94,11 @@
                   "maximum": 1
                 }
               },
-              "required": ["tonic", "mode", "confidence"],
+              "required": [
+                "tonic",
+                "mode",
+                "confidence"
+              ],
               "additionalProperties": false
             },
             {
@@ -167,7 +174,10 @@
           "properties": {
             "pipeline": {
               "type": "string",
-              "enum": ["real", "fixture"]
+              "enum": [
+                "real",
+                "fixture"
+              ]
             },
             "workerVersion": {
               "type": "string",
@@ -189,7 +199,12 @@
               }
             }
           },
-          "required": ["pipeline", "workerVersion", "stages", "warnings"],
+          "required": [
+            "pipeline",
+            "workerVersion",
+            "stages",
+            "warnings"
+          ],
           "additionalProperties": false
         }
       },
@@ -268,7 +283,15 @@
           "type": "boolean"
         }
       },
-      "required": ["index", "startMs", "endMs", "beatsMs", "numerator", "denominator", "filler"],
+      "required": [
+        "index",
+        "startMs",
+        "endMs",
+        "beatsMs",
+        "numerator",
+        "denominator",
+        "filler"
+      ],
       "additionalProperties": false
     },
     "SyncPoint": {
@@ -289,7 +312,11 @@
           "minimum": 0
         }
       },
-      "required": ["barIndex", "position", "ms"],
+      "required": [
+        "barIndex",
+        "position",
+        "ms"
+      ],
       "additionalProperties": false
     },
     "Section": {
@@ -316,7 +343,12 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["id", "name", "startBar", "endBar"],
+      "required": [
+        "id",
+        "name",
+        "startBar",
+        "endBar"
+      ],
       "additionalProperties": false
     },
     "ChordEvent": {
@@ -380,7 +412,16 @@
           "type": "boolean"
         }
       },
-      "required": ["id", "bar", "tick", "durationTicks", "symbol", "confidence", "shape", "edited"],
+      "required": [
+        "id",
+        "bar",
+        "tick",
+        "durationTicks",
+        "symbol",
+        "confidence",
+        "shape",
+        "edited"
+      ],
       "additionalProperties": false
     },
     "Tuning": {
@@ -407,7 +448,11 @@
           }
         }
       },
-      "required": ["id", "name", "strings"],
+      "required": [
+        "id",
+        "name",
+        "strings"
+      ],
       "additionalProperties": false
     },
     "TuningSuggestion": {
@@ -448,7 +493,14 @@
           }
         }
       },
-      "required": ["tuning", "capo", "score", "playable", "reasons", "shapes"],
+      "required": [
+        "tuning",
+        "capo",
+        "score",
+        "playable",
+        "reasons",
+        "shapes"
+      ],
       "additionalProperties": false
     },
     "Arrangement": {
@@ -456,7 +508,11 @@
       "properties": {
         "id": {
           "type": "string",
-          "enum": ["original", "simple-picking", "simple-strumming"]
+          "enum": [
+            "original",
+            "simple-picking",
+            "simple-strumming"
+          ]
         },
         "name": {
           "type": "string",
@@ -470,7 +526,11 @@
           }
         }
       },
-      "required": ["id", "name", "bars"],
+      "required": [
+        "id",
+        "name",
+        "bars"
+      ],
       "additionalProperties": false
     },
     "TabBar": {
@@ -489,7 +549,10 @@
           }
         }
       },
-      "required": ["index", "beats"],
+      "required": [
+        "index",
+        "beats"
+      ],
       "additionalProperties": false
     },
     "TabBeat": {
@@ -521,7 +584,10 @@
           "anyOf": [
             {
               "type": "string",
-              "enum": ["down", "up"]
+              "enum": [
+                "down",
+                "up"
+              ]
             },
             {
               "type": "null"
@@ -529,7 +595,13 @@
           ]
         }
       },
-      "required": ["id", "tick", "durationTicks", "notes", "strum"],
+      "required": [
+        "id",
+        "tick",
+        "durationTicks",
+        "notes",
+        "strum"
+      ],
       "additionalProperties": false
     },
     "TabNote": {
@@ -564,7 +636,12 @@
           "anyOf": [
             {
               "type": "string",
-              "enum": ["p", "i", "m", "a"]
+              "enum": [
+                "p",
+                "i",
+                "m",
+                "a"
+              ]
             },
             {
               "type": "null"
@@ -575,7 +652,14 @@
           "anyOf": [
             {
               "type": "string",
-              "enum": ["hammer", "pull", "slide", "bend", "mute", "harmonic"]
+              "enum": [
+                "hammer",
+                "pull",
+                "slide",
+                "bend",
+                "mute",
+                "harmonic"
+              ]
             },
             {
               "type": "null"
@@ -635,7 +719,13 @@
           "minimum": 0
         }
       },
-      "required": ["stage", "implementation", "version", "device", "durationMs"],
+      "required": [
+        "stage",
+        "implementation",
+        "version",
+        "device",
+        "durationMs"
+      ],
       "additionalProperties": false
     },
     "LeaseRequest": {
@@ -651,11 +741,18 @@
           "type": "array",
           "items": {
             "type": "string",
-            "enum": ["analyze", "separate", "rearrange"]
+            "enum": [
+              "analyze",
+              "separate",
+              "rearrange"
+            ]
           }
         }
       },
-      "required": ["worker", "kinds"],
+      "required": [
+        "worker",
+        "kinds"
+      ],
       "additionalProperties": false
     },
     "Lease": {
@@ -674,7 +771,11 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["analyze", "separate", "rearrange"]
+          "enum": [
+            "analyze",
+            "separate",
+            "rearrange"
+          ]
         },
         "attempt": {
           "type": "integer",
@@ -685,7 +786,10 @@
           "type": "string"
         },
         "artist": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "maxDurationMs": {
           "type": "integer",
@@ -704,7 +808,9 @@
                       "const": "file"
                     }
                   },
-                  "required": ["type"],
+                  "required": [
+                    "type"
+                  ],
                   "additionalProperties": false
                 },
                 {
@@ -719,7 +825,10 @@
                       "pattern": "^[A-Za-z0-9_-]{11}$"
                     }
                   },
-                  "required": ["type", "videoId"],
+                  "required": [
+                    "type",
+                    "videoId"
+                  ],
                   "additionalProperties": false
                 }
               ]
@@ -751,14 +860,21 @@
                       "maximum": 12
                     }
                   },
-                  "required": ["tuning", "capo", "transpose"],
+                  "required": [
+                    "tuning",
+                    "capo",
+                    "transpose"
+                  ],
                   "additionalProperties": false
                 },
                 "analysis": {
                   "$ref": "#/$defs/SongAnalysis"
                 }
               },
-              "required": ["request", "analysis"],
+              "required": [
+                "request",
+                "analysis"
+              ],
               "additionalProperties": false
             },
             {
@@ -804,7 +920,10 @@
           "maximum": 1
         }
       },
-      "required": ["stage", "progress"],
+      "required": [
+        "stage",
+        "progress"
+      ],
       "additionalProperties": false
     },
     "Complete": {
@@ -821,7 +940,9 @@
           ]
         }
       },
-      "required": ["analysis"],
+      "required": [
+        "analysis"
+      ],
       "additionalProperties": false
     },
     "Fail": {
@@ -855,6 +976,13 @@
             "astra_no_credit",
             "astra_over_cap",
             "astra_failed",
+            "endpoint_unreachable",
+            "endpoint_address",
+            "endpoint_key",
+            "endpoint_model",
+            "endpoint_context",
+            "endpoint_slow",
+            "endpoint_refused",
             "internal"
           ]
         },
@@ -866,7 +994,11 @@
           "type": "boolean"
         }
       },
-      "required": ["code", "message", "retryable"],
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ],
       "additionalProperties": false
     },
     "InterpretRequest": {
@@ -908,7 +1040,13 @@
           }
         }
       },
-      "required": ["durationMs", "beatsMs", "downbeats", "chords", "notes"],
+      "required": [
+        "durationMs",
+        "beatsMs",
+        "downbeats",
+        "chords",
+        "notes"
+      ],
       "additionalProperties": false
     },
     "MeasuredChord": {
@@ -933,7 +1071,12 @@
           "maximum": 1
         }
       },
-      "required": ["startMs", "endMs", "symbol", "confidence"],
+      "required": [
+        "startMs",
+        "endMs",
+        "symbol",
+        "confidence"
+      ],
       "additionalProperties": false
     },
     "MeasuredNote": {
@@ -958,7 +1101,12 @@
           "maximum": 1
         }
       },
-      "required": ["startMs", "endMs", "midi", "confidence"],
+      "required": [
+        "startMs",
+        "endMs",
+        "midi",
+        "confidence"
+      ],
       "additionalProperties": false
     },
     "Interpretation": {
@@ -1007,7 +1155,11 @@
                   "maxLength": 160
                 }
               },
-              "required": ["tuningId", "capo", "reason"],
+              "required": [
+                "tuningId",
+                "capo",
+                "reason"
+              ],
               "additionalProperties": false
             },
             {
@@ -1019,7 +1171,11 @@
           "anyOf": [
             {
               "type": "string",
-              "enum": ["fingerpicking", "strumming", "mixed"]
+              "enum": [
+                "fingerpicking",
+                "strumming",
+                "mixed"
+              ]
             },
             {
               "type": "null"
@@ -1027,7 +1183,13 @@
           ]
         }
       },
-      "required": ["chords", "falseNotes", "sections", "tuningHint", "style"],
+      "required": [
+        "chords",
+        "falseNotes",
+        "sections",
+        "tuningHint",
+        "style"
+      ],
       "additionalProperties": false
     },
     "InterpretedChord": {
@@ -1044,7 +1206,10 @@
           "pattern": "^(N\\.C\\.|[A-G](#|b)?[A-Za-z0-9#+()\\-,\\u00B0\\u00F8]*(\\/[A-G](#|b)?)?)$"
         }
       },
-      "required": ["startBeat", "symbol"],
+      "required": [
+        "startBeat",
+        "symbol"
+      ],
       "additionalProperties": false
     },
     "InterpretedSection": {
@@ -1061,7 +1226,10 @@
           "maxLength": 60
         }
       },
-      "required": ["startBeat", "name"],
+      "required": [
+        "startBeat",
+        "name"
+      ],
       "additionalProperties": false
     }
   }

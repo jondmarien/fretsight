@@ -82,7 +82,9 @@ export function OwnAi({ status }: { status: AstraStatus }) {
   };
 
   const models = test.data?.models ?? [];
-  const result = test.data && testResult(test.data, test.variables?.model ?? "");
+  // An answer about one model says nothing about the next one.
+  const tested = test.variables?.model;
+  const result = test.data && tested === model.trim() ? testResult(test.data, tested) : null;
   const keyStays = isSameAddress(url, endpoint?.url);
   return (
     <div className="grid max-w-xl gap-4" data-testid="own-ai">
