@@ -444,14 +444,9 @@ This app helps you to learn songs you love. Musicians wrote those songs, so we w
 - **Keep the tabs to yourself.** They are for your own practice, not to publish, sell or pass on.
 - **Do not make money with this app.** [The licence](LICENSE) lets you use, change and share it for anything that is not commercial.
 
-**On every server that is open to the public**
-- You confirm at every upload that you may use the song.
-- Musicians and publishers have a way to complain, and get an answer.
-- People who keep breaking the rules lose their account.
+**Plucksight is for self-hosting only.** We run no server that you can sign up for, so your songs never come to us. It is made for you and a few people you know, not for strangers: accounts cannot be deleted in the app, and there is no way to complain. If you let others in, [read this first](docs/legal/self-hosting.md).
 
-> **We are not done yet.** The complaints page, closing accounts and deleting your own account are still being built. [This list](docs/legal/README.md#before-a-public-server-opens) shows what is left. Until then, please do not open a server to the public.
-
-Do you run a server for others? [Read this first](docs/legal/self-hosting.md). The [paperwork](docs/legal/README.md) has drafts of the terms, the privacy policy and the copyright page.
+**Your rights are concerned?** Write to [copyright@plucksight.app](mailto:copyright@plucksight.app) about anything in this repository. We cannot see or remove what people have on their own computers.
 
 **Is this open source?** We say "free to self-host, source on GitHub". The strict meaning of open source includes commercial use, and the licence does not allow that. You can read all of the code, change it and host it yourself for free. Versions from before 26 December 2026 were MIT, and copies of those stay MIT.
 
@@ -517,6 +512,22 @@ Yes, in three ways. **Simplified** above the tab has an easier fingerpicking and
 </details>
 
 <details>
+<summary><b>How do I share it with a few friends?</b></summary>
+
+With a private network such as [Tailscale](https://tailscale.com), which is [free for up to 6 people](https://tailscale.com/pricing). Nothing is open to the internet, and you get an https address, which browsers want before they allow the microphone. Your computer has to be on, and it works on your friends' songs too. We have not tried this ourselves yet.
+
+1. Install Tailscale on your computer. Your friends install it as well, and you [share that one computer](https://tailscale.com/docs/features/sharing) with them.
+2. Start Plucksight, then run this. It prints your address, like `https://my-pc.example.ts.net`:
+
+   ```bash
+   tailscale serve --bg 8787
+   ```
+
+3. In `.env`, set `PUBLIC_URL` to that address and `TRUST_PROXY=true`. Start Plucksight again, and open it at that address yourself too.
+4. Send each friend an invite from the **Invite** page.
+</details>
+
+<details>
 <summary><b>The tab is wrong. Now what?</b></summary>
 
 Click the chord or note and change it, or try another tuning from the suggestions. Dense mixes are the hardest case, and solo guitar works best.
@@ -534,7 +545,8 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 
 Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
 
-- [ ] **A server that is open to the public,** with room for 100 people at first. [The list](docs/legal/README.md#before-a-public-server-opens) shows what is missing, and [this plan](docs/superpowers/specs/2026-12-26-invite-links-design.md) how people will get in.
+- [ ] **A demo to try in the browser,** with the demo song. No account and no uploads.
+- [ ] **A quicker install,** with ready-made Docker images.
 - [ ] **Desktop app.** One download that installs the rest itself. The plan is [here](docs/superpowers/plans/2026-12-24-web-mvp.md).
 - [ ] **Triplets, hammer-ons, slides and bends.** Rhythm is written in sixteenths, and playing techniques are not detected yet.
 - [ ] **Accuracy with a full band,** measured and improved.

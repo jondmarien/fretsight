@@ -1,6 +1,8 @@
 # Invite links for a public server
 
-Decided with Jon on 2026-12-26. **Not built yet.** It comes after everything in [the list for a public server](../../legal/README.md#before-a-public-server-opens), and right before the first post.
+**Dropped on 2026-12-26, never built.** Plucksight is for self-hosting only, so there is no public server. What follows is the plan as it was.
+
+Decided with Jon on 2026-12-26. It comes after everything in [the list for a public server](../../legal/README.md#before-a-public-server-opens), and right before the first post.
 
 ## Why
 Today the admin makes an invite, and it makes one account. To post on a site, one link has to work for many people, but not for everybody.
