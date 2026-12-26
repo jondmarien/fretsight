@@ -17,20 +17,21 @@ For an agent that picks up one of the tasks in "Open tasks" of [HANDOFF.md](../.
 - Separating 30 seconds took 7 to 8 s on 4 processor cores.
 
 ### First results, 2026-12-26
-The app as it is on `main`, without Plucky, on 30 seconds of real recordings from `rwc`, tuning half. **12 of 30 songs so far.**
+The app as it is on `main`, without Plucky, on 30 seconds of real recordings from `rwc`, all 30 songs of the tuning half. The held-out half was not touched.
 
 | | Score |
 | --- | --- |
-| Chord root, as written in the tab | 0.87 |
+| Chord root, as written in the tab | 0.86 |
 | Beats F1 | 0.99 |
-| Notes heard in the separated guitar, F1, within 50 ms | 0.21 |
-| The same within 100 ms | **0.29** |
-| Best and worst song, within 100 ms | 0.57 and 0.05 |
+| Notes heard in the separated guitar, F1, within 50 ms | 0.31 |
+| The same within 100 ms | **0.39** |
+| Notes as written in the tab, within 100 ms | 0.38 |
+| Best and worst song, within 100 ms | 0.69 and 0.05 |
 
 - **For a real band the app is good for chords and playing along, and weak for single notes.** The 0.79 in the older notes comes from a made-up band that is much easier.
 - **Chords and beats are flattered:** both models were trained on these songs.
-- **Use 100 ms.** The labels are mostly 20 to 80 ms later than the notes we hear, so 50 ms punishes right notes. One song seems to be labelled an octave off. Most songs have two to six guitars, and we write one part.
-- **Start with notes that nobody played.** Of 2387 notes we heard, 42 % are the guitar's, 13 % are played by another instrument, and 44 % are in no label at all. Some of those will be gaps in the labels. Many real notes are missed too.
+- **Use 100 ms.** In 25 of 30 songs the labels are 20 to 160 ms later than the notes we hear, so 50 ms punishes right notes. One song seems to be labelled an octave off. Most songs have two to six guitars, and we write one part.
+- **Start with notes that nobody played.** Of 6823 notes we heard, 50 % are the guitar's, 13 % are played by another instrument, and 37 % are in no label at all. Some of those will be gaps in the labels. Many real notes are missed too.
 
 **Tried and dropped: [dettato](https://github.com/kobimusic/dettato),** a small model for all instruments (Apache-2.0). On 5 songs, within 50 ms:
 
@@ -113,4 +114,4 @@ A rented container shows that the models run. It does not show that our Docker f
 - The worker once with the real models on the demo's recordings.
 
 ## The demo
-[Pull request 48](https://github.com/jondmarien/Plucksight/pull/48) has the link preview, a new home page and a tour. Do not build those again. After it is merged, look only for what is missing: `robots.txt`, `sitemap.xml`, a canonical link, what a phone shows before the scripts have loaded (2.6 s of nothing on a slow one, measured before that pull request), keyboard and contrast. Then check the preview with a real post.
+[Pull request 48](https://github.com/jondmarien/Plucksight/pull/48) is on `main` and has the link preview, a new home page and a tour. Do not build those again. Look only for what is missing: `robots.txt`, `sitemap.xml`, a canonical link, what a phone shows before the scripts have loaded (2.6 s of nothing on a slow one, measured before that pull request), keyboard and contrast. Then check the preview with a real post.
