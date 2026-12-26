@@ -137,22 +137,23 @@ test.each([
 });
 
 test("the address comes from the socket, not from a header", async () => {
-  const signIn = async (forwarded: string) => {
-    const response = await fetch(`${server.url}api/auth/sign-in/email`, {
+  // Not signing in: all test files share those counters, and others sign in from this address too.
+  const attempt = async (forwarded: string) => {
+    const response = await fetch(`${server.url}api/auth/change-password`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         origin: harness.config.publicOrigin,
         "x-forwarded-for": forwarded,
       },
-      body: JSON.stringify({ email: "nobody@example.com", password: "wrong-password" }),
+      body: JSON.stringify({ currentPassword: "wrong-password", newPassword: "another-password" }),
     });
     return response.status;
   };
   let last = 0;
-  for (let i = 0; i < 100 && last !== 429; i++) last = await signIn(`203.0.113.${i}`);
+  for (let i = 0; i < 100 && last !== 429; i++) last = await attempt(`203.0.113.${i}`);
   expect(last).toBe(429);
-  expect(await signIn("198.51.100.200")).toBe(429);
+  expect(await attempt("198.51.100.200")).toBe(429);
 });
 
 test.each([
