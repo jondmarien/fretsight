@@ -68,13 +68,15 @@ interface Song {
   error: { code: string; message: string } | null;
   tracks: { kind: string; url: string }[];
 }
-const created = (await (
-  await call("/api/songs/upload?title=Smoke%20test&source=upload", {
-    method: "POST",
-    headers: { "content-type": "application/octet-stream" },
-    body: tone(),
-  })
-).json()) as Song;
+const created =
+  (await // The tone below is our own, so we can give the promise that every upload needs.
+  (
+    await call("/api/songs/upload?title=Smoke%20test&source=upload&promise=1", {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream" },
+      body: tone(),
+    })
+  ).json()) as Song;
 say("Uploaded.");
 
 const deadline = Date.now() + 10 * 60_000;

@@ -88,7 +88,7 @@ export async function open(viewport = { width: 1920, height: 1080 }, deviceScale
 
 export async function newSong(context) {
   const post = await context.request.post(
-    `${BASE}/api/songs/upload?title=Porch%20Light&source=upload`,
+    `${BASE}/api/songs/upload?title=Porch%20Light&source=upload&promise=1`,
     { data: wav(), headers: { origin: BASE, "content-type": "audio/wav" } },
   );
   if (!post.ok()) throw new Error("upload " + post.status() + (await post.text()));
