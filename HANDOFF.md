@@ -5,11 +5,29 @@ Plucksight is a guitar practice app that people run themselves: **free to self-h
 **Read first:** [AGENTS.md](AGENTS.md) (the rules) · [design](docs/superpowers/specs/2026-12-24-fretsight-design.md) · [research and measurements](docs/research/2026-12-24-stack.md) · [speed](docs/research/2026-12-26-speed.md)
 
 ## Where things stand, 2026-12-26
-No feature is half done on `main`. What is open:
+No feature is half done on `main`. What is open is below.
 
-1. **Check the link preview after deployment.** The demo build now puts the description, Open Graph and X tags in the HTML and serves the README poster at `/plucksight.png`. Check a real share of [plucksight.app](https://www.plucksight.app/) once the change is live. Social sites can keep the previous preview for a while.
+**Check the link preview after deployment.** 
+The demo build now puts the description, Open Graph and X tags in the HTML and serves the README poster at `/plucksight.png`. 
+Check a real share of [plucksight.app](https://www.plucksight.app/) once the change is live. Social sites can keep the previous preview for a while.
 
-   About the hosting: Vercel builds `main` with the preset **Other** and our `vercel.json`. **Do not take the "Services" setup that Vercel suggests,** and do not move the nameservers away from name.com: that would break the forwarding of `copyright@plucksight.app`.
+### Open tasks
+**Take one that nobody works on, and read its [notes](docs/superpowers/plans/2026-12-26-next-tasks.md) first.** They have what was found out, what is left and the traps. The drafts are unfinished and reviewed by nobody: go on from them, but trust nothing in them. Write here when you start or stop.
+
+| Task | State | Where |
+| --- | --- | --- |
+| **Local models and other AI services** instead of an OpenAI key | **Taken:** a cloud session works on it since 2026-12-26 | `feat/local-models` |
+| Link preview, home page and tour of the demo | Done, waits for Jon | [48](https://github.com/jondmarien/Plucksight/pull/48) |
+| Triplets | Draft: the worker's half. **Not fit for `main`**, the score writer cannot show them yet | `feat/triplets` |
+| Hammer-ons, slides and bends | Not started, needs the triplets | |
+| Graphics cards from Intel and AMD | Draft: packages and tests, no code | `feat/intel-amd-gpus` |
+| Accuracy with a full band | Draft: a way to measure, no results | `feat/full-band-accuracy` |
+| Test the whole app and polish it | Not started, best after the others | |
+| `ROADMAP.md`, and README and this file up to date | Not started, last | |
+
+Local models, triplets and techniques all change the coach, so expect conflicts there.
+
+About the hosting of the demo: Vercel builds `main` with the preset **Other** and our `vercel.json`. **Do not take the "Services" setup that Vercel suggests,** and do not move the nameservers away from name.com: that would break the forwarding of `copyright@plucksight.app`.
 
 **The first working release is [`v0.1.1`](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.1).** Its images are public, and the install commands of the README were run with them on Linux with an Intel processor: the app started, and gave an invite code. `v0.1.0` has no images: its build failed on ARM, because `sphn` had to be compiled. CI has tested the images on ARM since [46](https://github.com/jondmarien/Plucksight/pull/46).
 
@@ -95,13 +113,7 @@ Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Mo
 
 ## Bigger things, for later
 1. Desktop app with `bun build --compile`: [plan, task 8](docs/superpowers/plans/2026-12-24-web-mvp.md). Its own pull request, and only when Jon says so.
-2. Accuracy with a full band. A made-up band scores 0.79; real songs need chords and notes corrected by hand.
-3. Triplets, then hammer-ons, slides and bends.
-4. **Graphics cards from AMD and Intel,** asked for by Jon on 2026-12-26. Today they are not used: the worker falls back to the processor. Looked up on that day, nothing tried:
-   - **Intel (Arc) looks easier.** PyTorch has [`xpu` builds](https://docs.pytorch.org/docs/2.16/notes/get_start_xpu.html) of the versions we use (torch 2.16.0, torchaudio 2.11), for Windows and Linux. The worker needs a new device `xpu`.
-   - **AMD (Radeon) takes more.** PyTorch's own ROCm builds are for Linux only, and the newest we found is 2.14.1. For Windows, [AMD has builds itself](https://rocm.docs.amd.com/projects/ai-ecosystem/en/latest/frameworks/pytorch/install.html), of 2.15. ROCm answers as `cuda` inside PyTorch, so the worker may need little, but it means another PyTorch version.
-   - **Where:** `pick_device` in `apps/worker/src/fretsight_worker/models/device.py`, the extras and sources in `apps/worker/pyproject.toml`, and `scripts/setup.ts`, which only looks for `nvidia-smi`. Each model has to run on the new device or fall back.
-   - **It needs somebody with such a card** to test it. Neither CI nor Jon's PC (NVIDIA) can.
+2. Triplets, techniques, a full band and graphics cards from AMD and Intel are in [Open tasks](#open-tasks) now.
 
 ## Releases
 Make a release with a new tag, such as `v0.1.0`, on GitHub. Cloud sessions of agents may not, so Jon does it. `.github/workflows/release.yml` then builds both images for Intel and ARM and publishes them at `ghcr.io/jondmarien/plucksight` and `plucksight-worker`. People install them with the `setup` command (`apps/api/src/install.ts`), which copies `docker/compose.images.yaml`. A test keeps that file the same as `compose.yaml`.
@@ -154,6 +166,7 @@ bun run test:e2e
 - **The app is called Plucksight** since 2026-12-26, before that Fretsight. The old name stays wherever people's data hangs on it: `fretsight.db`, the Compose project and with it the Docker volume, the cookie, the settings in the browser, and the text in `key-vault.ts`, without which no saved OpenAI key can be opened. The packages `@fretsight/*` and `fretsight_worker` can be renamed later, when no other pull request is open.
 - **The coach is called Plucky** since 2026-12-26, before that Wren and Astra. GPT-6.3 Astra (song check) and GPT-6.2 Sol (coach) are only the models behind it, chosen in [a test](docs/research/2026-12-25-models.md), and are named where people add a key. In the code and the database it is still `astra`: renaming those would lose settings and gain players nothing.
 - **The coach launches with everybody's own API key,** decided on 2026-12-26. Later may come [Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart), which uses a person's own plan instead of a key. Apps that run at the user's own place need no approval for it, but the sign-in may only be stored there, and only the owner may use it.
+- **Everybody sets their own AI service in their own Settings,** decided on 2026-12-26: OpenAI with a key, or the address of a local model or another service that speaks the same language. No setting for the whole server, no switch for sharing. Addresses at home are fine. Only `PUBLIC_SERVER=true` turns it off. The song check is off by default there, because a small model may make a tab worse. Not on `main` yet.
 - Astra is central. **Only the API holds keys.** Everybody adds their own in Settings, the admin too. The server has none: an `OPENAI_API_KEY` that is left in `.env` does nothing.
 - **OpenAI never gets a recording.** For one day it did ([test](docs/research/2026-12-25-audio.md)): a small gain on chords for about 6 cents a song. Jon decided against it on 2026-12-26, and the code for it is gone.
 - README in the style of `ai-ugc-pipeline`, `cert-study`, `orca-discord-presence`. No em-dashes.
