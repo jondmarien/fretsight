@@ -21,11 +21,20 @@ export function AstraFacts() {
           </dd>
         </div>
         <div>
-          <dt>Who can read the key</dt>
+          <dt>How the key is kept</dt>
           <dd>
-            It is stored encrypted, and nobody gets to see it here again, not even you. But this
-            server has to use it, so the person who runs the server could technically read it. Only
-            add a key if you trust them.
+            Encrypted with AES-256, and tied to your account. The secret that opens it is not in the
+            database or in the backups, so a stolen copy of those does not give your key away. The
+            app never shows it again, only its last four characters, and never writes it to a log.
+            It goes to OpenAI and nowhere else, and you can delete it here at any time.
+          </dd>
+        </div>
+        <div>
+          <dt>Who could still read it</dt>
+          <dd>
+            Your password is hashed, so nobody can turn it back. A key cannot be: this server needs
+            the real one for every question to OpenAI. So the person who runs the server, or
+            somebody who breaks into all of it, could get at it. Only add a key if you trust them.
           </dd>
         </div>
         <div>

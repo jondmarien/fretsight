@@ -13,6 +13,7 @@ We keep what the app needs to work, and nothing to sell or advertise with. There
 | Name, email, password (only as a hash) | Your account | Until you delete it |
 | Address (IP) and browser of each sign-in | To keep you signed in and to stop attacks | Until the sign-in ends |
 | Recordings you add, and the tracks made from them | To work out the tab and to play along | {{7 days}}, then they are deleted by themselves |
+| Your OpenAI key, if you add one. Encrypted, and the secret for it is not kept with it | To ask OpenAI for you | Until you delete it or your account |
 | Titles, tabs, chords, your edits, saved loops | So that you can practise | Until you delete the song or your account |
 | When and how long you practised | Your practice page | Until you delete your account |
 | Your promise for each song, with its date | To show that you made it | {{as long as the song is here, and 12 months after}} |

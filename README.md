@@ -236,11 +236,21 @@ Plucky is the coach in Plucksight. It runs on OpenAI's models. With an OpenAI ke
 
 **Everybody uses a key of their own.** Add it in Settings and choose a monthly limit. It pays for your songs and questions and for nobody else's. The server has no key to share, not even for its admin. Without a key Plucky is off, and everything else still works.
 
-A coach answer costs about 1 cent, or up to about 6 when it writes many bars anew, and a 4-minute song about 20 cents (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
+A coach answer costs about 1 cent, or up to about 6 when it writes many bars anew, and a 4-minute song about 20 cents (estimated from shorter ones).
 
 Each job has the model that did it best for its price in [our test](docs/research/2026-12-25-models.md).
 
 **It sticks to music.** Ask it for a Python script and it says no, whoever's key pays. An AI can still be talked round now and then, so the monthly caps are what really protects your money.
+
+### How your OpenAI key is kept
+
+- **Encrypted, with AES-256-GCM.** Each key is tied to its account, so a copy in another account does not open.
+- **The secret is somewhere else.** It is `SECRETS_KEY` in `.env`, not in the database and not in a backup. Whoever steals only those cannot read a key.
+- **Never shown again.** Settings show the last four characters, and the browser never gets the rest back. The admin does not see it in the app either.
+- **Never in a log,** and only sent to OpenAI. With Docker, the part of the app that opens uploaded files cannot reach it.
+- **Deleted when you say so.** A backup made before that still has the encrypted copy, until that backup is deleted.
+
+**What we do not promise: that the server never sees it.** Your password is hashed, which nobody can turn back. A key cannot be hashed, because OpenAI wants the real one with every question. So the server opens it for that moment, and whoever runs the server, or breaks into all of it, could read it. Use a separate key with a low monthly limit at OpenAI, and only on a server whose owner you trust. The code is in [`key-vault.ts`](apps/api/src/astra/key-vault.ts).
 
 ### The coach edits the tab, not just the chat
 
@@ -376,7 +386,7 @@ bun scripts/restore.ts backups/plucksight-2026-12-25-073512
 
 - **Nothing is deleted.** What was there before is moved to a folder called `before-restore-…` in `data`. Delete it when you no longer need it.
 - **Checked first.** A damaged or incomplete backup, or one from a newer version, is refused before anything changes. So is a restore while Plucksight is running.
-- **Keep your `.env` file too.** It is not in the backup. Without its `SECRETS_KEY`, saved OpenAI keys have to be entered again. Everything else works.
+- **Keep your `.env` file too, but in another place.** It is not in the backup, because the two together open every saved OpenAI key. Without its `SECRETS_KEY`, those keys have to be entered again. Everything else works.
 - **Treat a backup like a password.** It holds everybody's songs and password hashes. It holds no sign-ins, so everybody signs in again after a restore.
 - **It brings back everything as it was,** also old passwords. Only what Plucky has cost stays counted, because OpenAI bills it all the same.
 - **Nothing happens by itself.** Make a backup before an update, and keep one on another disk.

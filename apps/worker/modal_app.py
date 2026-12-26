@@ -1,7 +1,8 @@
 """Optional GPU separation on Modal. Deploy with `modal deploy modal_app.py` from this folder.
 
 The worker finds it by name when its separator is set to `modal`. Audio arrives and leaves as FLAC
-bytes in memory, and nothing is logged or stored.
+bytes, and this code logs and stores nothing. But Modal keeps what a function gets and returns for
+up to 7 days (https://modal.com/docs/guide/security), so tell people before you use this for them.
 """
 
 import modal  # ty: ignore[import-not-found] - an optional extra
