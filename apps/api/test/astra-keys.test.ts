@@ -55,6 +55,7 @@ test("a key is checked, stored sealed, and never comes back", async () => {
     spentUsd: 0,
     capUsd: null,
     problem: null,
+    endpoint: null,
   });
   // Once for every model we use.
   expect(openai.checked).toEqual([KEY, KEY]);

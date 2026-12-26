@@ -190,6 +190,14 @@ class Fail(BaseModel):
         "astra_no_credit",
         "astra_over_cap",
         "astra_failed",
+        "endpoint_unreachable",
+        "endpoint_address",
+        "endpoint_key",
+        "endpoint_model",
+        "endpoint_context",
+        "endpoint_slow",
+        "endpoint_credit",
+        "endpoint_refused",
         "internal",
     ]
     message: constr(max_length=300)

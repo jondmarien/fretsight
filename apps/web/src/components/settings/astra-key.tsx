@@ -6,11 +6,18 @@ import { useAstraChange } from "../../lib/api/mutations.ts";
 import { failureMessage } from "../../lib/messages.ts";
 import { Field } from "../ui/field.tsx";
 import { Problem } from "../ui/screens.tsx";
+import { UseButton } from "./use-button.tsx";
 
-const PAYER: Record<AstraStatus["source"], string> = {
-  own: "Your own key pays for your songs and questions.",
-  none: "There is no key for your account yet, so Plucky is off.",
-};
+function payer({ source, keyHint }: AstraStatus): string {
+  if (source === "own") return "Your own key pays for your songs and questions.";
+  if (source === "endpoint")
+    return keyHint === null
+      ? "Plucky uses your own AI right now. Saving a key switches to OpenAI."
+      : "Plucky uses your own AI right now, so this key pays for nothing.";
+  return keyHint === null
+    ? "There is no key for your account yet, so Plucky is off."
+    : "Plucky is off. Your key is still here.";
+}
 
 /** Add, replace or delete the key. What was typed goes to the server and is kept nowhere else. */
 export function AstraKey({ status }: { status: AstraStatus }) {
@@ -22,8 +29,9 @@ export function AstraKey({ status }: { status: AstraStatus }) {
   return (
     <div className="grid max-w-xl gap-4">
       <p data-testid="astra-source" data-source={status.source}>
-        {PAYER[status.source]}
+        {payer(status)}
       </p>
+      {hasOwnKey && status.source !== "own" ? <UseButton provider="openai" /> : null}
       {hasOwnKey ? (
         <div className="key-row" data-testid="astra-key">
           <p>

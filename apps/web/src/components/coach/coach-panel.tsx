@@ -67,7 +67,8 @@ export function CoachPanel({ coach, picked, onClose }: CoachPanelProps) {
             "In your own copy, Plucky can explain this song and rewrite parts of the tab for you. That needs an AI key of your own."
           ) : (
             <>
-              With an OpenAI key, Plucky can explain this song and rewrite parts of the tab for you.{" "}
+              Plucky can explain this song and rewrite parts of the tab for you, once you choose the
+              AI that answers.{" "}
               <Link to="/settings" className="link">
                 Set it up in Settings
               </Link>
@@ -138,7 +139,9 @@ function Conversation({ coach, scope, status }: ConversationProps) {
         thinking={thinking}
       />
       <p className="coach-spent" data-testid="coach-spent">
-        Your key pays. {formatUsd(status.spentUsd)} used this month.
+        {status.source === "endpoint"
+          ? `${status.endpoint?.model ?? "Your own AI"} answers, at the address you set.`
+          : `Your key pays. ${formatUsd(status.spentUsd)} used this month.`}
       </p>
     </>
   );

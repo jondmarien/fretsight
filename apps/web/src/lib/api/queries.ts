@@ -61,7 +61,7 @@ export const configQuery = queryOptions({
   staleTime: Number.POSITIVE_INFINITY,
 });
 
-/** Whose key pays for Astra, and what this month has cost. */
+/** What answers this user, and what this month has cost at OpenAI. */
 export const astraQuery = queryOptions({
   queryKey: ["astra"],
   queryFn: () => api.astra(),

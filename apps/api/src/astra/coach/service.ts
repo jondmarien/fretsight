@@ -2,7 +2,8 @@ import type { CoachReply, CoachRequest, SongAnalysis } from "@fretsight/schema";
 import { HttpError } from "../../errors.ts";
 import type { RateLimiter } from "../../security.ts";
 import type { ApplyEdits, SongService } from "../../songs/service.ts";
-import type { AstraAccounts } from "../accounts.ts";
+import type { AstraAccounts, EndpointAccount, UserAccount } from "../accounts.ts";
+import { type EndpointDeps, runEndpoint } from "../endpoint/run.ts";
 import { AstraError, astraHttpError } from "../errors.ts";
 import { cleanAnswer, cleanLine } from "../model-text.ts";
 import type { AstraRequest } from "../openai.ts";
@@ -12,9 +13,12 @@ import {
   type AstraDeps,
   type AstraSession,
   maxInputTokens,
+  type Outcome,
   runAstra,
   worstCost,
 } from "../session.ts";
+import { ownAiRequest } from "./own-ai.ts";
+import { copiedExamples, remarks } from "./own-ai-checks.ts";
 import { coachRequest, correctionText } from "./prompt.ts";
 import { buildProposal, type CoachAnswer, readCoachReply } from "./proposal.ts";
 import type { BarRange } from "./song-text.ts";
@@ -22,6 +26,8 @@ import type { BarRange } from "./song-text.ts";
 /** Someone is waiting. Together these stay under what `allowSlowReply` permits. */
 const TOTAL_MS = 150_000;
 const CALL_MS = 90_000;
+/** A model on somebody's own computer can take minutes, and `allowSlowReply` permits this too. */
+const OWN_AI_TOTAL_MS = 225_000;
 /** The first call rarely needs all it may use. This much on top pays for one correction. */
 const RESERVE_FACTOR = 1.5;
 /** A correction with less room than this would be cut off. */
@@ -34,7 +40,7 @@ const OFF_TOPIC =
 const NO_VALID_CHANGE =
   "I also tried to write this into the tab, but the change did not pass the app's checks, so there is nothing to apply.";
 
-interface CoachDeps extends AstraDeps {
+interface CoachDeps extends AstraDeps, EndpointDeps {
   songs: SongService;
   accounts: AstraAccounts;
   applyEdits: ApplyEdits;
@@ -43,12 +49,38 @@ interface CoachDeps extends AstraDeps {
 
 type Draft = Pick<CoachReply, "text" | "proposal">;
 
+/** Everything one question is about. */
+interface Question {
+  song: SongAnalysis;
+  request: CoachRequest;
+  draft: SongAnalysis | null;
+}
+
+type Written = Pick<Answer, "text">;
+
+/** Whoever answers. Both throw `AstraError` when no answer came. */
+interface Answerer {
+  first: () => Promise<Written>;
+  /** One more try. Null when there is no room for one. */
+  again: (reply: Written, problems: string[]) => Promise<Written | null>;
+  /** Bars that a proposal may touch. */
+  allowed: BarRange;
+  /** Models of OpenAI passed our tests. All others are watched more closely. */
+  ownAi: boolean;
+}
+
 export class Coach {
   readonly #busy = new Set<string>();
 
   constructor(private readonly deps: CoachDeps) {}
 
-  async ask(userId: string, songId: string, request: CoachRequest): Promise<CoachReply> {
+  /** `signal` fires when the player has stopped waiting. */
+  async ask(
+    userId: string,
+    songId: string,
+    request: CoachRequest,
+    signal?: AbortSignal,
+  ): Promise<CoachReply> {
     const { songs, accounts, limiter } = this.deps;
     const song = songs.analysisAt(userId, songId, request.revision);
     const { range } = request;
@@ -60,7 +92,24 @@ export class Coach {
       throw new HttpError(429, "rate_limited", "Plucky is still working on your last question.");
     limiter.take(userId);
 
-    const { request: first, shown } = coachRequest(song, request, this.#draft(song, request));
+    const question = { song, request, draft: this.#draft(song, request) };
+    this.#busy.add(userId);
+    try {
+      const outcome =
+        account.provider === "endpoint"
+          ? await this.#askOwnAi(account, question, signal)
+          : await this.#askOpenAi(account, question);
+      if (!outcome.ok) throw astraHttpError(outcome.code);
+      return { ...outcome.value, costUsd: outcome.costUsd };
+    } finally {
+      this.#busy.delete(userId);
+    }
+  }
+
+  /** Not ended when the player stops waiting: OpenAI bills the answer all the same. */
+  async #askOpenAi(account: UserAccount, question: Question): Promise<Outcome<Draft>> {
+    const { song, request, draft } = question;
+    const { request: first, shown } = coachRequest(song, request, draft);
     const limits = {
       purpose: "coach",
       reserve: Math.ceil(worstCost(first) * RESERVE_FACTOR),
@@ -68,17 +117,40 @@ export class Coach {
       callMs: CALL_MS,
       mayContinue: account.isCurrent,
     } as const;
-    this.#busy.add(userId);
-    try {
-      const outcome = await runAstra(this.deps, account, limits, (session) =>
-        this.#converse(session, first, song, request, shown),
-      );
-      accounts.note(account, outcome.ok ? null : outcome.code);
-      if (!outcome.ok) throw astraHttpError(outcome.code);
-      return { ...outcome.value, costUsd: outcome.costUsd };
-    } finally {
-      this.#busy.delete(userId);
-    }
+    const outcome = await runAstra(this.deps, account, limits, (session) =>
+      this.#converse(question, {
+        first: () => session.ask(first),
+        again: (reply, problems) => correct(session, first, reply, problems),
+        allowed: shown,
+        ownAi: false,
+      }),
+    );
+    this.deps.accounts.note(account, outcome.ok ? null : outcome.code);
+    return outcome;
+  }
+
+  #askOwnAi(
+    account: EndpointAccount,
+    question: Question,
+    signal: AbortSignal | undefined,
+  ): Promise<Outcome<Draft>> {
+    const { song, request, draft } = question;
+    const { request: first, shown } = ownAiRequest(song, request, draft);
+    const limits = {
+      purpose: "coach",
+      totalMs: OWN_AI_TOTAL_MS,
+      mayContinue: account.isCurrent,
+      signal,
+    } as const;
+    return runEndpoint(this.deps, account, limits, (session) =>
+      this.#converse(question, {
+        first: () => session.ask(first),
+        again: ({ text }, problems) =>
+          session.again(first, { text, feedback: correctionText(problems) }),
+        allowed: shown,
+        ownAi: true,
+      }),
+    );
   }
 
   /** The song with the proposal that is still open, so that the player can ask to refine it. */
@@ -95,23 +167,27 @@ export class Coach {
   }
 
   async #converse(
-    session: AstraSession,
-    first: AstraRequest,
-    song: SongAnalysis,
-    { arrangement, revision }: CoachRequest,
-    allowed: BarRange,
+    { song, draft, request: { arrangement, revision } }: Question,
+    { first, again, allowed, ownAi }: Answerer,
   ): Promise<Draft> {
     const { applyEdits, log } = this.deps;
     const check = (answer: CoachAnswer) => {
       const idPrefix = `astra-${crypto.randomUUID().slice(0, 13)}`;
-      return buildProposal(answer, { song, arrangement, allowed, applyEdits, idPrefix });
+      const scope = { song, arrangement, allowed, applyEdits, idPrefix };
+      const { edits, problems } = buildProposal(answer, scope);
+      const copied =
+        ownAi && problems.length === 0 ? copiedExamples({ edits, song, arrangement }) : [];
+      return { edits, problems: [...problems, ...copied] };
     };
-    const finish = (answer: CoachAnswer, { edits }: ReturnType<typeof check>): Draft => ({
-      text: textOf(answer, MAX_TEXT),
-      proposal: edits.length > 0 ? { summary: summaryOf(answer), revision, edits } : null,
-    });
+    const finish = (answer: CoachAnswer, { edits }: ReturnType<typeof check>): Draft => {
+      const notes = ownAi ? remarks(answer, { edits, song, arrangement }, draft) : [];
+      return {
+        text: notes.length > 0 ? textWith(answer, notes.join(" ")) : textOf(answer, MAX_TEXT),
+        proposal: edits.length > 0 ? { summary: summaryOf(answer), revision, edits } : null,
+      };
+    };
 
-    const reply = await session.ask(first);
+    const reply = await first();
     const answer = readCoachReply(reply.text);
     if (!answer) throw new AstraError("astra_failed");
     // Whatever it wrote all the same is dropped, so nobody gets other work done on this key.
@@ -119,24 +195,38 @@ export class Coach {
     const checked = check(answer);
     if (checked.problems.length === 0) return finish(answer, checked);
 
-    const second = await correct(session, first, reply, checked.problems);
-    if (second) {
+    const second = await secondAnswer(again, reply, checked.problems);
+    if (second?.onTopic) {
       const recheck = check(second);
-      if (second.onTopic && recheck.problems.length === 0) return finish(second, recheck);
+      if (recheck.problems.length === 0) return finish(second, recheck);
     }
     log.info("astra proposal refused", { problems: checked.problems.length });
-    const text = textOf(answer, MAX_TEXT - NO_VALID_CHANGE.length - 2);
-    return { text: `${text}\n\n${NO_VALID_CHANGE}`, proposal: null };
+    return { text: textWith(answer, NO_VALID_CHANGE), proposal: null };
   }
 }
 
-/** One more try, paid from what the first call left over. Null when there is no better answer. */
+/** Null when there is no better answer. The first one still has a text worth reading. */
+async function secondAnswer(
+  again: Answerer["again"],
+  reply: Written,
+  problems: string[],
+): Promise<CoachAnswer | null> {
+  try {
+    const second = await again(reply, problems);
+    return second && readCoachReply(second.text);
+  } catch (error) {
+    if (error instanceof AstraError) return null;
+    throw error;
+  }
+}
+
+/** One more try, paid from what the first call left over. */
 async function correct(
   session: AstraSession,
   first: AstraRequest,
-  reply: Answer,
+  reply: Written,
   problems: string[],
-): Promise<CoachAnswer | null> {
+): Promise<Answer | null> {
   const feedback = correctionText(problems);
   const request: AstraRequest = {
     ...first,
@@ -151,14 +241,12 @@ async function correct(
     outputTokensFor(first.model, session.left - inputCost(first.model, maxInputTokens(request))),
   );
   if (maxOutputTokens < MIN_CORRECTION_TOKENS) return null;
-  try {
-    return readCoachReply((await session.ask({ ...request, maxOutputTokens })).text);
-  } catch (error) {
-    // The first answer still has a text worth reading.
-    if (error instanceof AstraError) return null;
-    throw error;
-  }
+  return session.ask({ ...request, maxOutputTokens });
 }
+
+/** The answer, and a sentence of ours below it. */
+const textWith = (answer: CoachAnswer, note: string): string =>
+  `${textOf(answer, MAX_TEXT - note.length - 2)}\n\n${note}`;
 
 const textOf = ({ text }: CoachAnswer, length: number): string =>
   cleanAnswer(text).slice(0, length).toWellFormed();

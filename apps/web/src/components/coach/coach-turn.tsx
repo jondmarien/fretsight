@@ -27,10 +27,14 @@ export function Turn({ turn, coach, status }: TurnProps) {
           <span className="coach-about"> ({barsText(question.scope.range)})</span>
         ) : null}
       </p>
-      {turn.status === "thinking" ? <Thinking onStop={() => coach.session.stop()} /> : null}
+      {turn.status === "thinking" ? (
+        <Thinking ownAi={status?.source === "endpoint"} onStop={() => coach.session.stop()} />
+      ) : null}
       {turn.status === "stopped" ? (
         <p className="text-sm text-soft">
-          Stopped. OpenAI may still charge for this question.{" "}
+          {status?.source === "endpoint"
+            ? "Stopped."
+            : "Stopped. OpenAI may still charge for this question."}{" "}
           <button type="button" className="link" onClick={again} data-testid="coach-again">
             Ask again
           </button>
@@ -49,19 +53,24 @@ export function Turn({ turn, coach, status }: TurnProps) {
           <p className="coach-answer" data-testid="coach-answer">
             {reply.text}
           </p>
-          <p className="text-xs text-soft" data-testid="coach-cost">
-            This answer cost {formatCost(reply.costUsd)}.
-          </p>
+          {reply.costUsd > 0 ? (
+            <p className="text-xs text-soft" data-testid="coach-cost">
+              This answer cost {formatCost(reply.costUsd)}.
+            </p>
+          ) : null}
         </>
       ) : null}
     </li>
   );
 }
 
-function Thinking({ onStop }: { onStop: () => void }) {
+function Thinking({ ownAi, onStop }: { ownAi: boolean; onStop: () => void }) {
   return (
     <div className="coach-thinking" role="status">
-      <p>Thinking. Keep playing, the answer will wait for you here.</p>
+      <p>
+        Thinking. {ownAi ? "On your own computer this can take minutes. " : null}
+        Keep playing, the answer will wait for you here.
+      </p>
       <button type="button" className="btn" onClick={onStop} data-testid="coach-stop">
         Stop
       </button>

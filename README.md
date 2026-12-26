@@ -10,7 +10,7 @@
 
 The demo has one song, **Porch Light**, with no accounts or uploads. Take the guided tour or jump straight into the player. At 0:36 in the video, listen for the same bar twice, first as written and then with Plucky’s easier picking pattern.
 
-**Free to self-host, source on GitHub.** Run Plucksight on your own computer to turn a file or mic recording into chords, strumming and fingerpicking tabs. It suggests a tuning and capo and plays along in time. With your own AI key, you can ask the built-in coach to simplify a part. It runs on a normal CPU.
+**Free to self-host, source on GitHub.** Run Plucksight on your own computer to turn a file or mic recording into chords, strumming and fingerpicking tabs. It suggests a tuning and capo and plays along in time. With an AI model on your own computer or an OpenAI key, you can ask the built-in coach about a part. It runs on a normal CPU.
 
 [![CI](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml/badge.svg)](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml)
 [![Runtime: Bun 1.5](https://img.shields.io/badge/runtime-Bun_1.5-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
@@ -104,13 +104,13 @@ flowchart TB
         FRET --> ARR["Original + simplified versions"]
     end
     SONG[("📄 Song JSON<br/><b>single source of truth</b>")]
-    ASTRA["🧠 Plucky, optional, on GPT-6.3 Astra and GPT-6.2 Sol<br/>checks the chords · coaches you<br/><i>reads notes and chords, never hears the recording</i>"]
+    ASTRA["🧠 Plucky, optional, on OpenAI or your own AI<br/>checks the chords · coaches you<br/><i>reads notes and chords, never hears the recording</i>"]
     WEB["🎸 Web app: React + alphaTab<br/>play along · edit · practise"]
     IN --> API
     API <--> DB
     API -- "worker asks for a job" --> WORKER
     WORKER --> SONG --> API
-    API <-. "your key, your cap" .-> ASTRA
+    API <-. "your key or your own AI" .-> ASTRA
     API --> WEB
 ```
 
@@ -121,7 +121,7 @@ The same picture in plain ASCII:
                  │
                  ▼
         ┌──── API (Bun) ────┐ ◄──────► SQLite + media (audio expires)
-        │                   │ ◄- - - -► OpenAI (optional)
+        │                   │ ◄- - - -► OpenAI or your own AI (optional)
         │   jobs over HTTP  │
         ▼                   │
   ┌── worker (Python) ─────────────────────────────────────────────┐
@@ -252,20 +252,37 @@ alphaTex, the format alphaTab reads, is always generated from this document and 
 
 ## 🧠 Plucky, the musician in the room
 
-Plucky is the coach in Plucksight. It runs on OpenAI's models. With an OpenAI key of your own, it does two jobs:
+Plucky is the coach in Plucksight. It needs an AI to think with, and everybody chooses their own in Settings: OpenAI with a key of their own, or [your own AI](#your-own-ai-instead-of-openai), such as a model on your computer. It does two jobs:
 
 1. **It checks every song.** It reads what our models heard in the recording, and fixes chords, removes notes that were not played, and names sections. (GPT-6.3 Astra)
 2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?" (GPT-6.2 Sol)
 
-**OpenAI gets the title, the artist, the notes and chords our models heard, and your questions. Never the recording.** Letting it listen as well [helped a little](docs/research/2026-12-25-audio.md) in our test, 98.0% of chord roots instead of 96.6%, but not enough to send your music to another company.
+**The AI you chose gets the title, the artist, the notes and chords our models heard, and your questions. Never the recording.** Letting it listen as well [helped a little](docs/research/2026-12-25-audio.md) in our test, 98.0% of chord roots instead of 96.6%, but not enough to send your music to another company.
 
-**Everybody uses a key of their own.** Add it in Settings and choose a monthly limit. It pays for your songs and questions and for nobody else's. The server has no key to share, not even for its admin. Without a key Plucky is off, and everything else still works.
+**With OpenAI, everybody uses a key of their own.** Add it in Settings and choose a monthly limit. It pays for your songs and questions and for nobody else's. The server has no key to share, not even for its admin. Without a key or an AI of your own Plucky is off, and everything else still works.
 
 A coach answer costs about 1 cent, or up to about 6 when it writes many bars anew, and a 4-minute song about 20 cents (estimated from shorter ones).
 
 Each job has the model that did it best for its price in [our test](docs/research/2026-12-25-models.md).
 
 **It sticks to music.** Ask it for a Python script and it says no, whoever's key pays. An AI can still be talked round now and then, so the monthly caps are what really protects your money.
+
+### Your own AI instead of OpenAI
+Any server with an OpenAI-compatible API works: Ollama, LM Studio, llama.cpp, vLLM, or a service on the internet. On your own computer nothing leaves your network, and it costs nothing. We have only tried Ollama.
+
+With [Ollama](https://ollama.com):
+
+1. Get a model: `ollama pull qwen3.5:4b`. It takes about 4 GB of memory.
+2. Give it room for 8,192 tokens. In the settings of the Ollama app, move **Context length** to 8k. Without the app, start it with `OLLAMA_CONTEXT_LENGTH=8192`.
+3. In Settings of Plucksight, choose **Your own AI**, then **Ollama**. Press **Test connection**, choose the model and save.
+
+**Plucksight in Docker, or on another computer?** Write `http://host.docker.internal:11434/v1` for the computer that runs Docker, or the name of the other one. Ollama then has to listen to others: **Expose Ollama to the network** in its app, or `OLLAMA_HOST=0.0.0.0`, and the firewall has to allow it. If you installed Plucksight before this existed, add this line under `app:` in your `compose.yaml`:
+
+```yaml
+extra_hosts: ["host.docker.internal:host-gateway"]
+```
+
+**What to expect.** Small models explain well enough and fix a chord name, but they are weak at rewriting music: in [our test](docs/research/2026-12-26-local-models.md) the best of three did what was asked in 2 of 5 changes. Without a graphics card an answer took from a few seconds to over three minutes. Look at every preview before you keep it. Bigger models should do better, which we have not tried. The check of new songs is off with your own AI, because no small model gave a usable answer.
 
 ### How your OpenAI key is kept
 
@@ -411,7 +428,7 @@ bun scripts/restore.ts backups/plucksight-2026-12-25-073512
 
 - **Nothing is deleted.** What was there before is moved to a folder called `before-restore-…` in `data`. Delete it when you no longer need it.
 - **Checked first.** A damaged or incomplete backup, or one from a newer version, is refused before anything changes. So is a restore while Plucksight is running.
-- **Keep your `.env` file too, but in another place.** It is not in the backup, because the two together open every saved OpenAI key. Without its `SECRETS_KEY`, those keys have to be entered again. Everything else works.
+- **Keep your `.env` file too, but in another place.** It is not in the backup, because the two together open every saved AI key. Without its `SECRETS_KEY`, those keys have to be entered again. Everything else works.
 - **Treat a backup like a password.** It holds everybody's songs and password hashes. It holds no sign-ins, so everybody signs in again after a restore.
 - **It brings back everything as it was,** also old passwords. Only what Plucky has cost stays counted, because OpenAI bills it all the same.
 - **Nothing happens by itself.** Make a backup before an update, and keep one on another disk.
@@ -537,7 +554,7 @@ No, and that is on purpose. Their audio is DRM-protected. Use a file or a mic re
 <details>
 <summary><b>The tab is too hard for me. Can it be made easier?</b></summary>
 
-Yes, in three ways. **Simplified** above the tab has an easier fingerpicking and a strumming version of every song, without a key. **Other shapes** swaps a hard chord for an easier one. And the [coach](#the-coach-edits-the-tab-not-just-the-chat) rewrites the bars you name the way you ask for, which needs an OpenAI key.
+Yes, in three ways. **Simplified** above the tab has an easier fingerpicking and a strumming version of every song, without a key. **Other shapes** swaps a hard chord for an easier one. And the [coach](#the-coach-edits-the-tab-not-just-the-chat) rewrites the bars you name the way you ask for, which needs an OpenAI key or an AI of your own.
 </details>
 
 <details>

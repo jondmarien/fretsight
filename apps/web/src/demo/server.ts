@@ -38,6 +38,7 @@ const ASTRA: AstraStatus = {
   spentUsd: 0,
   capUsd: null,
   problem: null,
+  endpoint: null,
 };
 const track = (kind: SongDetail["tracks"][number]["kind"], url: string) => ({
   kind,

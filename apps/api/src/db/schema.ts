@@ -1,4 +1,5 @@
 import type {
+  AstraProvider,
   AstraRun,
   AstraStatus,
   ErrorCode,
@@ -230,6 +231,14 @@ export const astraSettings = sqliteTable("astra_settings", {
   shared: integer("shared", { mode: "boolean" }).notNull().default(false),
   problem: text("problem").$type<NonNullable<AstraStatus["problem"]>>(),
   problemAt: integer("problem_at"),
+  /** What the user chose to answer them. */
+  provider: text("provider").$type<AstraProvider>().notNull().default("openai"),
+  /** The user's own AI server. */
+  endpointUrl: text("endpoint_url"),
+  /** Sealed together with the address, so it opens for no other one. */
+  endpointSealedKey: text("endpoint_sealed_key"),
+  endpointModel: text("endpoint_model"),
+  endpointCheckSongs: integer("endpoint_check_songs", { mode: "boolean" }).notNull().default(false),
 });
 
 /** The spending ledger, in billionths of a dollar. */

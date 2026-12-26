@@ -57,6 +57,13 @@
       "when": 1798256149957,
       "tag": "0007_upload_promise",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798267427913,
+      "tag": "0008_own_ai",
+      "breakpoints": true
     }
   ]
 }

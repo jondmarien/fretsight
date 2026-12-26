@@ -25,6 +25,8 @@ services:
       MEDIA_TTL_HOURS: ${MEDIA_TTL_HOURS:-168}
       MAX_AUDIO_MB_PER_USER: ${MAX_AUDIO_MB_PER_USER:-1024}
       MAX_ACTIVE_JOBS_PER_USER: ${MAX_ACTIVE_JOBS_PER_USER:-3}
+    # So that the app can reach an AI on this computer: Linux knows this name only when told.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     volumes: ["data:/data"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

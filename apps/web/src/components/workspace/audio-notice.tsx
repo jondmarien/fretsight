@@ -5,7 +5,7 @@ import { useRetrySong } from "../../lib/api/mutations.ts";
 import { configQuery, songKey } from "../../lib/api/queries.ts";
 import { keptFor } from "../../lib/format.ts";
 import type { Player } from "../../lib/player/player.ts";
-import { failureMessage, songErrorMessage } from "../../lib/messages.ts";
+import { failureMessage, codeMessage } from "../../lib/messages.ts";
 import { useStore } from "../../lib/use-store.ts";
 import { AttachAudio } from "../library/attach-audio.tsx";
 import { JobProgress } from "../library/job-progress.tsx";
@@ -75,7 +75,7 @@ export function AudioNotice({ detail, player }: { detail: SongDetail; player: Pl
           </button>
         ) : null}
         {fetchAgain.error ? <Problem>{failureMessage(fetchAgain.error)}</Problem> : null}
-        {detail.error ? <Problem>{songErrorMessage(detail.error.code)}</Problem> : null}
+        {detail.error ? <Problem>{codeMessage(detail.error.code)}</Problem> : null}
       </div>
     );
   }
@@ -94,7 +94,7 @@ export function AudioNotice({ detail, player }: { detail: SongDetail; player: Pl
     return (
       <Problem testId="job-problem">
         <p className="min-w-0 flex-1 basis-64">
-          The last change to this song did not work. {songErrorMessage(detail.error.code)}
+          The last change to this song did not work. {codeMessage(detail.error.code)}
         </p>
       </Problem>
     );

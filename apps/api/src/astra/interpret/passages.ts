@@ -41,11 +41,19 @@ export const longestBar = (downbeats: readonly number[]): number =>
       .filter((length) => length <= LONGEST_METER),
   );
 
-/** Cuts a song at bar lines into parts of about equal weight that one request can answer well. */
-export function splitIntoPassages(request: InterpretRequest, placed: PlacedNote[]): Passage[] {
+/**
+ * Cuts a song at bar lines into parts of about equal weight that one request can answer well. `finer`
+ * makes that many times as many.
+ */
+export function splitIntoPassages(
+  request: InterpretRequest,
+  placed: PlacedNote[],
+  finer = 1,
+): Passage[] {
   const beats = request.beatsMs.length;
   const bars = barStarts(request);
-  const parts = Math.max(1, Math.ceil(placed.length / MAX_NOTES), Math.ceil(beats / MAX_BEATS));
+  const parts =
+    finer * Math.max(1, Math.ceil(placed.length / MAX_NOTES), Math.ceil(beats / MAX_BEATS));
 
   const notesPerBeat = Map.groupBy(placed, (item) => item.beat);
   const weights = bars.map((start, i) => {

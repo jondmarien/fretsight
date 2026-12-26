@@ -9,9 +9,10 @@ import { Field } from "../ui/field.tsx";
 
 /** What this month has cost, and where it has to stop. */
 export function AstraLimit({ status }: { status: AstraStatus }) {
-  const { source, spentUsd, capUsd } = status;
-  if (source === "none" && spentUsd === 0) return null;
-  const cap = source === "own" ? capUsd : null;
+  const { spentUsd, capUsd } = status;
+  const hasKey = status.keyHint !== null || status.source === "own";
+  if (!hasKey && spentUsd === 0) return null;
+  const cap = hasKey ? capUsd : null;
   const share = cap ? Math.min(1, spentUsd / cap) : 0;
 
   return (
@@ -37,10 +38,11 @@ export function AstraLimit({ status }: { status: AstraStatus }) {
           </div>
         ) : null}
         <p className="text-sm text-soft">
-          Counted here, for songs and questions together. It starts again on the 1st (UTC).
+          What OpenAI charges, counted here, for songs and questions together. It starts again on
+          the 1st (UTC).
         </p>
       </div>
-      {source === "own" ? <LimitForm key={capUsd} capUsd={capUsd} /> : null}
+      {hasKey ? <LimitForm key={capUsd} capUsd={capUsd} /> : null}
     </section>
   );
 }

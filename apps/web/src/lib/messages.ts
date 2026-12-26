@@ -28,6 +28,21 @@ const FAILURES: Record<FailureCode, string> = {
   astra_no_credit: "The OpenAI account behind this key is out of credit.",
   astra_over_cap: "This month's limit for Plucky is used up.",
   astra_failed: "Plucky did not give a usable answer. Try again.",
+  endpoint_unreachable:
+    "Nothing answers at the address of your AI. Is it running? If Plucksight runs in Docker, write host.docker.internal instead of localhost. On another computer, its firewall has to let this one in.",
+  endpoint_address:
+    "Something answers at the address of your AI, but it is not an AI server. The address usually ends in /v1.",
+  endpoint_key: "Your AI server did not accept the key, or it needs one. Enter it in Settings.",
+  endpoint_model:
+    "Your AI server does not have that model. Choose one that it has, or download it there first.",
+  endpoint_context:
+    "The model ran out of room. Give it a context length of 8,192 tokens, or 16,384 if it has that already. Selecting fewer bars helps too.",
+  endpoint_slow:
+    "Your AI did not finish in time. Select fewer bars, or use a smaller model or a faster computer.",
+  endpoint_credit:
+    "The service behind your AI wants to be paid first. Add credit there, or choose another model.",
+  endpoint_refused:
+    "Your AI server answered with an error. It may be busy or out of memory. Its own log says more.",
   internal: "Something broke on the server.",
   offline: "The server cannot be reached. Check your connection.",
   demo_only: "This demo cannot do that. Your own copy of Plucksight can.",
@@ -40,7 +55,7 @@ export function failureMessage(error: unknown): string {
   return "Something went wrong. Try again.";
 }
 
-export const songErrorMessage = (code: ErrorCode): string => FAILURES[code];
+export const codeMessage = (code: ErrorCode): string => FAILURES[code];
 
 export const STAGE_LABELS: Record<JobStage, string> = {
   queued: "Waiting for its turn",
