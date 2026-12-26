@@ -80,7 +80,7 @@ describe("failures", () => {
   });
 });
 
-test("uploads send the file itself, with title and source in the address", async () => {
+test("uploads send the file itself, with title, source and promise in the address", async () => {
   const sent: { method: string; url: string; size: number }[] = [];
   const api = createApi(
     () => Promise.reject(new Error("not used")),
@@ -90,13 +90,19 @@ test("uploads send the file itself, with title and source in the address", async
     },
   );
   const file = new Blob(["12345"], { type: "audio/mpeg" });
-  expect(await api.createFromFile(file, { title: "A & B?", source: "recording" })).toEqual({
+  expect(
+    await api.createFromFile(file, { title: "A & B?", source: "recording", promise: 1 }),
+  ).toEqual({
     id: "new",
   });
-  await api.attachAudio("s1", file, {});
+  await api.attachAudio("s1", file, { promise: 1 });
   expect(sent).toEqual([
-    { method: "POST", url: "/api/songs/upload?title=A+%26+B%3F&source=recording", size: 5 },
-    { method: "PUT", url: "/api/songs/s1/audio", size: 5 },
+    {
+      method: "POST",
+      url: "/api/songs/upload?title=A+%26+B%3F&source=recording&promise=1",
+      size: 5,
+    },
+    { method: "PUT", url: "/api/songs/s1/audio?promise=1", size: 5 },
   ]);
 });
 

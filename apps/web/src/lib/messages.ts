@@ -13,6 +13,7 @@ const FAILURES: Record<FailureCode, string> = {
   too_many_jobs: "You already have several songs in progress. Wait for one to finish.",
   storage_full:
     "Your songs have used up your space for audio. Delete songs you no longer need, or ask the admin to make room.",
+  promise_needed: "Confirm first that you may use this recording. Reload the page if you just did.",
   audio_expired: "The audio of this song is no longer stored. Add the file again.",
   youtube_unavailable: "YouTube does not have this video, or it is private.",
   youtube_blocked: "YouTube refused to hand over the audio.",

@@ -1,5 +1,6 @@
 import type {
   AstraStatus,
+  Promised,
   RearrangeRequest,
   SongDetail,
   UserChange,
@@ -25,7 +26,7 @@ function remember(client: QueryClient, song: SongDetail): void {
 export function useAttachAudio(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, ...options }: UploadOptions & { file: Blob }) =>
+    mutationFn: ({ file, ...options }: UploadOptions & { file: Blob; promise: Promised }) =>
       api.attachAudio(id, file, options),
     onSuccess: (song) => remember(client, song),
   });

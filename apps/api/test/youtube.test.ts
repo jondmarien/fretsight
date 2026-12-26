@@ -51,7 +51,7 @@ test("hostile links are refused by the API without any outgoing request", async 
   await using harness = await createHarness({ deps: { fetcher } });
   const owner = await harness.client("a@example.com");
   for (const url of HOSTILE)
-    expect((await owner.json("POST", "/api/songs/youtube", { url })).status).toBe(400);
+    expect((await owner.json("POST", "/api/songs/youtube", { url, promise: 1 })).status).toBe(400);
   expect(calls).toBe(0);
   expect(await (await owner.send("GET", "/api/songs")).json()).toEqual([]);
 });
@@ -104,6 +104,7 @@ test("a link becomes a queued song that the worker gets as a bare video id", asy
   await using harness = await createHarness();
   const owner = await harness.client("a@example.com");
   const response = await owner.json("POST", "/api/songs/youtube", {
+    promise: 1,
     url: `https://youtu.be/${VIDEO_ID}`,
   });
   expect(response.status).toBe(201);
@@ -127,7 +128,7 @@ test.each([
   await using harness = await createHarness({ deps: { fetcher } });
   const owner = await harness.client("a@example.com");
   const url = `https://youtu.be/${VIDEO_ID}`;
-  const response = await owner.json("POST", "/api/songs/youtube", { url });
+  const response = await owner.json("POST", "/api/songs/youtube", { url, promise: 1 });
   expect(await response.json()).toMatchObject({ title: "backwoods", artist });
   expect((await harness.worker.lease()).artist).toBe(artist);
 });
@@ -136,7 +137,7 @@ test("with yt-dlp off a link waits for audio, and adding a file starts the analy
   await using harness = await createHarness({ config: { ytdlpEnabled: false } });
   const owner = await harness.client("a@example.com");
   const url = `https://youtu.be/${VIDEO_ID}`;
-  const created = await owner.json("POST", "/api/songs/youtube", { url });
+  const created = await owner.json("POST", "/api/songs/youtube", { url, promise: 1 });
   const song = (await created.json()) as { id: string };
   expect(song).toMatchObject({
     status: "needs_audio",
@@ -146,7 +147,9 @@ test("with yt-dlp off a link waits for audio, and adding a file starts the analy
   expect(await harness.worker.tryLease()).toBeNull();
   expect((await owner.send("POST", `/api/songs/${song.id}/retry`)).status).toBe(409);
 
-  const attached = await owner.send("PUT", `/api/songs/${song.id}/audio`, { body: "audio" });
+  const attached = await owner.send("PUT", `/api/songs/${song.id}/audio?promise=1`, {
+    body: "audio",
+  });
   expect(await attached.json()).toMatchObject({ status: "queued", error: null });
   expect((await harness.worker.lease()).source).toEqual({ type: "file" });
 });
@@ -155,7 +158,7 @@ test("a link queued before yt-dlp was turned off moves to needs_audio instead of
   await using harness = await createHarness();
   const owner = await harness.client("a@example.com");
   const url = `https://youtu.be/${VIDEO_ID}`;
-  const created = await owner.json("POST", "/api/songs/youtube", { url });
+  const created = await owner.json("POST", "/api/songs/youtube", { url, promise: 1 });
   const { id } = (await created.json()) as { id: string };
   harness.config.ytdlpEnabled = false;
   expect(await harness.worker.tryLease()).toBeNull();
@@ -178,9 +181,9 @@ test("one person cannot make the server ask YouTube without end", async () => {
   const url = `https://youtu.be/${VIDEO_ID}`;
   const statuses: number[] = [];
   for (let i = 0; i < 21; i++)
-    statuses.push((await owner.json("POST", "/api/songs/youtube", { url })).status);
+    statuses.push((await owner.json("POST", "/api/songs/youtube", { url, promise: 1 })).status);
   expect(statuses.slice(0, 20).every((status) => status === 422)).toBe(true);
   expect(statuses[20]).toBe(429);
   expect(calls).toBe(20);
-  expect((await other.json("POST", "/api/songs/youtube", { url })).status).toBe(422);
+  expect((await other.json("POST", "/api/songs/youtube", { url, promise: 1 })).status).toBe(422);
 });

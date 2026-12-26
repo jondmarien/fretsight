@@ -2,6 +2,7 @@ import {
   type Edit,
   findSongProblems,
   type JobKind,
+  type Promised,
   type RearrangeRequest,
   type SongAnalysis,
   type SongDetail,
@@ -18,6 +19,7 @@ import { HttpError, notFound } from "../errors.ts";
 import { type JobService, YTDLP_DISABLED } from "../jobs/service.ts";
 import { mediaExpiry } from "../media/expiry.ts";
 import type { MediaStore } from "../media/store.ts";
+import { noteSongDeleted, recordPromise } from "./promises.ts";
 import { songDetail, songSummary } from "./view.ts";
 
 /** From `@fretsight/score`. Throws an error named `EditError` when an edit does not apply. */
@@ -66,9 +68,9 @@ export class SongService {
     return this.deps.db.transaction((tx) => this.#detail(tx, this.#owned(tx, ownerId, id)));
   }
 
-  createFromYouTube(ownerId: string, youtube: YouTubeInfo): SongDetail {
+  createFromYouTube(ownerId: string, youtube: YouTubeInfo, promise: Promised): SongDetail {
     const { ytdlpEnabled } = this.deps.config;
-    return this.#create(ownerId, ytdlpEnabled, {
+    return this.#create(ownerId, ytdlpEnabled, promise, {
       title: youtube.title,
       // YouTube makes these channels itself, one for each artist, and one for all compilations.
       // Other channels can be anybody.
@@ -85,10 +87,11 @@ export class SongService {
   createFromFile(
     ownerId: string,
     file: string,
+    promise: Promised,
     { title, source }: { title: string; source: Exclude<SourceKind, "youtube"> },
   ): Promise<SongDetail> {
     return this.#keepingFile(file, () =>
-      this.#create(ownerId, true, {
+      this.#create(ownerId, true, promise, {
         title,
         source,
         sourceFile: file,
@@ -110,8 +113,13 @@ export class SongService {
     this.assertCanUpload(ownerId, uploading, id);
   }
 
-  async attachAudio(ownerId: string, id: string, file: string): Promise<SongDetail> {
-    const { db, store, jobs } = this.deps;
+  async attachAudio(
+    ownerId: string,
+    id: string,
+    file: string,
+    promise: Promised,
+  ): Promise<SongDetail> {
+    const { db, store, jobs, now } = this.deps;
     const { detail, replaced } = await this.#keepingFile(file, () =>
       writeTransaction(db, (tx) => {
         const row = this.#owned(tx, ownerId, id);
@@ -121,6 +129,8 @@ export class SongService {
           mediaExpiresAt: this.#mediaExpiry(tx, ownerId),
           audioRemoved: false,
         });
+        const { title } = row;
+        recordPromise(tx, { userId: ownerId, songId: id, title, version: promise, now: now() });
         this.#startJob(tx, row, kind);
         return {
           detail: this.#detail(tx, this.#owned(tx, ownerId, id)),
@@ -185,7 +195,7 @@ export class SongService {
 
   /** Rows go first. From then on no route can reach the files, even if deleting them takes a while. */
   async delete(ownerId: string, id: string): Promise<void> {
-    const { db, store } = this.deps;
+    const { db, store, now } = this.deps;
     const files = writeTransaction(db, (tx) => {
       const row = this.#owned(tx, ownerId, id);
       const staged = tx
@@ -195,6 +205,7 @@ export class SongService {
         .where(eq(job.songId, id))
         .all();
       const tracks = this.#tracks(tx, id);
+      noteSongDeleted(tx, id, now());
       tx.delete(song).where(eq(song.id, id)).run();
       return [
         ...[...staged, ...tracks].map(({ file }) => file),
@@ -227,6 +238,7 @@ export class SongService {
   #create(
     ownerId: string,
     analyze: boolean,
+    promise: Promised,
     values: Pick<SongRow, "title" | "source"> & Partial<SongRow>,
   ): SongDetail {
     const { db, jobs, now } = this.deps;
@@ -243,6 +255,8 @@ export class SongService {
           updatedAt: now(),
         })
         .run();
+      const { title } = values;
+      recordPromise(tx, { userId: ownerId, songId: id, title, version: promise, now: now() });
       if (analyze) jobs.enqueue(tx, { songId: id, ownerId, kind: "analyze" });
       return this.#detail(tx, this.#owned(tx, ownerId, id));
     });

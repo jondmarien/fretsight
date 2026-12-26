@@ -14,7 +14,7 @@ beforeEach(async () => {
 afterEach(() => harness[Symbol.asyncDispose]());
 
 const HOUR = 3_600_000;
-const upload = "/api/songs/upload";
+const upload = "/api/songs/upload?promise=1";
 
 /** Counts how much of it was read. */
 const endlessBody = () => {
@@ -125,7 +125,7 @@ test("running uploads and unfinished songs count together, before anything is se
 test("what the client says about the file never reaches the disk or a browser", async () => {
   const owner = await harness.client("a@example.com");
   const query = new URLSearchParams({ title: "../../evil.html", source: "upload" });
-  await owner.send("POST", `${upload}?${query}`, {
+  await owner.send("POST", `${upload}&${query}`, {
     body: "<script>alert(1)</script>",
     headers: { "content-type": "text/html", "content-disposition": "filename=../../evil.sh" },
   });
@@ -182,7 +182,7 @@ test("audio expires but the analysis stays, and new audio brings the tracks back
   expect(await harness.mediaFiles()).toEqual([]);
   expect((await owner.send("GET", `/api/songs/${id}/tracks/original`)).status).toBe(404);
 
-  await owner.send("PUT", `/api/songs/${id}/audio`, { body: "again" });
+  await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "again" });
   const lease = await harness.worker.lease();
   await harness.worker.track(lease, "original", "again");
   await harness.worker.complete(lease, null);
@@ -295,7 +295,7 @@ describe("audio storage", () => {
       other.id,
     ]);
 
-    await owner.send("PUT", `/api/songs/${id}/audio`, { body: "again" });
+    await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "again" });
     const lease = await harness.worker.lease();
     await harness.worker.track(lease, "original", "again");
     await harness.worker.complete(lease, null);
@@ -343,11 +343,11 @@ describe("the limit for each person", () => {
     await small.client("admin@example.com");
     const { owner, id } = await readySong(small, "anna@example.com");
     const files = await small.mediaFiles();
-    const upload = await owner.send("POST", "/api/songs/upload?title=B&source=upload", {
+    const upload = await owner.send("POST", "/api/songs/upload?title=B&source=upload&promise=1", {
       body: "b",
     });
     expect(await codeOf(upload)).toEqual([409, "storage_full"]);
-    const link = { url: "https://youtu.be/dQw4w9WgXcQ" };
+    const link = { url: "https://youtu.be/dQw4w9WgXcQ", promise: 1 };
     const fromYouTube = await owner.json("POST", "/api/songs/youtube", link);
     expect(await codeOf(fromYouTube)).toEqual([409, "storage_full"]);
 
@@ -372,7 +372,9 @@ describe("the limit for each person", () => {
     await using small = await full();
     await small.client("admin@example.com");
     const { owner, id } = await readySong(small, "anna@example.com");
-    expect((await owner.send("PUT", `/api/songs/${id}/audio`, { body: "new" })).status).toBe(200);
+    expect(
+      (await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "new" })).status,
+    ).toBe(200);
   });
 
   test("the admin has none", async () => {
@@ -402,7 +404,7 @@ test("a failed upload whose file has expired asks for the file on retry", async 
     409,
     { error: { code: "audio_expired" } },
   ]);
-  const attached = await owner.send("PUT", `/api/songs/${id}/audio`, { body: "again" });
+  const attached = await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "again" });
   expect(await attached.json()).toMatchObject({ status: "queued" });
 });
 
@@ -479,7 +481,7 @@ test("new tracks get the full time to live and a new address", async () => {
   const { owner, id } = await readySong(harness);
   const before = await owner.song(id);
   harness.advance((harness.config.mediaTtlHours - 1) * HOUR);
-  await owner.send("PUT", `/api/songs/${id}/audio`, { body: "again" });
+  await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "again" });
   // Finishing late must not count against the tracks.
   harness.advance(HOUR / 2);
   const lease = await harness.worker.lease();
@@ -497,7 +499,7 @@ test("of two files sent for one song at the same time, one is used and the other
   const { owner, id } = await readySong(harness);
   const pipes = [0, 1].map(() => new TransformStream<Uint8Array, Uint8Array>());
   const sending = pipes.map(({ readable }) =>
-    owner.send("PUT", `/api/songs/${id}/audio`, { body: readable }),
+    owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: readable }),
   );
   await Bun.sleep(20);
   for (const { writable } of pipes) {
@@ -514,7 +516,9 @@ test("sending another file after a failure drops the first one", async () => {
   const owner = await harness.client("a@example.com");
   const { id } = await owner.upload();
   await harness.worker.fail(await harness.worker.lease(), "unsupported_media");
-  expect((await owner.send("PUT", `/api/songs/${id}/audio`, { body: "better" })).status).toBe(200);
+  expect(
+    (await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "better" })).status,
+  ).toBe(200);
   expect(await harness.mediaFiles()).toHaveLength(1);
   const source = await harness.worker.job(await harness.worker.lease(), "GET", "source");
   expect(await source.text()).toBe("better");
@@ -524,7 +528,7 @@ test("audio for an existing song is refused before it is sent when too much is i
   const { owner, id } = await readySong(harness);
   for (let i = 0; i < 3; i++) await owner.upload(`Song ${i}`);
   const { body, sent } = endlessBody();
-  const refused = await owner.send("PUT", `/api/songs/${id}/audio`, { body });
+  const refused = await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body });
   expect([refused.status, await refused.json()]).toMatchObject([
     429,
     { error: { code: "too_many_jobs" } },

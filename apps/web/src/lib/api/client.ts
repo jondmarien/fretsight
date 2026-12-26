@@ -6,6 +6,7 @@ import {
   CoachReplySchema,
   type CoachRequest,
   type Edit,
+  type Promised,
   type RearrangeRequest,
   type ServerConfig,
   ServerConfigSchema,
@@ -50,12 +51,20 @@ export interface Api {
   deleteLoop(songId: string, loopId: string): Promise<void>;
   /** `today` is the calendar day here, such as `2026-12-25`. */
   practiceLog(today: string): Promise<PracticeLog>;
-  createFromYouTube(url: string): Promise<{ id: string }>;
+  createFromYouTube(url: string, promise: Promised): Promise<{ id: string }>;
   createFromFile(
     file: Blob,
-    options: UploadOptions & { title: string; source: Exclude<SourceKind, "youtube"> },
+    options: UploadOptions & {
+      title: string;
+      source: Exclude<SourceKind, "youtube">;
+      promise: Promised;
+    },
   ): Promise<{ id: string }>;
-  attachAudio(id: string, file: Blob, options: UploadOptions): Promise<SongDetail>;
+  attachAudio(
+    id: string,
+    file: Blob,
+    options: UploadOptions & { promise: Promised },
+  ): Promise<SongDetail>;
   patchSong(id: string, revision: number, edits: Edit[]): Promise<SongDetail>;
   rearrange(id: string, request: RearrangeRequest & { revision: number }): Promise<SongDetail>;
   retry(id: string): Promise<SongDetail>;
@@ -136,14 +145,16 @@ export function createApi(
       await call("DELETE", songPath(id, `/practice/loops/${encodeURIComponent(loopId)}`));
     },
     practiceLog: (today) => read(PracticeLogSchema, "GET", `/api/practice?today=${today}`),
-    createFromYouTube: (url) => read(CreatedSongSchema, "POST", "/api/songs/youtube", { url }),
-    async createFromFile(file, { title, source, ...options }) {
-      const query = new URLSearchParams({ title, source });
+    createFromYouTube: (url, promise) =>
+      read(CreatedSongSchema, "POST", "/api/songs/youtube", { url, promise }),
+    async createFromFile(file, { title, source, promise, ...options }) {
+      const query = new URLSearchParams({ title, source, promise: String(promise) });
       const body = await sendFile("POST", `/api/songs/upload?${query}`, file, options);
       return parse(CreatedSongSchema, body);
     },
-    async attachAudio(id, file, options) {
-      return parse(SongDetailSchema, await sendFile("PUT", songPath(id, "/audio"), file, options));
+    async attachAudio(id, file, { promise, ...options }) {
+      const path = songPath(id, `/audio?promise=${promise}`);
+      return parse(SongDetailSchema, await sendFile("PUT", path, file, options));
     },
     patchSong: (id, revision, edits) =>
       read(SongDetailSchema, "PATCH", songPath(id), { revision, edits }),

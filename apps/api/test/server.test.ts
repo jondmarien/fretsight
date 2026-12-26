@@ -58,7 +58,7 @@ function raw(text: string, closeAfterMs: number): Promise<string> {
 
 const uploadHead = (length: string): string =>
   [
-    "POST /api/songs/upload HTTP/1.1",
+    "POST /api/songs/upload?promise=1 HTTP/1.1",
     "Host: fretsight.test",
     `Origin: ${harness.config.publicOrigin}`,
     `Cookie: ${song.owner.cookie}`,

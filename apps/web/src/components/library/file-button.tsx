@@ -1,6 +1,8 @@
 import { type ReactNode, useRef } from "react";
 
 interface FileButtonProps {
+  /** Asked before the file picker opens. False = not now. */
+  mayPick?: () => boolean;
   onFile: (file: File) => void;
   className?: string;
   disabled?: boolean;
@@ -9,7 +11,14 @@ interface FileButtonProps {
 }
 
 /** A button that opens the file picker for anything with sound in it. */
-export function FileButton({ onFile, className, disabled, testId, children }: FileButtonProps) {
+export function FileButton({
+  mayPick,
+  onFile,
+  className,
+  disabled,
+  testId,
+  children,
+}: FileButtonProps) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -17,7 +26,9 @@ export function FileButton({ onFile, className, disabled, testId, children }: Fi
         type="button"
         className={className ?? "btn"}
         disabled={disabled}
-        onClick={() => input.current?.click()}
+        onClick={() => {
+          if (mayPick?.() ?? true) input.current?.click();
+        }}
       >
         {children}
       </button>
