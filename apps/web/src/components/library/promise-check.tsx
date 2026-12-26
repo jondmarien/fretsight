@@ -1,11 +1,16 @@
 import { type Promised, UPLOAD_PROMISE } from "@fretsight/schema";
 import { type ReactNode, useId, useRef, useState } from "react";
 
-interface UploadPromise {
+export interface UploadPromise {
   /** The question. Put it where it is read before the buttons. */
   check: ReactNode;
-  /** What was agreed to, or null, and then the question says that it is still open. */
-  ask: () => Promised | null;
+  /** Whether it is answered. If not, the question says so. Ask before a file picker opens. */
+  isGiven: () => boolean;
+  /**
+   * What was agreed to, for the one recording that is sent now: the next one is asked about again,
+   * also when this one fails. Null when it is still open, and then the question says so.
+   */
+  use: () => Promised | null;
 }
 
 /** Asked again for every song, so nothing remembers the answer. */
@@ -15,12 +20,19 @@ export function useUploadPromise(): UploadPromise {
   const box = useRef<HTMLInputElement>(null);
   const id = useId();
 
+  const isGiven = (): boolean => {
+    if (given) return true;
+    setMissing(true);
+    box.current?.focus();
+    return false;
+  };
+
   return {
-    ask: () => {
-      if (given) return UPLOAD_PROMISE.version;
-      setMissing(true);
-      box.current?.focus();
-      return null;
+    isGiven,
+    use: () => {
+      if (!isGiven()) return null;
+      setGiven(false);
+      return UPLOAD_PROMISE.version;
     },
     check: (
       <div className="promise" data-missing={missing || undefined}>

@@ -5,16 +5,16 @@ import { api } from "../../lib/api/client.ts";
 import { songsQuery } from "../../lib/api/queries.ts";
 import { looksLikeYouTube } from "../../lib/forms.ts";
 import { failureMessage } from "../../lib/messages.ts";
+import type { UploadPromise } from "../library/promise-check.tsx";
 import { Field } from "../ui/field.tsx";
 
 export interface NewSongProps {
-  /** The promise for this song, or null while it is missing. The page then shows what to do. */
-  askPromise: () => Promised | null;
+  promise: UploadPromise;
   config: ServerConfig | undefined;
   onCreated: (songId: string) => void;
 }
 
-export function FromYouTube({ config, askPromise, onCreated }: NewSongProps) {
+export function FromYouTube({ config, promise, onCreated }: NewSongProps) {
   const [url, setUrl] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const client = useQueryClient();
@@ -34,9 +34,12 @@ export function FromYouTube({ config, askPromise, onCreated }: NewSongProps) {
           setProblem("That is not a link to a YouTube video.");
           return;
         }
-        const promise = askPromise();
-        if (promise)
-          create.mutate({ link: url.trim(), promise }, { onSuccess: (song) => onCreated(song.id) });
+        const promised = promise.use();
+        if (promised)
+          create.mutate(
+            { link: url.trim(), promise: promised },
+            { onSuccess: (song) => onCreated(song.id) },
+          );
       }}
     >
       <Field

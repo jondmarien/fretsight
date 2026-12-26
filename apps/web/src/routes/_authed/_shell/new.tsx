@@ -24,9 +24,9 @@ function NewSongPage() {
           <h1 className="text-3xl">Bring a song</h1>
           {promise.check}
         </div>
-        <FromYouTube config={config} askPromise={promise.ask} onCreated={open} />
-        <FromFile config={config} askPromise={promise.ask} onCreated={open} />
-        <FromMicrophone config={config} askPromise={promise.ask} onCreated={open} />
+        <FromYouTube config={config} promise={promise} onCreated={open} />
+        <FromFile config={config} promise={promise} onCreated={open} />
+        <FromMicrophone config={config} promise={promise} onCreated={open} />
       </div>
     </main>
   );

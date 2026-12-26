@@ -74,9 +74,9 @@ function PickRecording({ onPick, onClose }: PickRecordingProps) {
         <FileButton
           className="btn btn-main"
           testId="attach-audio-input"
-          mayPick={() => promise.ask() !== null}
+          mayPick={promise.isGiven}
           onFile={(file) => {
-            const promised = promise.ask();
+            const promised = promise.use();
             if (promised) onPick(file, promised);
           }}
         >

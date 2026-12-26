@@ -7,7 +7,7 @@ import { Problem } from "../ui/screens.tsx";
 import type { NewSongProps } from "./from-youtube.tsx";
 import { useUpload } from "./use-upload.ts";
 
-export function FromFile({ config, askPromise, onCreated }: NewSongProps) {
+export function FromFile({ config, promise, onCreated }: NewSongProps) {
   const upload = useUpload(config, onCreated);
   const [over, setOver] = useState(false);
   const [name, setName] = useState("");
@@ -24,10 +24,10 @@ export function FromFile({ config, askPromise, onCreated }: NewSongProps) {
   }, []);
 
   const take = (file: File): void => {
-    const promise = askPromise();
-    if (!promise) return;
+    const promised = promise.use();
+    if (!promised) return;
     setName(file.name);
-    upload.send({ file, title: titleFromFileName(file.name), source: "upload", promise });
+    upload.send({ file, title: titleFromFileName(file.name), source: "upload", promise: promised });
   };
 
   const minutes = config ? Math.round(config.maxDurationMs / 60_000) : null;
@@ -72,7 +72,7 @@ export function FromFile({ config, askPromise, onCreated }: NewSongProps) {
           </div>
         ) : (
           <>
-            <FileButton onFile={take} mayPick={() => askPromise() !== null} testId="file-input">
+            <FileButton onFile={take} mayPick={promise.isGiven} testId="file-input">
               <FileIcon />
               Choose a file
             </FileButton>

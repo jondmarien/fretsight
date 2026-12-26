@@ -1,4 +1,4 @@
-import { expect, scoreReady, test, upload } from "../helpers.ts";
+import { expect, scoreReady, test, toneWav, upload } from "../helpers.ts";
 
 test("records from the microphone", async ({ player: page }) => {
   await page.goto("/new");
@@ -59,4 +59,29 @@ test("no song is taken without the promise, and it is asked again for the next o
   expect(sent).toBe(1);
   await page.goto("/new");
   await expect(box).not.toBeChecked();
+});
+
+test("one promise is for one recording, also when that one did not work", async ({
+  player: page,
+}) => {
+  await page.route(/\/api\/songs\/youtube$/, (route) =>
+    route.fulfill({
+      status: 422,
+      json: { error: { code: "youtube_unavailable", message: "private" } },
+    }),
+  );
+  await page.goto("/new");
+  const box = page.getByTestId("promise");
+  await box.check();
+  await page.getByTestId("youtube-url").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await page.getByTestId("youtube-submit").click();
+  await expect(page.getByText("YouTube does not have this video")).toBeVisible();
+
+  const file = { name: "Other.wav", mimeType: "audio/wav", buffer: toneWav() };
+  await page.getByTestId("file-input").setInputFiles(file);
+  await expect(page.getByRole("alert")).toContainText("Confirm this first");
+  await expect(page).toHaveURL(/\/new/);
+  await box.check();
+  await page.getByTestId("file-input").setInputFiles(file);
+  await page.waitForURL(/\/songs\//);
 });
