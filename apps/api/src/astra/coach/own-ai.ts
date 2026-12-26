@@ -19,6 +19,7 @@ const MAX_HISTORY_TEXT = 600;
 /** What small models got wrong in our tests. */
 const REMINDERS = `REMEMBER
 Every beat begins with its start and length, such as "4+2". A rest is a gap: leave it out, and never write "rest".
+A bar you send replaces all of that bar. Give it all of its beats, from 0 to its end, made from the notes and the chord of that same bar. Never use the notes of the example.
 In [A@0], A is the chord and 0 is where it starts. "@0" is never part of a chord name.
 chords is only for a player who wants another chord name. In all other answers it is empty, also when you change bars.
 When the player only asks a question, bars is empty too.
