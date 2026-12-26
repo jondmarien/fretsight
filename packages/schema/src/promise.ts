@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * What everybody confirms each time they add a song or a recording. The server keeps the version with
+ * What everybody confirms each time they add a song or a recording to a public server. The server keeps the version with
  * the date, so a new text needs a new version, and the old one has to stay readable in `git log`.
  * The long form is in `docs/legal/terms.md`.
  */

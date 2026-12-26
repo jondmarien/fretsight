@@ -61,6 +61,7 @@ export async function createHarness({ config, deps, unlink, dataDir }: HarnessOp
     port: 3000,
     webDist: null,
     trustProxy: false,
+    publicServer: true,
     ytdlpEnabled: true,
     lyricsEnabled: true,
     maxUploadBytes: 1024 * 1024,

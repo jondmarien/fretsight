@@ -1,4 +1,4 @@
-import type { Promised } from "@fretsight/schema";
+import type { ServerConfig } from "@fretsight/schema";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useAttachAudio } from "../../lib/api/mutations.ts";
@@ -9,7 +9,7 @@ import { Dialog } from "../ui/dialog.tsx";
 import { Progress } from "../ui/progress.tsx";
 import { Problem } from "../ui/screens.tsx";
 import { FileButton } from "./file-button.tsx";
-import { useUploadPromise } from "./promise-check.tsx";
+import { type Given, useUploadPromise } from "./promise-check.tsx";
 
 /** Adds a recording to a song that has none, or whose files have been cleaned up. */
 export function AttachAudio({ songId, children }: { songId: string; children: ReactNode }) {
@@ -45,14 +45,15 @@ export function AttachAudio({ songId, children }: { songId: string; children: Re
       {problem ? <Problem>{problem}</Problem> : null}
       {asking ? (
         <PickRecording
+          config={config}
           onClose={() => setAsking(false)}
-          onPick={(file, promise) => {
+          onPick={(file, given) => {
             setAsking(false);
             const over = config !== undefined && file.size > config.maxUploadBytes;
             setTooLarge(over);
             if (over) return;
             setSent(0);
-            attach.mutate({ file, promise, onProgress: setSent });
+            attach.mutate({ file, ...given, onProgress: setSent });
           }}
         />
       ) : null}
@@ -61,12 +62,13 @@ export function AttachAudio({ songId, children }: { songId: string; children: Re
 }
 
 interface PickRecordingProps {
-  onPick: (file: File, promise: Promised) => void;
+  config: ServerConfig | undefined;
+  onPick: (file: File, given: Given) => void;
   onClose: () => void;
 }
 
-function PickRecording({ onPick, onClose }: PickRecordingProps) {
-  const promise = useUploadPromise();
+function PickRecording({ config, onPick, onClose }: PickRecordingProps) {
+  const promise = useUploadPromise(config);
   return (
     <Dialog title="Add a recording" onClose={onClose} testId="attach-dialog">
       <div className="grid justify-items-start gap-5">
@@ -76,8 +78,8 @@ function PickRecording({ onPick, onClose }: PickRecordingProps) {
           testId="attach-audio-input"
           mayPick={promise.isGiven}
           onFile={(file) => {
-            const promised = promise.use();
-            if (promised) onPick(file, promised);
+            const given = promise.use();
+            if (given) onPick(file, given);
           }}
         >
           Choose a file

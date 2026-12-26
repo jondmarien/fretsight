@@ -33,7 +33,7 @@ const JSON_LIMIT = 64 * 1024;
 /** `replaceBars` carries whole bars: 64 of them full of sixteenth-note chords are about 1 MB. */
 const EDITS_LIMIT = 4 * 1024 * 1024;
 
-/** `UPLOAD_PROMISE.version`. Without it the answer is `promise_needed`. */
+/** `UPLOAD_PROMISE.version`. Without it a public server answers `promise_needed`. */
 const PromiseQuery = z.object({ promise: z.string().optional() });
 const UploadQuery = z.object({
   title: z.string().max(1000).default("").transform(cleanText),
@@ -114,7 +114,7 @@ const deleteRoute = createRoute({
 interface SongRoutesDeps {
   songs: SongService;
   store: MediaStore;
-  config: Pick<Config, "maxUploadBytes" | "lyricsEnabled">;
+  config: Pick<Config, "maxUploadBytes" | "lyricsEnabled" | "publicServer">;
   fetcher: FetchLike;
   youtubeLimiter: RateLimiter;
   lyricsLimiter: RateLimiter;
@@ -149,6 +149,9 @@ export function songRoutes(deps: SongRoutesDeps) {
     }
   }
 
+  /** Somebody's own server does not ask, so there is nothing to keep either. */
+  const promiseFrom = (given: unknown) => (config.publicServer ? requirePromise(given) : null);
+
   return createRouter()
     .openapi(listRoute, (c) => c.json(songs.list(c.var.user.id), 200))
     .openapi(getRoute, (c) => c.json(songs.get(c.var.user.id, c.req.valid("param").id), 200))
@@ -163,14 +166,14 @@ export function songRoutes(deps: SongRoutesDeps) {
       const videoId = extractVideoId(url);
       if (!videoId)
         throw new HttpError(400, "invalid_request", "That is not a link to a YouTube video.");
-      const promised = requirePromise(promise);
+      const promised = promiseFrom(promise);
       youtubeLimiter.take(c.var.user.id);
       const info = await fetchYouTubeInfo(fetcher, videoId);
       return c.json(songs.createFromYouTube(c.var.user.id, info, promised), 201);
     })
     .openapi(uploadRoute, async (c) => {
       const { title, source, promise } = c.req.valid("query");
-      const promised = requirePromise(Number(promise));
+      const promised = promiseFrom(Number(promise));
       const userId = c.var.user.id;
       const file = await receiveFile(c, (uploading) => songs.assertCanUpload(userId, uploading));
       const input = { title: title || DEFAULT_TITLE[source], source };
@@ -178,7 +181,7 @@ export function songRoutes(deps: SongRoutesDeps) {
     })
     .openapi(audioRoute, async (c) => {
       const { id } = c.req.valid("param");
-      const promised = requirePromise(Number(c.req.valid("query").promise));
+      const promised = promiseFrom(Number(c.req.valid("query").promise));
       const userId = c.var.user.id;
       const file = await receiveFile(c, (uploading) =>
         songs.assertCanAttachAudio(userId, id, uploading),

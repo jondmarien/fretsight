@@ -24,6 +24,7 @@ const EnvSchema = z.object({
   PORT: optional(z.coerce.number().int().min(1).max(65_535).default(3000)),
   WEB_DIST: optional(z.string().optional()),
   TRUST_PROXY: flag(false),
+  PUBLIC_SERVER: flag(false),
   YTDLP_ENABLED: flag(false),
   LYRICS_ENABLED: flag(false),
   MAX_UPLOAD_MB: count(200, 4096),
@@ -46,6 +47,11 @@ export interface Config {
   webDist: string | null;
   /** Take the client address from the last `X-Forwarded-For` entry. Only behind a reverse proxy. */
   trustProxy: boolean;
+  /**
+   * Strangers can have an account here, so what the law asks of such a server applies: the promise at
+   * every upload, no YouTube downloads and no lyrics without a licence.
+   */
+  publicServer: boolean;
   /** Off unless switched on: YouTube's terms do not allow downloads. */
   ytdlpEnabled: boolean;
   /** Off unless switched on: the collection they come from gives no licence for them. */
@@ -83,6 +89,7 @@ export function loadConfig(env: Env): Config {
     throw new ConfigError(
       "Invalid settings:\n  SECRETS_KEY: must differ from AUTH_SECRET and WORKER_TOKEN",
     );
+  if (values.PUBLIC_SERVER) assertFitForThePublic(values);
   return {
     dataDir: resolve(values.DATA_DIR),
     publicOrigin: new URL(values.PUBLIC_URL ?? `http://localhost:${values.PORT}`).origin,
@@ -93,6 +100,7 @@ export function loadConfig(env: Env): Config {
     port: values.PORT,
     webDist: values.WEB_DIST ? resolve(values.WEB_DIST) : null,
     trustProxy: values.TRUST_PROXY,
+    publicServer: values.PUBLIC_SERVER,
     ytdlpEnabled: values.YTDLP_ENABLED,
     lyricsEnabled: values.LYRICS_ENABLED,
     maxUploadBytes: values.MAX_UPLOAD_MB * MIB,
@@ -101,6 +109,18 @@ export function loadConfig(env: Env): Config {
     maxAudioBytes: values.MAX_AUDIO_MB_PER_USER * MIB,
     maxActiveJobsPerUser: values.MAX_ACTIVE_JOBS_PER_USER,
   };
+}
+
+/** Refuses to start, because a warning in a log is read by nobody. */
+function assertFitForThePublic(values: z.output<typeof EnvSchema>): void {
+  const problems = [
+    values.YTDLP_ENABLED && "YTDLP_ENABLED: must be off, because YouTube does not allow downloads",
+    values.LYRICS_ENABLED &&
+      "LYRICS_ENABLED: must be off, because the words come without a licence",
+    !values.PUBLIC_URL?.startsWith("https://") && "PUBLIC_URL: must be an https address",
+  ].filter((problem) => problem !== false);
+  if (problems.length > 0)
+    throw new ConfigError(`Not with PUBLIC_SERVER=true:\n  ${problems.join("\n  ")}`);
 }
 
 /** For the command line, which needs the database but none of the secrets. */

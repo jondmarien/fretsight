@@ -1,11 +1,11 @@
-import type { Promised, ServerConfig } from "@fretsight/schema";
+import type { ServerConfig } from "@fretsight/schema";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../lib/api/client.ts";
 import { songsQuery } from "../../lib/api/queries.ts";
 import { looksLikeYouTube } from "../../lib/forms.ts";
 import { failureMessage } from "../../lib/messages.ts";
-import type { UploadPromise } from "../library/promise-check.tsx";
+import type { Given, UploadPromise } from "../library/promise-check.tsx";
 import { Field } from "../ui/field.tsx";
 
 export interface NewSongProps {
@@ -19,7 +19,7 @@ export function FromYouTube({ config, promise, onCreated }: NewSongProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const client = useQueryClient();
   const create = useMutation({
-    mutationFn: ({ link, promise }: { link: string; promise: Promised }) =>
+    mutationFn: ({ link, promise }: Given & { link: string }) =>
       api.createFromYouTube(link, promise),
     onSuccess: () => client.invalidateQueries({ queryKey: songsQuery.queryKey, exact: true }),
   });
@@ -34,10 +34,10 @@ export function FromYouTube({ config, promise, onCreated }: NewSongProps) {
           setProblem("That is not a link to a YouTube video.");
           return;
         }
-        const promised = promise.use();
-        if (promised)
+        const given = promise.use();
+        if (given)
           create.mutate(
-            { link: url.trim(), promise: promised },
+            { link: url.trim(), ...given },
             { onSuccess: (song) => onCreated(song.id) },
           );
       }}

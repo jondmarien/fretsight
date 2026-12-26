@@ -52,7 +52,6 @@ test("the admin deletes audio, the song says so, and new audio brings it back", 
 
   await notice.getByTestId("attach-audio").click();
   const dialog = page.getByTestId("attach-dialog");
-  await dialog.getByTestId("promise").check();
   await dialog
     .getByTestId("attach-audio-input")
     .setInputFiles({ name: "again.wav", mimeType: "audio/wav", buffer: toneWav() });

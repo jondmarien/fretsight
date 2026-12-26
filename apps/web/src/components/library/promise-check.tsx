@@ -1,27 +1,33 @@
-import { type Promised, UPLOAD_PROMISE } from "@fretsight/schema";
+import { type Promised, type ServerConfig, UPLOAD_PROMISE } from "@fretsight/schema";
 import { type ReactNode, useId, useRef, useState } from "react";
 
-export interface UploadPromise {
-  /** The question. Put it where it is read before the buttons. */
-  check: ReactNode;
-  /** Whether it is answered. If not, the question says so. Ask before a file picker opens. */
-  isGiven: () => boolean;
-  /**
-   * What was agreed to, for the one recording that is sent now: the next one is asked about again,
-   * also when this one fails. Null when it is still open, and then the question says so.
-   */
-  use: () => Promised | null;
+/** Empty when this server does not ask. */
+export interface Given {
+  promise?: Promised;
 }
 
-/** Asked again for every song, so nothing remembers the answer. */
-export function useUploadPromise(): UploadPromise {
+export interface UploadPromise {
+  /** The question, or nothing on somebody's own server. Put it where it is read before the buttons. */
+  check: ReactNode;
+  /** Whether it is answered, or not asked here. If not, the question says so. Ask before a file picker opens. */
+  isGiven: () => boolean;
+  /**
+   * What to send along with the one recording that is sent now: the next one is asked about again,
+   * also when this one fails. Null when it is still open, and then the question says so.
+   */
+  use: () => Given | null;
+}
+
+/** Asked again for every song, so nothing remembers the answer. Only a public server asks. */
+export function useUploadPromise(config: ServerConfig | undefined): UploadPromise {
+  const asked = config?.publicServer === true;
   const [given, setGiven] = useState(false);
   const [missing, setMissing] = useState(false);
   const box = useRef<HTMLInputElement>(null);
   const id = useId();
 
   const isGiven = (): boolean => {
-    if (given) return true;
+    if (given || !asked) return true;
     setMissing(true);
     box.current?.focus();
     return false;
@@ -32,9 +38,9 @@ export function useUploadPromise(): UploadPromise {
     use: () => {
       if (!isGiven()) return null;
       setGiven(false);
-      return UPLOAD_PROMISE.version;
+      return asked ? { promise: UPLOAD_PROMISE.version } : {};
     },
-    check: (
+    check: asked ? (
       <div className="promise" data-missing={missing || undefined}>
         <input
           ref={box}
@@ -56,6 +62,6 @@ export function useUploadPromise(): UploadPromise {
           </p>
         ) : null}
       </div>
-    ),
+    ) : null,
   };
 }

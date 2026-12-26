@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_authed/_shell/new")({ component: NewSong
 function NewSongPage() {
   useTitle("Bring a song");
   const { data: config } = useQuery(configQuery);
-  const promise = useUploadPromise();
+  const promise = useUploadPromise(config);
   const navigate = useNavigate();
   const open = (songId: string): void =>
     void navigate({ to: "/songs/$songId", params: { songId } });

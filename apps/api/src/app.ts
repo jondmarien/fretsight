@@ -96,6 +96,7 @@ export function createApp(deps: AppDeps) {
   const coach = new Coach({ ...astra, songs, applyEdits, limiter: coachLimiter });
 
   const serverConfig: ServerConfig = {
+    publicServer: config.publicServer,
     ytdlpEnabled: config.ytdlpEnabled,
     lyricsEnabled: config.lyricsEnabled,
     maxUploadBytes: config.maxUploadBytes,

@@ -68,7 +68,7 @@ export class SongService {
     return this.deps.db.transaction((tx) => this.#detail(tx, this.#owned(tx, ownerId, id)));
   }
 
-  createFromYouTube(ownerId: string, youtube: YouTubeInfo, promise: Promised): SongDetail {
+  createFromYouTube(ownerId: string, youtube: YouTubeInfo, promise: Promised | null): SongDetail {
     const { ytdlpEnabled } = this.deps.config;
     return this.#create(ownerId, ytdlpEnabled, promise, {
       title: youtube.title,
@@ -87,7 +87,7 @@ export class SongService {
   createFromFile(
     ownerId: string,
     file: string,
-    promise: Promised,
+    promise: Promised | null,
     { title, source }: { title: string; source: Exclude<SourceKind, "youtube"> },
   ): Promise<SongDetail> {
     return this.#keepingFile(file, () =>
@@ -117,7 +117,7 @@ export class SongService {
     ownerId: string,
     id: string,
     file: string,
-    promise: Promised,
+    promise: Promised | null,
   ): Promise<SongDetail> {
     const { db, store, jobs, now } = this.deps;
     const { detail, replaced } = await this.#keepingFile(file, () =>
@@ -130,7 +130,8 @@ export class SongService {
           audioRemoved: false,
         });
         const { title } = row;
-        recordPromise(tx, { userId: ownerId, songId: id, title, version: promise, now: now() });
+        if (promise)
+          recordPromise(tx, { userId: ownerId, songId: id, title, version: promise, now: now() });
         this.#startJob(tx, row, kind);
         return {
           detail: this.#detail(tx, this.#owned(tx, ownerId, id)),
@@ -238,7 +239,7 @@ export class SongService {
   #create(
     ownerId: string,
     analyze: boolean,
-    promise: Promised,
+    promise: Promised | null,
     values: Pick<SongRow, "title" | "source"> & Partial<SongRow>,
   ): SongDetail {
     const { db, jobs, now } = this.deps;
@@ -256,7 +257,8 @@ export class SongService {
         })
         .run();
       const { title } = values;
-      recordPromise(tx, { userId: ownerId, songId: id, title, version: promise, now: now() });
+      if (promise)
+        recordPromise(tx, { userId: ownerId, songId: id, title, version: promise, now: now() });
       if (analyze) jobs.enqueue(tx, { songId: id, ownerId, kind: "analyze" });
       return this.#detail(tx, this.#owned(tx, ownerId, id));
     });

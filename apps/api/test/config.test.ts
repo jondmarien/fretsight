@@ -28,6 +28,7 @@ test("the three secrets are enough to start, with the documented defaults", () =
     maxAudioBytes: 1024 * 1024 * 1024,
     maxActiveJobsPerUser: 3,
     trustProxy: false,
+    publicServer: false,
     webDist: null,
   });
 });
@@ -49,6 +50,18 @@ test.each(["true", "1", "yes", "on"])(
     expect(loadConfig(env)).toMatchObject({ ytdlpEnabled: true, lyricsEnabled: true });
   },
 );
+
+test("a public server does not start with what the public may not have", () => {
+  const env = { ...SECRETS, PUBLIC_SERVER: "true", PUBLIC_URL: "https://songs.example.com" };
+  expect(loadConfig(env)).toMatchObject({ publicServer: true, ytdlpEnabled: false });
+  const wrong = { YTDLP_ENABLED: "true", LYRICS_ENABLED: "true", PUBLIC_URL: "http://1.2.3.4" };
+  for (const [name, value] of Object.entries(wrong)) {
+    const message = failure({ ...env, [name]: value });
+    for (const other of Object.keys(wrong)) expect(message.includes(other)).toBe(other === name);
+  }
+  // Without an address the links would say localhost.
+  expect(failure({ ...env, PUBLIC_URL: "" })).toContain("PUBLIC_URL");
+});
 
 test("bad settings are named without repeating their values", () => {
   const message = failure({ AUTH_SECRET: "hunter2-short", PORT: "seventy", PUBLIC_URL: "ftp://x" });

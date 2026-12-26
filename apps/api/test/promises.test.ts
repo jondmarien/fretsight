@@ -41,6 +41,21 @@ test("no song and no recording is taken without the promise, and no file is kept
   expect({ files: await harness.mediaFiles(), promises: kept().length }).toEqual(before);
 });
 
+test("somebody's own server does not ask, and keeps nothing about it", async () => {
+  await using harness = await createHarness({ config: { publicServer: false } });
+  const owner = await harness.client("owner@example.com");
+  const upload = await owner.send("POST", "/api/songs/upload?title=A", { body: "abc" });
+  expect(upload.status).toBe(201);
+  const { id } = (await upload.json()) as { id: string };
+  await harness.worker.finishAnalysis();
+  const audio = await owner.send("PUT", `/api/songs/${id}/audio`, { body: "again" });
+  const youtube = await owner.json("POST", "/api/songs/youtube", { ...link, promise });
+  expect([audio.status, youtube.status]).toEqual([200, 201]);
+  expect(harness.db.select().from(uploadPromise).all()).toEqual([]);
+  const config = await (await owner.send("GET", "/api/config")).json();
+  expect(config).toMatchObject({ publicServer: false });
+});
+
 test("each song and each new recording is kept with its own date", async () => {
   const { id } = await owner.upload("Porch Light");
   await harness.worker.finishAnalysis();
