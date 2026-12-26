@@ -1,7 +1,7 @@
 import type { CoachRequest, SongAnalysis } from "@fretsight/schema";
 import type { AstraRequest, Message } from "../openai.ts";
 import { DATA_RULE } from "../quoting.ts";
-import { type BarRange, songText } from "./song-text.ts";
+import { type BarRange, draftText, songText } from "./song-text.ts";
 
 const INSTRUCTIONS = `You are Wren, a friendly guitar coach inside a tab app. A player asks about the song in front of them. You answer, and when they want the music changed you also propose new bars or chord names. The player sees your proposal in the tab and decides whether to keep it.
 
@@ -30,13 +30,19 @@ RULES FOR NEW BARS
 Change something only if the player asks for a change, and only in the bars you were told you may change.
 A bar's beats are in order, do not overlap, and end within the length of the bar.
 At most one note per string in a beat. Fretted notes in a beat span at most 4 frets from lowest to highest and need at most 4 fingers; one finger can bar the lowest fret. Open strings cannot be hammered, slid to or bent.
-Keep the notes in the chords and the tune recognisable. Prefer open strings and shapes near each other.`;
+Keep the notes in the chords and the tune recognisable. Prefer open strings and shapes near each other.
+
+EXAMPLE
+It shows the form and the care that is wanted. Do not copy its notes into other music.
+Bar 5 of a song in the tab: 5 (16) [G@0] 0+2 6:3p 1:3a | 2+2 3:0i | 4+2 4:0p | 6+1 2:0m | 7+1 3:0i | 8+2 6:3p 1:3a | 10+2 3:0i | 12+4 2:0m
+The player asks for something easier. The beats of bar 5 become "0+4 6:3p 1:3a", "4+4 3:0i", "8+4 4:0p 2:0m", "12+4 3:0i". The bass note, the chord and the top note stay, the quick notes are gone, and the beats fill the bar.
+The text says what is easier, which fingers to use and how fast to start.`;
 
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: ["onTopic", "text", "summary", "bars", "chords"],
-  // Answers are written in this order, so Astra decides before it writes.
+  // Answers are written in this order, so it decides before it writes.
   properties: {
     onTopic: { type: "boolean" },
     text: { type: "string" },
@@ -71,17 +77,36 @@ const SCHEMA = {
 
 /** More would take minutes to write, and an answer that gets cut off is paid for but useless. */
 const MAX_CHANGED_BARS = 16;
-// Room for the text and some thinking, plus eight strummed chords in every bar that may change.
+// Room for the text, plus eight strummed chords in every bar that may change.
 const BASE_TOKENS = 1200;
 const TOKENS_PER_BAR = 260;
+/** The most we saw was 217, but an answer that gets cut off is useless. */
+const THINKING_TOKENS = 3000;
 
 const barsIn = ({ start, end }: BarRange): string =>
   end - start === 1 ? `bar ${end}` : `bars ${start + 1} to ${end}`;
+
+const DECISIONS = {
+  // Not that the tab has it: it can be undone or changed since, or be in another arrangement.
+  accepted: "The player accepted it. The tab above is how the music is now.",
+  discarded: "The player discarded it.",
+  open: "The player has not accepted it, so it is not in the tab above.",
+} as const;
+
+/** Numbers and our own words only, because it goes where instructions go. */
+const proposalNote = ({
+  startBar,
+  endBar,
+  decision,
+}: NonNullable<CoachRequest["history"][number]["proposal"]>): string =>
+  `That answer came with a proposal for ${barsIn({ start: startBar, end: endBar })}. ${DECISIONS[decision]}`;
 
 /** The first request of a turn, and the bars a proposal may touch. Pure. */
 export function coachRequest(
   song: SongAnalysis,
   { arrangement, range, history, message }: Omit<CoachRequest, "revision">,
+  /** The song as the proposal that is still open would make it. */
+  draft: SongAnalysis | null = null,
 ): { request: AstraRequest; shown: BarRange } {
   const wanted = range
     ? { start: range.startBar, end: range.endBar }
@@ -100,6 +125,7 @@ export function coachRequest(
     ...(shown.end < wanted.end ? ["For later bars, ask the player to select a smaller part."] : []),
   ];
 
+  const open = history.findLast(({ proposal }) => proposal?.edits)?.proposal;
   const messages: Message[] = [
     { role: "developer", content: INSTRUCTIONS },
     { role: "user", content: text },
@@ -107,15 +133,35 @@ export function coachRequest(
       role: "developer",
       content: [scope, `You may change ${barsIn(shown)}.`, ...limits].join(" "),
     },
-    ...history.map((turn): Message => ({
-      role: turn.role === "coach" ? "assistant" : "user",
-      content: turn.text,
-    })),
+    ...history.flatMap(({ role, text: said, proposal }): Message[] => [
+      { role: role === "coach" ? "assistant" : "user", content: said },
+      ...(proposal ? [{ role: "developer" as const, content: proposalNote(proposal) }] : []),
+      ...(draft && proposal && proposal === open
+        ? [
+            {
+              role: "user" as const,
+              content: draftText(draft, arrangement, {
+                start: proposal.startBar,
+                end: proposal.endBar,
+              }),
+            },
+          ]
+        : []),
+    ]),
     { role: "user", content: message },
   ];
-  const maxOutputTokens = BASE_TOKENS + TOKENS_PER_BAR * Math.min(size, MAX_CHANGED_BARS);
+  const maxOutputTokens =
+    THINKING_TOKENS + BASE_TOKENS + TOKENS_PER_BAR * Math.min(size, MAX_CHANGED_BARS);
   return {
-    request: { messages, format: { name: "coaching", schema: SCHEMA }, maxOutputTokens },
+    request: {
+      // Passed the same checks as Astra for under a third of the price. Measured in
+      // docs/research/2026-12-25-models.md.
+      model: "gpt-6.2-sol",
+      effort: "medium",
+      messages,
+      format: { name: "coaching", schema: SCHEMA },
+      maxOutputTokens,
+    },
     shown,
   };
 }

@@ -30,9 +30,9 @@ function SettingsPage() {
                 Wren
               </h2>
               <p className="max-w-[62ch]">
-                Wren is your guitar coach, run by OpenAI's model GPT-6.3 Astra. With a key it
-                corrects the chords and notes of every new song, gives you playing tips, and coaches
-                you next to the tab. Without one, everything else works as before.
+                Wren is your guitar coach, run by OpenAI's models GPT-6.3 Astra and GPT-6.2 Sol.
+                With a key it corrects the chords and notes of every new song, gives you playing
+                tips, and coaches you next to the tab. Without one, everything else works as before.
               </p>
               {status.problem ? (
                 <Problem testId="astra-problem">

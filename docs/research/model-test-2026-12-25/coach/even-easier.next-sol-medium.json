@@ -1,0 +1,44 @@
+{
+ "ans": {
+  "onTopic": true,
+  "text": "Bars 9–12 now use just two plucks per bar. Pluck the bass with your thumb and the thinnest string with your ring finger, together on counts 1 and 3. Keep the same shape for bars 9 and 10, and let the notes ring between plucks. Try it at 48 bpm first.",
+  "summary": "Two bass-and-melody plucks per bar",
+  "bars": [
+   {
+    "bar": 9,
+    "beats": [
+     "0+8 5:3p 1:0a",
+     "8+8 5:3p 1:0a"
+    ]
+   },
+   {
+    "bar": 10,
+    "beats": [
+     "0+8 5:3p 1:0a",
+     "8+8 5:3p 1:0a"
+    ]
+   },
+   {
+    "bar": 11,
+    "beats": [
+     "0+8 6:3p 1:3a",
+     "8+8 6:3p 1:3a"
+    ]
+   },
+   {
+    "bar": 12,
+    "beats": [
+     "0+8 4:0p 1:2a",
+     "8+8 4:0p 1:2a"
+    ]
+   }
+  ],
+  "chords": []
+ },
+ "problems": [],
+ "edits": 1,
+ "shown": {
+  "start": 0,
+  "end": 17
+ }
+}

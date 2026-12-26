@@ -157,7 +157,7 @@ function keyFormMessage(error: unknown): string {
     return "That does not look like an OpenAI key. They start with sk- and are quite long.";
   const code = error instanceof RequestError ? error.code : null;
   if (code === "astra_key_rejected")
-    return "OpenAI did not accept this key for GPT-6.3 Astra. Check that all of it is there, and that its project may use this model.";
+    return "OpenAI did not accept this key for GPT-6.3 Astra and GPT-6.2 Sol. Check that all of it is there, and that its project may use both models.";
   if (code === "astra_failed")
     return "OpenAI could not be reached to check the key, so it was not saved. Try again.";
   return failureMessage(error);

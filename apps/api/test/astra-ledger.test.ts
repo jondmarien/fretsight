@@ -56,6 +56,8 @@ const refused = (run: () => unknown): boolean => {
 const usd = toNanos;
 
 const request: AstraRequest = {
+  model: "gpt-6.3-astra",
+  effort: "low",
   messages: [{ role: "user", content: "private words" }],
   format: { name: "x", schema: { type: "object" } },
   maxOutputTokens: 1000,
@@ -74,13 +76,29 @@ const run = (capUsd: number | null, reserve = worstCost(request), sent = request
   );
 const rows = () => harness.db.select().from(astraCall).all();
 
-test("prices are those of 2026-12-24, and cached input is cheaper", () => {
-  expect(PRICES).toEqual({ checkedOn: "2026-12-24", freshInput: 10, cachedInput: 0.4, output: 40 });
-  // A real call from the experiment: 6376 fresh tokens in, 233 out, billed at $0.07311 with 3 more in.
-  expect(usageCost({ inputTokens: 6379, cachedTokens: 0, outputTokens: 233 })).toBe(usd(0.07311));
-  expect(usageCost({ inputTokens: 1_000_000, cachedTokens: 1_000_000, outputTokens: 0 })).toBe(
-    usd(0.4),
-  );
+test("every kind of token has its own price", () => {
+  expect(PRICES).toEqual({
+    "gpt-6.3-astra": { input: 8, cacheWrite: 10, cachedInput: 0.4, output: 40 },
+    "gpt-6.2-sol": { input: 2, cacheWrite: 2.5, cachedInput: 0.1, output: 10 },
+  });
+  const nothing = { inputTokens: 1_000_000, cachedTokens: 0, cacheWriteTokens: 0, outputTokens: 0 };
+  const all = 1_000_000;
+  expect(usageCost("gpt-6.3-astra", nothing)).toBe(usd(8));
+  expect(usageCost("gpt-6.3-astra", { ...nothing, cacheWriteTokens: all })).toBe(usd(10));
+  expect(usageCost("gpt-6.3-astra", { ...nothing, cachedTokens: all })).toBe(usd(0.4));
+  expect(usageCost("gpt-6.2-sol", { ...nothing, outputTokens: all })).toBe(usd(12));
+  // A real call of 2026-12-24, when all input was still written to the cache.
+  const real = { inputTokens: 6379, cachedTokens: 0, cacheWriteTokens: 6376, outputTokens: 233 };
+  expect(usageCost("gpt-6.3-astra", real)).toBe(usd(0.073104));
+});
+
+test("input that OpenAI did not write to its cache is billed at the plain price", async () => {
+  const details = { cached_tokens: 0, cache_write_tokens: 0 };
+  const plain = { input_tokens: 1000, input_tokens_details: details, output_tokens: 100 };
+  openai.next(answer("hello", plain), answer("hello"));
+  expect(await run(1)).toMatchObject({ ok: true, costUsd: 0.012 });
+  // Without the details we count the most it can be.
+  expect(await run(1)).toMatchObject({ ok: true, costUsd: USAGE_USD });
 });
 
 test("reservations count until they are settled, then the real cost does", () => {
@@ -262,6 +280,8 @@ test("the log has counts and codes, never the key, the prompt, the reply or Open
   await run(1);
   const log = logs.join("\n");
   expect(log).toContain('"inputTokens":1000');
+  expect(log).toContain('"model":"gpt-6.3-astra"');
+  expect(log).toContain('"cacheWriteTokens":1000');
   expect(log).toContain("astra_key_rejected");
   for (const secret of ["sk-the-key", "private words", "private reply", "sk-leaked", "org-secret"])
     expect(log).not.toContain(secret);

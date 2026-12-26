@@ -1,0 +1,55 @@
+{
+ "ans": {
+  "onTopic": true,
+  "text": "I’ve given the verse a classic Travis picking feel, with a steady alternating thumb and syncopated melody notes. Keep the capo at fret 2 and use your familiar G, D and Em shapes. Let your thumb handle the bass strings while your index, middle and ring fingers pick the higher strings. Try practising the thumb pattern alone at 60 BPM before adding the melody. Keep the bass slightly palm-muted and let the treble notes ring out.",
+  "summary": "Add Travis picking with alternating bass and syncopated melody.",
+  "bars": [
+   {
+    "bar": 2,
+    "beats": [
+     "0+2 6:3p 1:3a",
+     "2+2 3:0i",
+     "4+2 4:0p",
+     "6+2 2:0m",
+     "8+2 6:3p",
+     "10+2 1:3a",
+     "12+2 4:0p 3:0i",
+     "14+2 2:0m"
+    ]
+   },
+   {
+    "bar": 3,
+    "beats": [
+     "0+2 4:0p 1:2a",
+     "2+2 3:2i",
+     "4+2 5:0p",
+     "6+2 2:3m",
+     "8+2 4:0p",
+     "10+2 1:2a",
+     "12+2 5:0p 3:2i",
+     "14+2 2:3m"
+    ]
+   },
+   {
+    "bar": 4,
+    "beats": [
+     "0+2 6:0p 1:0a",
+     "2+2 3:0i",
+     "4+2 4:2p",
+     "6+2 2:0m",
+     "8+2 6:0p",
+     "10+2 1:0a",
+     "12+2 4:2p 3:0i",
+     "14+2 2:0m"
+    ]
+   }
+  ],
+  "chords": []
+ },
+ "problems": [],
+ "edits": 1,
+ "shown": {
+  "start": 0,
+  "end": 4
+ }
+}

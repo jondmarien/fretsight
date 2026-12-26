@@ -49,11 +49,10 @@ export function runInterpretation(
   mayContinue: () => boolean = () => true,
 ): Promise<Outcome<{ interpretation: Interpretation; tips: string[] }>> {
   const { placed, passages } = planInterpretation(evidence, song);
-  const beatCount = evidence.beatsMs.length;
 
   const read = async (session: AstraSession, plan: PlannedPassage): Promise<PassageReading> => {
     const { text } = await session.ask(plan.request);
-    return readPassage(text, placed, plan.passage, beatCount);
+    return readPassage(text, placed, plan.passage, evidence);
   };
   const limits = {
     purpose: "interpret",

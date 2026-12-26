@@ -1,0 +1,68 @@
+{
+ "ans": {
+  "onTopic": true,
+  "text": "I’ve simplified bars 9–12 into a steady eighth-note fingerpicking pattern. You’ll keep the same chords and melody notes, but without the quick sixteenth-note runs or simultaneous plucks. Use your thumb for the bass strings, index finger for string 3, middle for string 2 and ring finger for string 1. Try it at 70 BPM before building back up to 96.",
+  "summary": "Simplify fingerpicking to steady eighth notes",
+  "bars": [
+   {
+    "bar": 9,
+    "beats": [
+     "0+2 5:3p",
+     "2+2 1:0a",
+     "4+2 3:0i",
+     "6+2 2:1m",
+     "8+2 5:3p",
+     "10+2 1:0a",
+     "12+2 3:0i",
+     "14+2 2:1m"
+    ]
+   },
+   {
+    "bar": 10,
+    "beats": [
+     "0+2 5:3p",
+     "2+2 1:0a",
+     "4+2 3:0i",
+     "6+2 2:1m",
+     "8+2 5:3p",
+     "10+2 1:0a",
+     "12+2 3:0i",
+     "14+2 2:1m"
+    ]
+   },
+   {
+    "bar": 11,
+    "beats": [
+     "0+2 6:3p",
+     "2+2 1:3a",
+     "4+2 3:0i",
+     "6+2 2:0m",
+     "8+2 6:3p",
+     "10+2 1:3a",
+     "12+2 3:0i",
+     "14+2 2:0m"
+    ]
+   },
+   {
+    "bar": 12,
+    "beats": [
+     "0+2 4:0p",
+     "2+2 1:2a",
+     "4+2 3:2i",
+     "6+2 2:3m",
+     "8+2 4:0p",
+     "10+2 1:2a",
+     "12+2 3:2i",
+     "14+2 2:3m"
+    ]
+   }
+  ],
+  "chords": []
+ },
+ "problems": [],
+ "edits": 1,
+ "shown": {
+  "start": 8,
+  "end": 12
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "ans": {
+  "onTopic": true,
+  "text": "Let’s make it just four plucks per bar, one on each beat. Alternate your thumb on the bass string with your ring finger on the thinnest string. Count 1, 2, 3, 4 steadily. Bars 9 and 10 use exactly the same shape, so you can relax your fretting hand there.",
+  "summary": "Simplify bars 9–12 to four easy plucks each",
+  "bars": [
+   {
+    "bar": 9,
+    "beats": [
+     "0+4 5:3p",
+     "4+4 1:0a",
+     "8+4 5:3p",
+     "12+4 1:0a"
+    ]
+   },
+   {
+    "bar": 10,
+    "beats": [
+     "0+4 5:3p",
+     "4+4 1:0a",
+     "8+4 5:3p",
+     "12+4 1:0a"
+    ]
+   },
+   {
+    "bar": 11,
+    "beats": [
+     "0+4 6:3p",
+     "4+4 1:3a",
+     "8+4 6:3p",
+     "12+4 1:3a"
+    ]
+   },
+   {
+    "bar": 12,
+    "beats": [
+     "0+4 4:0p",
+     "4+4 1:2a",
+     "8+4 4:0p",
+     "12+4 1:2a"
+    ]
+   }
+  ],
+  "chords": []
+ },
+ "problems": [],
+ "edits": 1,
+ "shown": {
+  "start": 0,
+  "end": 17
+ }
+}

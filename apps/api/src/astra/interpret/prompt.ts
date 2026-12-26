@@ -29,7 +29,7 @@ falseNotes: ids of the doubtful notes that were not played. Name a note only whe
 sections: where a part of the song begins, as "beat name", such as "32 Chorus". Use plain names without numbers: Intro, Verse, Chorus, Bridge, Solo, Outro. Empty if you cannot tell.
 tuning: the guitar tuning and capo fret that fit the lowest notes and open strings best, with a short reason for the player. Null if nothing points to one.
 style: how the guitar is played. Null if you cannot tell.
-tips: up to three short tips for playing this very song, each one sentence of at most 200 characters, in English. No links.`;
+tips: up to three short tips for playing this very song, each one sentence of at most 200 characters, in English. The player does not see the beat numbers above, so never use them: name a section, a chord change or a technique instead. No links.`;
 
 const SCHEMA = {
   type: "object",
@@ -107,6 +107,9 @@ export function interpretRequest(
   ].join("\n");
 
   return {
+    // Sol took out more notes that were really played and was slower. Measured in docs/research/2026-12-25-models.md.
+    model: "gpt-6.3-astra",
+    effort: "low",
     messages: [
       { role: "developer", content: INSTRUCTIONS },
       { role: "user", content: text },

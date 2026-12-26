@@ -1,0 +1,29 @@
+{
+ "ans": {
+  "onTopic": true,
+  "text": "I’ve simplified bar 2 into steady eighth notes, removing the quick sixteenth-note runs and simultaneous picking. Keep your G shape with the capo on fret 2, which sounds like A major. Use your thumb for the bass strings, index finger for string 3, middle for string 2, and ring finger for string 1. Try it slowly at 60 BPM before building back up to 96.",
+  "summary": "Simplify fingerpicking to steady eighth notes",
+  "bars": [
+   {
+    "bar": 2,
+    "beats": [
+     "0+2 6:3p",
+     "2+2 3:0i",
+     "4+2 2:0m",
+     "6+2 3:0i",
+     "8+2 6:3p",
+     "10+2 1:3a",
+     "12+2 2:0m",
+     "14+2 3:0i"
+    ]
+   }
+  ],
+  "chords": []
+ },
+ "problems": [],
+ "edits": 1,
+ "shown": {
+  "start": 1,
+  "end": 2
+ }
+}

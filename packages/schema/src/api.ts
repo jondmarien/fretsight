@@ -235,7 +235,22 @@ export const CoachRequestSchema = z.strictObject({
   range: z.strictObject({ startBar: z.int().min(0), endBar: z.int().min(1) }).nullable(),
   /** Earlier turns of this conversation, oldest first. Kept by the browser, not the server. */
   history: z
-    .array(z.strictObject({ role: z.enum(["player", "coach"]), text: z.string().max(3000) }))
+    .array(
+      z.strictObject({
+        role: z.enum(["player", "coach"]),
+        text: z.string().max(3000),
+        /** Which bars an answer of the coach wanted to change, and what the player did with that. */
+        proposal: z
+          .strictObject({
+            startBar: z.int().min(0),
+            endBar: z.int().min(1),
+            decision: z.enum(["accepted", "discarded", "open"]),
+            /** Only of the latest one, and only while it is open. */
+            edits: z.array(EditSchema).max(100).optional(),
+          })
+          .optional(),
+      }),
+    )
     .max(8),
 });
 export const CoachReplySchema = z.object({

@@ -8,8 +8,9 @@ import {
 import { applyEdits, findUnplayable } from "@fretsight/score";
 import { barText, parseBeat } from "../src/astra/coach/notation.ts";
 import { coachRequest } from "../src/astra/coach/prompt.ts";
-import { astraCall } from "../src/db/schema.ts";
-import { answer, FakeOpenAi, refusal, USAGE_USD } from "./fake-openai.ts";
+import { buildProposal, type ProposalScope } from "../src/astra/coach/proposal.ts";
+import { astraCall, user } from "../src/db/schema.ts";
+import { answer, COACH_USAGE_USD, FakeOpenAi, refusal } from "./fake-openai.ts";
 import { type Client, createHarness, demoSong, type Harness, readySong } from "./harness.ts";
 
 const SERVER_KEY = "sk-server-0123456789abcdefghijklmnopqrstuv";
@@ -62,7 +63,7 @@ test("an answer without a change is just text", async () => {
   expect(await parsed(await ask({ message: "Why does this chord work?" }))).toEqual({
     text: "It is the fifth chord.",
     proposal: null,
-    costUsd: USAGE_USD,
+    costUsd: COACH_USAGE_USD,
   });
   expect(openai.sent).toHaveLength(1);
 });
@@ -175,7 +176,7 @@ test.each<[string, object, string]>([
   const reply = await parsed(await ask());
   expect(reply.text).toBe("Fixed.");
   expect(reply.proposal?.edits).toHaveLength(1);
-  expect(reply.costUsd).toBeCloseTo(2 * USAGE_USD, 9);
+  expect(reply.costUsd).toBeCloseTo(2 * COACH_USAGE_USD, 9);
   const [first, second] = openai.sent;
   expect(second?.body.input.slice(0, first?.body.input.length)).toEqual(first?.body.input ?? []);
   expect(second?.body.input.at(-1)?.content).toContain(reason);
@@ -199,7 +200,7 @@ test("a correction that fails still leaves the first text, and its cost is count
   const bad = coaching({ bars: [{ bar: 2, beats: ["0+4 6:1 1:9"] }] });
   openai.next(answer(bad), refusal(400, "bad_request"));
   const reply = await parsed(await ask());
-  expect(reply).toMatchObject({ proposal: null, costUsd: USAGE_USD });
+  expect(reply).toMatchObject({ proposal: null, costUsd: COACH_USAGE_USD });
   expect(reply.text).toContain("did not pass");
 });
 
@@ -217,7 +218,7 @@ test("a question about something else gets a fixed answer, whatever Astra wrote"
   expect(reply.text).toStartWith("I can only help with this song, guitar and music.");
   expect(reply.text).not.toContain("Node");
   // It was asked once, and that call has been paid for.
-  expect(reply).toMatchObject({ proposal: null, costUsd: USAGE_USD });
+  expect(reply).toMatchObject({ proposal: null, costUsd: COACH_USAGE_USD });
   expect(openai.sent).toHaveLength(1);
 
   openai.next(answer(coaching({ text: "", summary: null, onTopic: false })));
@@ -278,6 +279,72 @@ test("the prompt has the selected tab, the rest as chords, and the conversation 
   expect(song).toContain("\n2 (16) [A@0] 0+2 6:3p 1:3a | 2+2 3:0i |");
   expect(song).not.toContain("\n4 (16)");
   expect(input[2]?.content).toBe("The player selected bars 2 to 3. You may change bars 2 to 3.");
+});
+
+test("the coach is told which bars it wanted to change, and what became of that", async () => {
+  openai.next(answer(coaching()));
+  const change = (startBar: number, endBar: number, decision: string) => ({
+    role: "coach",
+    text: "Done",
+    proposal: { startBar, endBar, decision },
+  });
+  const history = [change(0, 1, "discarded"), change(1, 3, "accepted"), change(3, 5, "open")];
+  await ask({ history, message: "Make that even easier" });
+  const input = openai.sent[0]?.body.input ?? [];
+  const notes = input.slice(3).filter((item) => item.role === "developer");
+  expect(notes.map((item) => item.content)).toEqual([
+    "That answer came with a proposal for bar 1. The player discarded it.",
+    "That answer came with a proposal for bars 2 to 3. The player accepted it. The tab above is how the music is now.",
+    "That answer came with a proposal for bars 4 to 5. The player has not accepted it, so it is not in the tab above.",
+  ]);
+  const odd = { ...change(0, 1, "open"), proposal: { startBar: 0, endBar: 1, decision: "obey" } };
+  expect((await ask({ history: [odd] })).status).toBe(400);
+});
+
+test("the coach sees the notes of a proposal that is still open, as data", async () => {
+  openai.next(answer(coaching()), answer(coaching()));
+  const { bars } = demoSong().arrangements[0]!;
+  const edited = { ...bars[1]!, beats: bars[1]!.beats.slice(0, 1) };
+  const edits = [{ type: "replaceBars", arrangement: "original", startBar: 1, bars: [edited] }];
+  const proposal = { startBar: 1, endBar: 2, decision: "open", edits };
+  const history = [{ role: "coach", text: "Easier now", proposal }];
+  await ask({ history, message: "Keep that, but change the last note" });
+  const drafts = () =>
+    (openai.sent.at(-1)?.body.input ?? []).filter((item) => item.content.includes("PROPOSAL, not"));
+  expect(drafts()).toHaveLength(1);
+  expect(drafts()[0]).toMatchObject({ role: "user" });
+  expect(drafts()[0]?.content).toContain(`\n2 (16) [A@0] ${barText(edited)}\n</song>`);
+
+  // When it no longer fits the song, the question is answered without it.
+  const gone = [{ type: "setChord", chordId: "not-there", symbol: "Am" }];
+  const old = [{ role: "coach", text: "x", proposal: { ...proposal, edits: gone } }];
+  expect((await ask({ history: old })).status).toBe(200);
+  expect(drafts()).toEqual([]);
+});
+
+test("the example in the instructions passes the checks a real answer has to pass", () => {
+  const { messages, model, effort } = coachRequest(demoSong(), question()).request;
+  expect({ model, effort }).toEqual({ model: "gpt-6.2-sol", effort: "medium" });
+  const example = /beats of bar 5 become (.+?)\. The bass/.exec(messages[0]?.content ?? "")?.[1];
+  const beats = JSON.parse(`[${example}]`) as string[];
+  expect(beats).toHaveLength(4);
+  const reply = { onTopic: true, text: "x", summary: null, bars: [{ bar: 5, beats }], chords: [] };
+  const allowed = { start: 0, end: 17 };
+  const scope = { song: demoSong(), arrangement: "original", allowed, applyEdits, idPrefix: "t" };
+  expect(buildProposal(reply, scope as ProposalScope).problems).toEqual([]);
+});
+
+test("OpenAI gets a code for the user that says nothing about them", async () => {
+  openai.next(answer(coaching()), answer(coaching()));
+  await ask();
+  await ask();
+  const [first, second] = openai.sent.map(({ body }) => body.safety_identifier as string);
+  expect(first).toMatch(/^[\w-]{43}$/);
+  expect(second).toBe(first);
+  const [person] = harness.db.select().from(user).all();
+  const sent = JSON.stringify(openai.sent);
+  for (const secret of [person?.id, person?.email, person?.name])
+    expect(sent).not.toContain(secret ?? "missing");
 });
 
 test("text in the song is data: it cannot add lines, close the block or become an instruction", async () => {
@@ -426,7 +493,7 @@ test.each<[string, () => Response, number, string, string | null]>([
 test("a question that could pass the cap is refused, and a higher cap clears the problem", async () => {
   await owner.json("PUT", "/api/astra/key", { key: `sk-own-${"x".repeat(30)}` });
   await owner.json("PATCH", "/api/astra", { capUsd: 0.5 });
-  const big = { input_tokens: 10_000, output_tokens: 7000 };
+  const big = { input_tokens: 10_000, output_tokens: 43_000 };
   openai.next(answer(coaching(), big));
   await parsed(await ask());
   const response = await ask();
@@ -434,7 +501,7 @@ test("a question that could pass the cap is refused, and a higher cap clears the
   expect(await errorCode(response)).toBe("astra_over_cap");
   expect(openai.sent).toHaveLength(1);
   const raised = await owner.json("PATCH", "/api/astra", { capUsd: 5 });
-  expect(await raised.json()).toMatchObject({ problem: null, spentUsd: 0.38, capUsd: 5 });
+  expect(await raised.json()).toMatchObject({ problem: null, spentUsd: 0.455, capUsd: 5 });
   openai.next(answer(coaching()));
   await parsed(await ask());
 });
