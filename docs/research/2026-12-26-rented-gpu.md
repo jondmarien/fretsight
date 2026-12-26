@@ -29,7 +29,13 @@ Two questions that belong together: can we replace `htdemucs_6s`, whose licence 
 - **The rules forbid content that breaks copyright,** so the promise at every upload covers this too.
 - When Modal fails or the budget is gone, the worker already separates the song itself with Demucs.
 
-## Order
-1. Compare DeFormer-S, DeFormer-M and Demucs on the same songs in a Colab notebook: notes found, seconds, memory.
-2. Only if one of them gives better tabs: move the adapter to a Modal Server and use that model there.
-3. Until then, Demucs on the processor. The public server does not have to wait for this.
+## On the graphics card of the person who uses it
+A browser can do this with WebGPU, so nothing would have to leave the computer.
+
+- **Demucs works that way.** Others measured about 20 s for a 5-minute song on a [laptop RTX 4080](https://github.com/HRSadeghi/demucs-onnx/blob/main/js/README.md), and 2.4 to 2.8 s for each 7.8 s on [Intel Iris Xe](https://huggingface.co/kreiners/htdemucs-fp16-web-onnx).
+- **DeFormer does not fit.** Counted here: DeFormer-S needs 44 trillion operations for each 4 s of music, and DeFormer-M 156. Its largest attention table would be 14 GB in half precision if it is not cut up. We estimate many minutes for a song on a fast gaming card, and hours on a common laptop.
+
+## Decided
+Jon, on 2026-12-26: **keep Demucs, on the server's processor.** No Modal, no Colab, no DeFormer. Whether DeFormer finds more notes was not measured. The question of the licence stays as it was: the weights are probably only for uses without money, and this app is always free.
+
+If the server becomes too slow, Demucs in the browser is the next thing to look at. Phones and browsers without WebGPU would still need the server.
