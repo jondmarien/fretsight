@@ -39,7 +39,10 @@ interface AccountsDeps {
   vault: KeyVault;
   ledger: Ledger;
   client: OpenAiClient;
-  config: Pick<Config, "openaiApiKey" | "astraMonthlyBudgetUsd" | "mediaTtlHours">;
+  config: Pick<
+    Config,
+    "openaiApiKey" | "astraMonthlyBudgetUsd" | "astraSendAudio" | "mediaTtlHours"
+  >;
   now: () => number;
 }
 
@@ -74,6 +77,11 @@ export class AstraAccounts {
     };
   }
 
+  /** Whether there is a key that would pay for this user now. Notes nothing. */
+  canPay(userId: string): boolean {
+    return typeof this.#payment(userId) !== "string";
+  }
+
   /**
    * Remembers a problem with the key for Settings, until a call works again (`null`). What happened to
    * a key that has been replaced meanwhile says nothing about the new one.
@@ -96,6 +104,7 @@ export class AstraAccounts {
       spentUsd: toUsd(ledger.spentBy(userId)),
       capUsd: settings?.cap == null ? null : toUsd(settings.cap),
       problem: own || server ? this.#currentProblem(settings) : null,
+      sendsAudio: config.astraSendAudio,
     };
   }
 

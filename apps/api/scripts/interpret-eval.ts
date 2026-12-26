@@ -109,7 +109,11 @@ async function liveRun(files: EvidenceFile[], out: string, maxUsd: number): Prom
         continue;
       }
       // Sent without a name: the recordings are named after their chords.
-      const outcome = await runInterpretation(deps, account, request, null);
+      const outcome = await runInterpretation(deps, account, {
+        evidence: request,
+        recording: null,
+        song: null,
+      });
       if (outcome.ok) {
         const { interpretation, tips } = outcome.value;
         await Bun.write(answer, JSON.stringify({ ...interpretation, tips }));

@@ -12,6 +12,7 @@ import type { AstraRequest } from "../openai.ts";
 import { type PlacedNote, placeNotes } from "./evidence.ts";
 import { type Passage, splitIntoPassages } from "./passages.ts";
 import { interpretRequest, type SongName } from "./prompt.ts";
+import { clipOf } from "./recording.ts";
 import { mergeReadings, type PassageReading, readPassage, ReplyError } from "./reply.ts";
 
 /** The worker waits 180 s for our answer, so all of it has to fit in less. */
@@ -28,11 +29,15 @@ export interface PlannedPassage {
 export function planInterpretation(
   evidence: InterpretRequest,
   song: SongName | null,
+  recording: Uint8Array | null = null,
 ): { placed: PlacedNote[]; passages: PlannedPassage[] } {
   const placed = placeNotes(evidence);
   const passages = splitIntoPassages(evidence, placed).map((passage) => ({
     passage,
-    request: interpretRequest(evidence, placed, passage, song),
+    request: interpretRequest(evidence, placed, passage, {
+      song,
+      clip: recording && clipOf(recording, evidence, passage),
+    }),
   }));
   return { placed, passages };
 }
@@ -44,11 +49,14 @@ export function planInterpretation(
 export function runInterpretation(
   deps: AstraDeps,
   account: PaidAccount,
-  evidence: InterpretRequest,
-  song: SongName | null,
+  {
+    evidence,
+    recording,
+    song,
+  }: { evidence: InterpretRequest; recording: Uint8Array | null; song: SongName | null },
   mayContinue: () => boolean = () => true,
 ): Promise<Outcome<{ interpretation: Interpretation; tips: string[] }>> {
-  const { placed, passages } = planInterpretation(evidence, song);
+  const { placed, passages } = planInterpretation(evidence, song, recording);
 
   const read = async (session: AstraSession, plan: PlannedPassage): Promise<PassageReading> => {
     const { text } = await session.ask(plan.request);

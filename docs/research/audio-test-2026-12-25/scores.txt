@@ -1,0 +1,20 @@
+                       root      majmin    sevenths  n_f1      prec      rec       removed  
+none                   0.989     0.951     0.679     0.776     0.883     0.696     0.000    
+text                   0.966     0.977     0.770     0.771     0.897     0.680     14.400   
+audio                  0.980     0.983     0.807     0.771     0.894     0.682     11.700   
+
+root: none / text / audio
+03_BN2-166-Ab_comp     0.933 0.979 0.995   sevenths 0.623 0.996 0.996
+00_BN3-154-E_comp      0.996 0.980 0.980   sevenths 0.689 0.976 0.900
+05_Funk3-98-A_comp     0.996 0.996 0.996   sevenths 0.528 0.937 0.937
+05_Funk3-112-C#_comp   0.979 0.925 0.997   sevenths 0.534 0.677 0.713
+04_Jazz1-130-D_comp    0.998 0.915 0.915   sevenths 0.500 0.998 0.998
+04_Jazz2-187-F#_comp   0.996 0.951 0.996   sevenths 0.332 0.499 0.997
+03_Rock2-142-D_comp    0.997 0.923 0.923   sevenths 0.920 0.807 0.807
+04_Rock2-85-F_comp     0.997 0.997 0.997   sevenths 0.935 0.997 0.997
+00_SS1-68-E_comp       1.000 1.000 1.000   sevenths 0.906 0.000 0.000
+05_SS2-107-Ab_comp     0.998 0.998 0.998   sevenths 0.822 0.810 0.722
+none -> text root: 1 better 5 worse; sevenths: 7 better 3 worse; n_f1: 0 better 4 worse;
+text -> audio root: 3 better 0 worse; sevenths: 2 better 2 worse; n_f1: 3 better 2 worse;
+text cents 2.26 median 4.8s in 1688 details {'cache_write_tokens': 0, 'cache_write_tokens_details': {'ttl_12h_tokens': 0, 'ttl_30m_tokens': 0}, 'cached_tokens': 0}
+audio cents 2.96 median 5.4s in 2644 details {'cache_write_tokens': 0, 'cache_write_tokens_details': {'ttl_12h_tokens': 0, 'ttl_30m_tokens': 0}, 'cached_tokens': 0}

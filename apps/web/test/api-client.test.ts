@@ -102,7 +102,14 @@ test("uploads send the file itself, with title and source in the address", async
 });
 
 describe("Astra", () => {
-  const status = { source: "own", keyHint: "ab12", spentUsd: 0.4, capUsd: 5, problem: null };
+  const status = {
+    source: "own",
+    keyHint: "ab12",
+    spentUsd: 0.4,
+    capUsd: 5,
+    problem: null,
+    sendsAudio: true,
+  };
 
   test("sends the key once, in the body, and never in the address", async () => {
     const { api, calls } = answering(200, status);

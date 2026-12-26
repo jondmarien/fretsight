@@ -102,7 +102,7 @@ flowchart TB
         FRET --> ARR["Original + simplified versions"]
     end
     SONG[("📄 Song JSON<br/><b>single source of truth</b>")]
-    ASTRA["🧠 Wren, optional, on GPT-6.3 Astra and GPT-6.2 Sol<br/>checks the chords · coaches you<br/><i>gets text, never audio</i>"]
+    ASTRA["🧠 Wren, optional, on GPT-6.3 Astra and GPT-6.2 Sol<br/>checks the chords · coaches you<br/><i>hears the recording, unless you turn that off</i>"]
     WEB["🎸 Web app: React + alphaTab<br/>play along · edit · practise"]
     SHARE["🔗 Share link<br/>tabs and chords only"]
     IN --> API
@@ -121,7 +121,7 @@ The same picture in plain ASCII:
                  │
                  ▼
         ┌──── API (Bun) ────┐ ◄──────► SQLite + media (audio expires)
-        │                   │ ◄- - - -► OpenAI (optional, text only)
+        │                   │ ◄- - - -► OpenAI (optional)
         │   jobs over HTTP  │
         ▼                   │
   ┌── worker (Python) ─────────────────────────────────────────────┐
@@ -228,12 +228,14 @@ alphaTex, the format alphaTab reads, is always generated from this document and 
 
 ## 🧠 Wren, the musician in the room
 
-Wren is the coach in Fretsight. It runs on OpenAI's models, which get the notes and chords of your song. With an OpenAI key, it does two jobs:
+Wren is the coach in Fretsight. It runs on OpenAI's models. With an OpenAI key, it does two jobs:
 
-1. **It checks every song.** It reads what the models heard and fixes chords, removes notes that were not played, and names sections. (GPT-6.3 Astra)
+1. **It checks every song.** It listens to the recording, reads what our models heard in it, and fixes chords, removes notes that were not played, and names sections. (GPT-6.3 Astra)
 2. **It coaches you.** "Make the chorus easier to play." "Turn these bars into Travis picking." "Why does this chord work here?" (GPT-6.2 Sol)
 
-**It never gets your audio.** We tested it on real recordings, and listening was not its strength: alone, it named 19% of chord roots correctly. Reading the notes and chords our models measured, it did as well without the recording as with it. So it gets text only.
+**The recording goes to OpenAI for the first job,** with the title, the artist and what our models heard. That includes songs from YouTube, and the songs of everyone who uses your server with a key. Set `ASTRA_SEND_AUDIO=false` in `.env` to send only notes and chords, or add no key to send nothing. The coach only ever reads. Songs over 20 minutes are checked without their sound.
+
+**Listening helps a little, not a lot.** In [ten made-up bands](docs/research/2026-12-25-audio.md) the check got 98.0% of chord roots right with the recording and 96.6% without, and 81% of sevenths instead of 77%. With no check at all it was 98.9% of roots, but only 68% of sevenths. The notes stayed the same. Ten short clips are a hint, not proof.
 
 | Whose key | Pays for | Limit |
 | --- | --- | --- |
@@ -241,7 +243,7 @@ Wren is the coach in Fretsight. It runs on OpenAI's models, which get the notes 
 | The server's `OPENAI_API_KEY` | The admin, and people the admin switches on | `ASTRA_MONTHLY_BUDGET_USD`, 5 by default |
 | None | Nothing. Everything else still works | |
 
-A coach answer costs about 1 cent, or up to about 6 when it writes many bars anew, and a 4-minute song about 20 cents (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
+A coach answer costs about 1 cent, or up to about 6 when it writes many bars anew, and a 4-minute song about 27 cents, 6 of them for the recording (estimated from shorter ones). Keys are encrypted, never shown again, and only ever used by the API. Whoever runs the server could still read them, so use a separate key with a low limit.
 
 Each job has the model that did it best for its price in [our test](docs/research/2026-12-25-models.md).
 
