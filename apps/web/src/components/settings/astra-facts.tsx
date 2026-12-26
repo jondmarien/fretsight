@@ -86,7 +86,7 @@ export function OwnAiFacts() {
           <dd>
             A small model often misses what you asked for, or gets a detail wrong, so look at every
             change before you keep it. Bigger models should do better. Without a graphics card an
-            answer took up to three minutes in our test.
+            answer took from a few seconds to over three minutes in our test.
           </dd>
         </div>
         <div>
