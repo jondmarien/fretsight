@@ -129,6 +129,8 @@ test.each([
   const url = new URL("/assets/app-abc123.js", server.url);
   const script = await fetch(url, { headers: { "accept-encoding": accepted } });
   expect(script.headers.get("content-encoding")).toBe(sent);
+  // On the plain one too, or a cache would give it to everybody.
+  expect(script.headers.get("vary")).toBe("Accept-Encoding");
   expect(script.headers.get("content-type")).toContain("javascript");
   expect(script.headers.get("cache-control")).toContain("immutable");
   expect(await script.text()).toBe("export {};");

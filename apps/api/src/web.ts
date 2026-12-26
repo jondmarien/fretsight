@@ -15,11 +15,15 @@ export function webRoutes(dist: string) {
         root: dist,
         // The build writes these next to the originals.
         precompressed: true,
-        onFound: (_, c) =>
+        onFound: (_, c) => {
+          // Hono says so only for a compressed file. A cache between us and the browser has to know it
+          // about the plain one as well.
+          c.header("vary", "Accept-Encoding");
           c.header(
             "cache-control",
             c.req.path.startsWith(HASHED) ? "public, max-age=31536000, immutable" : "no-cache",
-          ),
+          );
+        },
       }),
     )
     .get("*", async (c) => {
