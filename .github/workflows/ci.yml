@@ -1,7 +1,8 @@
 name: CI
+# Nothing here reads a Markdown file, so a change to only those runs nothing.
 on:
-  push: { branches: [main] }
-  pull_request:
+  push: { branches: [main], paths-ignore: ["**/*.md"] }
+  pull_request: { paths-ignore: ["**/*.md"] }
 permissions: { contents: read }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 defaults: { run: { shell: bash } }

@@ -123,6 +123,7 @@ bun run build
 bun run test:e2e
 ```
 
+- **CI does not run when only `.md` files change.** Run `bun run fmt:check` yourself then: a badly formatted text would fail the next pull request that changes code.
 - The browser tests need Chromium once: `bun --bun playwright install chromium`, in `e2e`.
 - Worker, in `apps/worker`: `uv sync --extra cuda --extra youtube --extra eval` once, then `uv run --no-sync pytest -q`, `uv run --no-sync ruff check .` and `uv run --no-sync ty check src`. Stop the app before syncing; Windows locks files that are in use.
 - After changing `packages/schema`: `bun run gen:contracts`, and commit the result.
