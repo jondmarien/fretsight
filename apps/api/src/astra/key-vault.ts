@@ -15,6 +15,7 @@ export class KeyVault {
 
   constructor(secretsKey: string) {
     const derive = (purpose: string) =>
+      // The app's old name stays: with any other text here, no saved key could be opened again.
       Buffer.from(hkdfSync("sha256", secretsKey, "", `fretsight ${purpose} v1`, 32));
     this.#key = derive("astra-key");
     this.#codeKey = derive("person-code");

@@ -14,7 +14,7 @@ const DEFAULT_MAX_MS = 15 * 60_000;
 
 const PROBLEMS: Record<MicProblem, string> = {
   insecure:
-    "Browsers only allow the microphone on https pages or on localhost. Open Fretsight that way, or record on your phone and add the file.",
+    "Browsers only allow the microphone on https pages or on localhost. Open Plucksight that way, or record on your phone and add the file.",
   unsupported: "This browser cannot record. Record with another app and add the file.",
   denied:
     "The microphone is blocked for this page. Allow it in the browser's site settings and try again.",

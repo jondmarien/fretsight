@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 _NO_GUITAR_STEM = (
     "The guitar was not separated from the other instruments, so the tab may contain their notes."
 )
-_NOT_INTERPRETED = "Wren did not check this song, so it may contain more wrong notes and chords."
+_NOT_INTERPRETED = "Plucky did not check this song, so it may contain more wrong notes and chords."
 
 
 def ask_api(job: Job) -> Interpreter:

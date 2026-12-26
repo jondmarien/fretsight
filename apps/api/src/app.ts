@@ -173,7 +173,7 @@ export function createApp(deps: AppDeps) {
 
   app.doc31("/api/openapi.json", {
     openapi: "3.1.0",
-    info: { title: "Fretsight", version: "1" },
+    info: { title: "Plucksight", version: "1" },
   });
   // Unknown API paths get a JSON 404, never the web page.
   for (const path of ["/api/*", "/worker/*"]) app.all(path, () => Promise.reject(notFound()));

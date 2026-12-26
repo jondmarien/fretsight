@@ -9,7 +9,7 @@ import { Problem } from "../ui/screens.tsx";
 
 const PAYER: Record<AstraStatus["source"], string> = {
   own: "Your own key pays for your songs and questions.",
-  none: "There is no key for your account yet, so Wren is off.",
+  none: "There is no key for your account yet, so Plucky is off.",
 };
 
 /** Add, replace or delete the key. What was typed goes to the server and is kept nowhere else. */

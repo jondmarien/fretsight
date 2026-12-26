@@ -38,6 +38,12 @@ test("a sealed key opens only for its user, with the same secret, and unchanged"
   expect(vault.seal("anna", KEY)).not.toBe(sealed);
 });
 
+test("a key that was saved when the app had its old name still opens", () => {
+  const sealed =
+    "v1.U0LquMAWmC8qc1EAMo0vsN3Jw7WHp99XEFDNx46EDukfoGgbqukzlnhyTsnR6k5C9FCPPGixIvE_tA";
+  expect(new KeyVault("s".repeat(32)).open("anna", sealed)).toBe("sk-made-up-before-the-new-name");
+});
+
 test("a key is checked, stored sealed, and never comes back", async () => {
   const anna = await harness.client("anna@example.com");
   const response = await saveKey(anna, `  ${KEY}\n`);

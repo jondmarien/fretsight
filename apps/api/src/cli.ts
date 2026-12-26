@@ -19,7 +19,9 @@ function findDataDir(mayBeNew: boolean): string {
   const dataDir = loadDataDir(process.env);
   process.stderr.write(`Data folder: ${dataDir}\n`);
   if (!mayBeNew && !existsSync(join(dataDir, "fretsight.db")))
-    throw new ConfigError("There is no Fretsight database here. Set DATA_DIR to the right folder.");
+    throw new ConfigError(
+      "There is no Plucksight database here. Set DATA_DIR to the right folder.",
+    );
   return dataDir;
 }
 
@@ -77,7 +79,7 @@ async function restore(folder: string): Promise<void> {
   process.stderr.write(
     `Restored ${contents(result)}, as of ${new Date(result.createdAt).toLocaleString()}.
 Everybody has to sign in again. Passwords and invites are those of the backup.
-${result.spendingKept ? "" : "The old database could not be read, so what Wren has cost since the backup is not counted.\n"}${result.replaced ? `What was here before is in ${result.replaced}\nDelete that folder when you no longer need it.\n` : ""}`,
+${result.spendingKept ? "" : "The old database could not be read, so what Plucky has cost since the backup is not counted.\n"}${result.replaced ? `What was here before is in ${result.replaced}\nDelete that folder when you no longer need it.\n` : ""}`,
   );
 }
 

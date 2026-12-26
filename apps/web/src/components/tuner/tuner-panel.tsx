@@ -10,7 +10,7 @@ import { Problem } from "../ui/screens.tsx";
 
 const PROBLEMS: Record<MicProblem, string> = {
   insecure:
-    "Browsers only allow the microphone on https pages or on localhost. Open Fretsight that way to tune.",
+    "Browsers only allow the microphone on https pages or on localhost. Open Plucksight that way to tune.",
   unsupported: "This browser cannot use the microphone.",
   denied:
     "The microphone is blocked for this page. Allow it in the browser's site settings, then reload.",

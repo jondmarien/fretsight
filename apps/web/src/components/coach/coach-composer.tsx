@@ -51,7 +51,7 @@ export function CoachComposer({ onAsk, blocked, thinking }: CoachComposerProps) 
           rows={1}
           maxLength={MAX_LENGTH}
           enterKeyHint="send"
-          placeholder="Ask Wren about this song"
+          placeholder="Ask Plucky about this song"
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}

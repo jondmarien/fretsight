@@ -14,7 +14,7 @@ export function AuthPage({ title, intro, children }: AuthPageProps) {
       <div className="flex min-h-11 items-center justify-between">
         <span className="flex items-center gap-2.5 text-lg font-bold">
           <BrandMark />
-          Fretsight
+          Plucksight
         </span>
         <ThemeButton />
       </div>

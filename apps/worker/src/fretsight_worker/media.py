@@ -36,7 +36,7 @@ _SILENCE_PEAK = 32
 
 Check = Callable[[], None]
 
-_UNREADABLE = "This file is not audio or video that Fretsight can read."
+_UNREADABLE = "This file is not audio or video that Plucksight can read."
 
 
 class MediaToolMissing(Exception):

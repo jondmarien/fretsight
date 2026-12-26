@@ -51,7 +51,7 @@ def _pick_device(settings: Settings) -> str:
     except ModuleNotFoundError as error:
         raise SettingsError(
             "The model packages are not installed. Run `uv sync --extra cpu` (or `--extra cuda`), "
-            "or set PIPELINE=fixture to try Fretsight without them"
+            "or set PIPELINE=fixture to try Plucksight without them"
         ) from error
     log.info("models run on %s", _adapter("device", "describe_device")(device))
     return device

@@ -62,6 +62,7 @@ export function createAuth({ db, config, log, now }: AuthDeps) {
       },
     },
     advanced: {
+      // The old name of the app: a new one would sign everybody out.
       cookiePrefix: "fretsight",
       useSecureCookies: config.publicOrigin.startsWith("https:"),
       ipAddress: { ipAddressHeaders: [ADDRESS_HEADER] },

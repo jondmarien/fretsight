@@ -24,6 +24,7 @@ import { FILE_NAME } from "./media/store.ts";
  * A backup is a plain folder: the database, the audio, and a list of both with checksums. The list is
  * written last and the folder gets its name after that, so half a backup is never taken for a whole one.
  */
+/** The old name of the app, because every installation has its data under it. */
 const DATABASE = "fretsight.db";
 const MEDIA = "media";
 const MANIFEST = "backup.json";
@@ -67,7 +68,7 @@ interface BackupOptions {
 /** Safe while the server is running. */
 export async function createBackup(options: BackupOptions): Promise<Summary> {
   const { dataDir, into, audio, now } = options;
-  const name = `fretsight-${stamp(now)}`;
+  const name = `plucksight-${stamp(now)}`;
   const target = join(into, name);
   if (existsSync(target)) throw new BackupError(`${target} is already there. Try again.`);
   const unfinished = join(into, `.${name}-${randomBytes(4).toString("hex")}.unfinished`);
@@ -210,7 +211,7 @@ export async function restoreBackup(options: {
 async function readManifest(folder: string): Promise<Manifest> {
   const file = Bun.file(join(folder, MANIFEST));
   if (!(await file.exists()))
-    throw new BackupError(`${folder} is not a Fretsight backup: it has no ${MANIFEST}.`);
+    throw new BackupError(`${folder} is not a Plucksight backup: it has no ${MANIFEST}.`);
   const result = ManifestSchema.safeParse(await file.json().catch(() => null));
   if (!result.success) throw new BackupError(`${MANIFEST} in this backup is damaged.`);
   if (result.data.format > FORMAT) throw tooNew();
@@ -218,7 +219,7 @@ async function readManifest(folder: string): Promise<Manifest> {
 }
 
 const tooNew = (): BackupError =>
-  new BackupError("This backup was made by a newer version of Fretsight. Update first.");
+  new BackupError("This backup was made by a newer version of Plucksight. Update first.");
 
 /** Brings the copy up to date and makes up for the time since the backup. */
 function prepareDatabase(
@@ -344,7 +345,7 @@ function assertNotInUse(dataDir: string): void {
     sqlite.query("PRAGMA journal_mode = DELETE").get();
   } catch (error) {
     if (error instanceof SQLiteError && error.code?.startsWith("SQLITE_BUSY"))
-      throw new BackupError("Fretsight is still running. Stop it first, then restore.");
+      throw new BackupError("Plucksight is still running. Stop it first, then restore.");
     // A damaged database is a good reason to restore one.
     if (!(error instanceof SQLiteError)) throw error;
   } finally {

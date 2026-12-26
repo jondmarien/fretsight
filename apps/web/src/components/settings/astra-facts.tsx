@@ -31,7 +31,7 @@ export function AstraFacts() {
         <div>
           <dt>How to stay safe</dt>
           <dd>
-            Make a separate key just for Fretsight, and give it a low monthly limit at OpenAI. Then
+            Make a separate key just for Plucksight, and give it a low monthly limit at OpenAI. Then
             little can go wrong, and you can delete it any time.{" "}
             <a
               className="link"

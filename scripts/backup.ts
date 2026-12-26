@@ -1,5 +1,5 @@
 /**
- * Backs up all accounts, songs and audio: `bun scripts/backup.ts`, also while Fretsight is running.
+ * Backs up all accounts, songs and audio: `bun scripts/backup.ts`, also while Plucksight is running.
  * Name a folder to put it somewhere else than `backups`, for example on another disk. Add `--no-audio`
  * to leave the recordings out.
  */

@@ -55,7 +55,7 @@ export const requireSameOrigin =
   (publicOrigin: string): MiddlewareHandler =>
   async (c, next) => {
     if (!SAFE_METHODS.has(c.req.method) && c.req.header("origin") !== publicOrigin)
-      throw new HttpError(403, "forbidden", "This request did not come from the Fretsight page.");
+      throw new HttpError(403, "forbidden", "This request did not come from the Plucksight page.");
     await next();
   };
 
