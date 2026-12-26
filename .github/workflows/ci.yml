@@ -125,5 +125,18 @@ jobs:
           grep "Restored 1 account," restore.log
           test "$(stat -c %a "./backups/$(basename "$made")")" = 700
           docker compose up --detach --wait --wait-timeout 120
+      - name: The same behind Caddy, as on a public server
+        env: { DOMAIN: localhost, COMPOSE_FILE: "compose.yaml:compose.public.yaml" }
+        run: |
+          docker compose up --detach --wait --wait-timeout 120
+          # For localhost Caddy makes its own certificate.
+          for _ in $(seq 20); do
+            docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt caddy.crt && break
+            sleep 1
+          done
+          export NODE_EXTRA_CA_CERTS="$PWD/caddy.crt"
+          bun scripts/smoke.ts https://localhost "$(docker compose exec -T app bun apps/api/src/cli.ts invite)"
+          test "$(curl -s -o /dev/null -w '%{http_code}' --cacert caddy.crt https://localhost/worker/v1/lease)" = 404
+          sh docker/backup.sh
       - run: docker compose logs --tail 100
         if: failure()

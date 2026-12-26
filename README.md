@@ -178,6 +178,8 @@ docker compose exec app bun apps/api/src/cli.ts invite
 
 For an NVIDIA GPU, set `DEVICE=cuda` in `.env` and use `docker compose -f compose.yaml -f compose.gpu.yaml` instead. The worker image is large, about 1.3 GB to download for the CPU version, because of PyTorch.
 
+For a server on the internet with an address of its own, see [docs/deploy](docs/deploy/README.md). It has a prompt with which an agent does the setup.
+
 ### Path 3: work on the code
 
 ```bash
