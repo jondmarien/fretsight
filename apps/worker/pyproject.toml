@@ -50,9 +50,11 @@ environments = [
   "sys_platform == 'win32' and platform_machine == 'AMD64'",
   "sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]
-# Fail at lock time, not on someone's PC, if a dependency has no wheel for these.
+# Fail at lock time, not on someone's PC, if a dependency has no wheel for these. The Docker images
+# are built for both kinds of Linux.
 required-environments = [
   "sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "sys_platform == 'linux' and platform_machine == 'aarch64'",
   "sys_platform == 'win32' and platform_machine == 'AMD64'",
   "sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]

@@ -96,8 +96,10 @@ jobs:
           uv run --no-sync pytest -q -m ml
 
   docker:
-    name: Docker images
-    runs-on: ubuntu-latest
+    name: Docker images (${{ matrix.os }})
+    # We publish them for both kinds of computer, and a package can be missing for only one of them.
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, ubuntu-24.04-arm] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     # YOUTUBE is empty in the images we publish too.
     env: { PIPELINE: fixture, OPENAI_API_KEY: "", YOUTUBE: "" }
