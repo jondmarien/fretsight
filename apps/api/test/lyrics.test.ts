@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fetchLyrics, parseLrc, parseWordSync, pickRecord } from "../src/lyrics.ts";
-import { createHarness, VIDEO_ID } from "./harness.ts";
+import { createHarness, readySong, VIDEO_ID } from "./harness.ts";
 
 const record = (trackName: string, artistName: string, duration = 200) => ({
   trackName,
@@ -102,6 +102,21 @@ test("asks LRCLIB for the plain name, and for the channel when that finds nothin
     [["q", "Ann Porch Light HD"]],
   ]);
   expect(asked[0]?.init.redirect).toBe("error");
+});
+
+test("nothing is looked up while lyrics are switched off", async () => {
+  let calls = 0;
+  const fetcher = () => Promise.resolve(Response.json(calls++));
+  await using harness = await createHarness({
+    config: { lyricsEnabled: false },
+    deps: { fetcher },
+  });
+  const { owner, id } = await readySong(harness);
+  expect(await (await harness.request("/api/config")).json()).toMatchObject({
+    lyricsEnabled: false,
+  });
+  expect((await owner.send("GET", `/api/songs/${id}/lyrics`)).status).toBe(404);
+  expect(calls).toBe(0);
 });
 
 test("only the owner can ask, and a broken LRCLIB says so", async () => {

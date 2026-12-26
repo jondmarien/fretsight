@@ -11,9 +11,15 @@ import { coachRequest } from "../src/astra/coach/prompt.ts";
 import { buildProposal, type ProposalScope } from "../src/astra/coach/proposal.ts";
 import { astraCall, user } from "../src/db/schema.ts";
 import { answer, COACH_USAGE_USD, FakeOpenAi, refusal } from "./fake-openai.ts";
-import { type Client, createHarness, demoSong, type Harness, readySong } from "./harness.ts";
-
-const SERVER_KEY = "sk-server-0123456789abcdefghijklmnopqrstuv";
+import {
+  type Client,
+  createHarness,
+  demoSong,
+  giveKey,
+  type Harness,
+  OWN_KEY,
+  readySong,
+} from "./harness.ts";
 
 let openai: FakeOpenAi;
 let harness: Harness;
@@ -22,10 +28,10 @@ let id: string;
 beforeEach(async () => {
   openai = new FakeOpenAi();
   harness = await createHarness({
-    config: { openaiApiKey: SERVER_KEY },
     deps: { openAiFetcher: openai.fetch },
   });
   ({ owner, id } = await readySong(harness));
+  giveKey(harness, "owner@example.com");
 });
 afterEach(() => harness[Symbol.asyncDispose]());
 
@@ -456,7 +462,7 @@ test("other people's songs, old revisions and impossible ranges are refused befo
   expect((await harness.request(`/api/songs/${id}/coach`, { method: "POST" })).status).toBe(403);
 });
 
-test("without access to a key the coach says so", async () => {
+test("without a key of your own the coach says so", async () => {
   const member = await readySong(harness, "member@example.com");
   const response = await ask({}, member.owner, member.id);
   expect(response.status).toBe(403);
@@ -491,7 +497,6 @@ test.each<[string, () => Response, number, string, string | null]>([
 });
 
 test("a question that could pass the cap is refused, and a higher cap clears the problem", async () => {
-  await owner.json("PUT", "/api/astra/key", { key: `sk-own-${"x".repeat(30)}` });
   await owner.json("PATCH", "/api/astra", { capUsd: 0.5 });
   const big = { input_tokens: 10_000, output_tokens: 43_000 };
   openai.next(answer(coaching(), big));
@@ -543,6 +548,6 @@ test("neither questions, answers nor song texts reach the log", async () => {
   // Without the time, which can contain "6:1" as well.
   const log = harness.logs.join("\n").replaceAll(/"time":"[^"]+"/g, "");
   expect(log).toContain('"purpose":"coach"');
-  for (const secret of ["private", "Porch Light", SERVER_KEY, "6:1"])
+  for (const secret of ["private", "Porch Light", OWN_KEY, "6:1"])
     expect(log).not.toContain(secret);
 });

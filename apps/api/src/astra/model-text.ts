@@ -1,5 +1,5 @@
-// Words from strangers go into prompts, and Astra's words go to players and, through shared songs, to
-// people without an account. A video title could ask Astra to advertise something, so links never pass.
+// Words from strangers go into prompts, and Astra's words go to players. A video title could ask Astra
+// to advertise something, so links never pass.
 
 const WHITESPACE_IN_LINE = /[^\S\n]+/g;
 /** Control and format characters, except line breaks and the joiners that emoji and some scripts need. */

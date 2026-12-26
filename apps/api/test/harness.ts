@@ -2,12 +2,15 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Lease, SongAnalysis, SongDetail } from "@fretsight/schema";
-import { applyEdits, toSharedSong } from "@fretsight/score";
+import { applyEdits } from "@fretsight/score";
 import demo from "../../../fixtures/demo-song.json" with { type: "json" };
 import { type AppDeps, createApp } from "../src/app.ts";
+import { KeyVault } from "../src/astra/key-vault.ts";
 import type { Config } from "../src/config.ts";
+import { eq } from "drizzle-orm";
 import { openDatabase } from "../src/db/client.ts";
 import { runMigrations } from "../src/db/migrate.ts";
+import { astraSettings, user } from "../src/db/schema.ts";
 import { createInvite } from "../src/invites.ts";
 import { createLogger } from "../src/log.ts";
 import { MediaStore } from "../src/media/store.ts";
@@ -54,14 +57,12 @@ export async function createHarness({ config, deps, unlink, dataDir }: HarnessOp
     authSecret: "auth-secret-for-tests-0123456789abcdefgh",
     workerToken: WORKER_TOKEN,
     secretsKey: "secrets-key-for-tests-0123456789abcdef",
-    openaiApiKey: null,
-    astraMonthlyBudgetUsd: 5,
-    astraSendAudio: true,
     host: "127.0.0.1",
     port: 3000,
     webDist: null,
     trustProxy: false,
     ytdlpEnabled: true,
+    lyricsEnabled: true,
     maxUploadBytes: 1024 * 1024,
     maxDurationMs: 900_000,
     mediaTtlHours: 168,
@@ -75,7 +76,6 @@ export async function createHarness({ config, deps, unlink, dataDir }: HarnessOp
     store,
     log: createLogger((line) => void logs.push(line)),
     applyEdits,
-    toSharedSong,
     fetcher: oEmbed,
     openAiFetcher: () => Promise.reject(new Error("This test did not expect a call to OpenAI")),
     now,
@@ -173,9 +173,6 @@ export class Client {
 }
 
 export class Worker {
-  /** Null = a worker from before there were any. */
-  features: string | null = "recording";
-
   constructor(private readonly request: SendRequest) {}
 
   send(
@@ -185,7 +182,6 @@ export class Worker {
   ): Promise<Response> {
     const headers = new Headers({ authorization: `Bearer ${token}` });
     if (lease) headers.set("x-lease-token", lease);
-    if (this.features) headers.set("x-worker-features", this.features);
     return this.request(`/worker/v1${path}`, { method, headers, ...(body ? { body } : {}) });
   }
 
@@ -235,6 +231,23 @@ export class Worker {
     const response = await this.complete(lease, demoSong());
     if (response.status !== 204) throw new Error(`Complete failed: ${await response.text()}`);
   }
+}
+
+/** Made up, and shaped like a real one. */
+export const OWN_KEY = "sk-own-0123456789abcdefghijklmnopqrstuvwxyz";
+
+/** What saving a key in Settings leads to, without the question to OpenAI whether it works. */
+export function giveKey({ db, config }: Harness, email: string, key = OWN_KEY): void {
+  const id = db.select({ id: user.id }).from(user).where(eq(user.email, email)).get()?.id;
+  if (!id) throw new Error(`Nobody has the address ${email}`);
+  const own = {
+    sealedKey: new KeyVault(config.secretsKey).seal(id, key),
+    keyHint: key.slice(-4),
+  };
+  db.insert(astraSettings)
+    .values({ userId: id, ...own })
+    .onConflictDoUpdate({ target: astraSettings.userId, set: own })
+    .run();
 }
 
 /** A song that is ready, with its owner's client. */

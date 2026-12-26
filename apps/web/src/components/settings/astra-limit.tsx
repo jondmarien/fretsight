@@ -7,7 +7,7 @@ import { failureMessage } from "../../lib/messages.ts";
 import { formatUsd, parseCap } from "../../lib/money.ts";
 import { Field } from "../ui/field.tsx";
 
-/** What this month has cost, and where it has to stop. The limit is only for a key of your own. */
+/** What this month has cost, and where it has to stop. */
 export function AstraLimit({ status }: { status: AstraStatus }) {
   const { source, spentUsd, capUsd } = status;
   if (source === "none" && spentUsd === 0) return null;
@@ -38,9 +38,6 @@ export function AstraLimit({ status }: { status: AstraStatus }) {
         ) : null}
         <p className="text-sm text-soft">
           Counted here, for songs and questions together. It starts again on the 1st (UTC).
-          {source === "server"
-            ? " The server's budget is shared by everyone who uses its key."
-            : ""}
         </p>
       </div>
       {source === "own" ? <LimitForm key={capUsd} capUsd={capUsd} /> : null}

@@ -1,13 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { model } from "@coderline/alphatab";
 import { barTicks, findSongProblems, type SongAnalysis, type TabNote } from "@fretsight/schema";
-import {
-  noteAt,
-  toAlphaTex,
-  toFlatSyncPoints,
-  toSharedSong,
-  TUNING_PRESETS,
-} from "../src/index.ts";
+import { noteAt, toAlphaTex, toFlatSyncPoints, TUNING_PRESETS } from "../src/index.ts";
 import { randomSong } from "./random-song.ts";
 import { heardNotes, loadDemo, parseTex, writtenNotes } from "./support.ts";
 
@@ -354,12 +348,5 @@ describe("document", () => {
   test("carries the sync points, with the offset", () => {
     const song = { ...loadDemo(), syncOffsetMs: 120.5 };
     expect(parseTex(toAlphaTex(song)).exportFlatSyncPoints()).toEqual(toFlatSyncPoints(song));
-  });
-
-  test("renders a shared song, which has no sync points", () => {
-    const song = loadDemo();
-    const score = parseTex(toAlphaTex(toSharedSong(song)));
-    expect(heardNotes(score.tracks[0]!)).toEqual(writtenNotes(song, 0));
-    expect(score.exportFlatSyncPoints()).toEqual([]);
   });
 });

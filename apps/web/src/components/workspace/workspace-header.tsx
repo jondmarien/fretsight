@@ -8,13 +8,12 @@ import {
   ExportIcon,
   KeyboardIcon,
   PencilIcon,
-  ShareIcon,
   TuningIcon,
 } from "../ui/icons.tsx";
 import { ThemeButton } from "../ui/theme-button.tsx";
 import { useWorkspace } from "./context.ts";
 
-export type OpenDialog = "tuning" | "share" | "export" | "help" | "details" | "shapes";
+export type OpenDialog = "tuning" | "export" | "help" | "details" | "shapes";
 
 interface WorkspaceHeaderProps {
   onOpen: (dialog: OpenDialog) => void;
@@ -97,16 +96,6 @@ export function WorkspaceHeader(props: WorkspaceHeaderProps) {
           <CoachIcon />
           <span className="max-sm:sr-only">Coach</span>
           {coachHasNews ? <span className="sr-only">, new answer</span> : null}
-        </button>
-        <button
-          type="button"
-          className="btn btn-quiet btn-square"
-          aria-label="Share"
-          title="Share"
-          onClick={() => onOpen("share")}
-          data-testid="open-share"
-        >
-          <ShareIcon />
         </button>
         <button
           type="button"

@@ -1,4 +1,4 @@
-import { type ServerConfig, ServerConfigSchema, SharedSongSchema } from "@fretsight/schema";
+import { type ServerConfig, ServerConfigSchema } from "@fretsight/schema";
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
 import { compress } from "hono/compress";
@@ -32,7 +32,6 @@ import {
   requireSameOrigin,
   securityHeaders,
 } from "./security.ts";
-import { ShareService, type ToSharedSong } from "./shares.ts";
 import { songRoutes } from "./songs/routes.ts";
 import { type ApplyEdits, SongService } from "./songs/service.ts";
 import { webRoutes } from "./web.ts";
@@ -47,7 +46,6 @@ export interface AppDeps {
   store: MediaStore;
   log: Logger;
   applyEdits: ApplyEdits;
-  toSharedSong: ToSharedSong;
   /** Used only for YouTube's oEmbed endpoint and for lyrics. */
   fetcher?: FetchLike;
   /** Used only for OpenAI. Tests must replace it, because a real call costs money. */
@@ -71,12 +69,6 @@ const inviteRoute = createRoute({
     ...errors,
   },
 });
-const sharedRoute = createRoute({
-  method: "get",
-  path: "/api/shared/{token}",
-  request: { params: z.object({ token: z.string().max(200) }) },
-  responses: { 200: json(SharedSongSchema, "The public part of a shared song."), ...errors },
-});
 
 const signedIn =
   (auth: Auth): MiddlewareHandler<AppEnv> =>
@@ -95,21 +87,17 @@ export function createApp(deps: AppDeps) {
   const ledger = new Ledger(db, now);
   const vault = new KeyVault(config.secretsKey);
   const accounts = new AstraAccounts({ db, vault, ledger, client, config, now });
-  // Without a key the sound would travel for nothing.
-  const wantsRecording = (ownerId: string): boolean =>
-    config.astraSendAudio && accounts.canPay(ownerId);
-  const jobs = new JobService({ db, store, signal, config, now, log, wantsRecording });
+  const jobs = new JobService({ db, store, signal, config, now, log });
   const songs = new SongService({ db, store, jobs, applyEdits, config, now });
-  const shares = new ShareService({ db, toSharedSong: deps.toSharedSong, now });
   const practice = new PracticeService({ db, now });
   const astra = { client, ledger, log, accounts };
   const interpreter = new Interpreter({ ...astra, jobs });
   const coachLimiter = new RateLimiter(10, MINUTE, now);
   const coach = new Coach({ ...astra, songs, applyEdits, limiter: coachLimiter });
 
-  const sharedLimiter = new RateLimiter(60, MINUTE, now);
   const serverConfig: ServerConfig = {
     ytdlpEnabled: config.ytdlpEnabled,
+    lyricsEnabled: config.lyricsEnabled,
     maxUploadBytes: config.maxUploadBytes,
     maxDurationMs: config.maxDurationMs,
     mediaTtlHours: config.mediaTtlHours,
@@ -147,10 +135,6 @@ export function createApp(deps: AppDeps) {
   // compressing an answer that mixes a secret with text from outside could give the secret away.
   for (const path of ["/api/songs/*", "/api/shared/*"]) app.use(path, compress());
   app.openapi(configRoute, (c) => c.json(serverConfig, 200));
-  app.openapi(sharedRoute, (c) => {
-    sharedLimiter.take(addressOf(c));
-    return c.json(shares.open(c.req.valid("param").token), 200);
-  });
 
   app.use("/api/invites", signedIn(auth));
   app.openapi(inviteRoute, (c) => {
@@ -177,7 +161,6 @@ export function createApp(deps: AppDeps) {
     "/api/songs",
     songRoutes({
       songs,
-      shares,
       store,
       config,
       fetcher,

@@ -314,17 +314,14 @@ describe("when there is no answer", () => {
     code: "astra_over_cap" | "astra_key_rejected" | "astra_no_credit" | "astra_failed",
   ) => new RequestError(code, 402, "");
 
-  test("your own limit can be raised, the server's budget cannot", () => {
-    const own = questionProblem(fail("astra_over_cap"), { source: "own", capUsd: 5 });
+  test("a limit that is reached can be raised in Settings", () => {
+    const own = questionProblem(fail("astra_over_cap"), { capUsd: 5 });
     expect(own.message).toContain("$5.00");
     expect(own.next).toBe("settings");
-    const server = questionProblem(fail("astra_over_cap"), { source: "server", capUsd: null });
-    expect(server.message).toContain("server's budget");
-    expect(server.message).toContain("key of your own");
   });
 
   test("a rejected key leads to Settings, a failed answer to another try", () => {
-    const own = { source: "own", capUsd: null } as const;
+    const own = { capUsd: null };
     expect(questionProblem(fail("astra_key_rejected"), own).next).toBe("settings");
     expect(questionProblem(fail("astra_failed"), own).next).toBe("ask-again");
     expect(questionProblem(fail("astra_no_credit"), own).next).toBe("ask-again");
@@ -332,7 +329,7 @@ describe("when there is no answer", () => {
   });
 
   test("the same words are used in Settings", () => {
-    const own = { source: "own", capUsd: null } as const;
+    const own = { capUsd: null };
     expect(keyProblem("key_rejected", own)).toEqual(
       questionProblem(fail("astra_key_rejected"), own),
     );

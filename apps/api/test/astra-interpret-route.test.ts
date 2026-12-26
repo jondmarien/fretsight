@@ -4,10 +4,16 @@ import { eq } from "drizzle-orm";
 import { astraCall, astraSettings, user } from "../src/db/schema.ts";
 import { evidence, note, reply } from "./astra-samples.ts";
 import { answer, FakeOpenAi, refusal, USAGE_USD } from "./fake-openai.ts";
-import { type Client, createHarness, demoSong, type Harness, readySong } from "./harness.ts";
+import {
+  type Client,
+  createHarness,
+  demoSong,
+  giveKey,
+  type Harness,
+  OWN_KEY,
+  readySong,
+} from "./harness.ts";
 
-const SERVER_KEY = "sk-server-0123456789abcdefghijklmnopqrstuv";
-const OWN_KEY = "sk-own-0123456789abcdefghijklmnopqrstuvwxyz";
 const sample = evidence({
   beats: 8,
   notes: [note(0, 48, 0.9), note(0, 60, 0.5), note(500, 52, 0.9), note(1000, 55, 0.9)],
@@ -19,10 +25,10 @@ let owner: Client;
 beforeEach(async () => {
   openai = new FakeOpenAi();
   harness = await createHarness({
-    config: { openaiApiKey: SERVER_KEY },
     deps: { openAiFetcher: openai.fetch },
   });
   owner = await harness.client("owner@example.com");
+  giveKey(harness, "owner@example.com");
 });
 afterEach(() => harness[Symbol.asyncDispose]());
 
@@ -52,7 +58,7 @@ test("the worker gets the interpretation, and the song remembers what it cost", 
     costUsd: USAGE_USD,
     tips: ["Keep the bass going."],
   });
-  expect(openai.sent[0]?.key).toBe(SERVER_KEY);
+  expect(openai.sent[0]?.key).toBe(OWN_KEY);
   expect(openai.sent[0]?.body.input[1]?.content).toContain('title: "Porch Light"');
   const usage = await owner.send("GET", "/api/astra");
   expect(await usage.json()).toMatchObject({ spentUsd: USAGE_USD, problem: null });
@@ -81,8 +87,7 @@ test.each<[string, () => Response | Error, number]>([
   expect((await harness.worker.complete(lease, demoSong())).status).toBe(204);
 });
 
-test("your own key pays for your songs, and is never replaced by the server's", async () => {
-  await owner.json("PUT", "/api/astra/key", { key: OWN_KEY });
+test("a rejected key is a problem to report until a call works again", async () => {
   const { id, lease } = await start();
   openai.next(refusal(401, "invalid_api_key"));
   expect((await interpret(lease)).status).toBe(204);
@@ -98,8 +103,7 @@ test("your own key pays for your songs, and is never replaced by the server's", 
   expect(await status()).toMatchObject({ source: "own", problem: null });
 });
 
-test("a key that cannot be decrypted is a problem to report, not a reason to use the server's", async () => {
-  await owner.json("PUT", "/api/astra/key", { key: OWN_KEY });
+test("a key that cannot be decrypted is a problem to report", async () => {
   harness.db.update(astraSettings).set({ sealedKey: "v1.AAAA" }).run();
   const { id, lease } = await start();
   expect((await interpret(lease)).status).toBe(204);
@@ -112,7 +116,6 @@ test("a key that cannot be decrypted is a problem to report, not a reason to use
 });
 
 test("one user's sealed key does not work in another user's row", async () => {
-  await owner.json("PUT", "/api/astra/key", { key: OWN_KEY });
   const thief = await harness.client("thief@example.com");
   const { sealedKey } = harness.db.select().from(astraSettings).get() ?? {};
   const row = harness.db.select().from(user).where(eq(user.email, "thief@example.com")).get();
@@ -126,12 +129,14 @@ test("one user's sealed key does not work in another user's row", async () => {
 });
 
 test("a song that could pass the cap is not sent, and says so", async () => {
+  await owner.json("PATCH", "/api/astra", { capUsd: 5 });
+  const userId = harness.db.select().from(user).get()?.id ?? null;
   harness.db
     .insert(astraCall)
     .values({
       id: "earlier",
-      userId: null,
-      payer: "server",
+      userId,
+      payer: "own",
       purpose: "interpret",
       reserved: 4_990_000_000,
       createdAt: harness.now(),
@@ -143,7 +148,7 @@ test("a song that could pass the cap is not sent, and says so", async () => {
   expect((await owner.song(id)).astra).toEqual({ outcome: "over_cap", costUsd: 0, tips: [] });
   const status = await owner.send("GET", "/api/astra");
   expect(await status.json()).toMatchObject({ problem: "over_cap" });
-  // In a new month the budget is fresh, so the old problem is over.
+  // In a new month the cap starts again, so the old problem is over.
   harness.db
     .update(astraSettings)
     .set({ problemAt: Date.UTC(2020, 0, 1) })
@@ -227,7 +232,6 @@ test("a failed passage stops the ones that have not been sent, and all sent ones
     beats: 4000,
     notes: Array.from({ length: 8000 }, (_, i) => note(i * 250, 45 + (i % 20), 0.9)),
   });
-  harness.config.astraMonthlyBudgetUsd = 100;
   const { id, lease } = await start();
   openai.next(
     answer("nonsense"),
@@ -259,8 +263,22 @@ test("neither the title, the notes, the tips nor the keys reach the log", async 
   await interpret(lease);
   const log = harness.logs.join("\n");
   expect(log).toContain("astra call");
-  for (const secret of ["Very private", "Keep the bass", SERVER_KEY, "C3 C4", "secrets-key"])
+  for (const secret of ["Very private", "Keep the bass", OWN_KEY, "C3 C4", "secrets-key"])
     expect(log).not.toContain(secret);
+});
+
+test("a recording has no way in: only measurements are accepted", async () => {
+  const { lease } = await start();
+  const form = new FormData();
+  form.set("evidence", JSON.stringify(sample));
+  form.set("recording", new Blob([new Uint8Array(4000)]));
+  expect((await harness.worker.job(lease, "POST", "interpret", form)).status).toBe(400);
+  expect(openai.sent).toEqual([]);
+
+  openai.next(good());
+  expect((await interpret(lease)).status).toBe(200);
+  // Text only, in every message.
+  for (const { content } of openai.sent[0]?.body.input ?? []) expect(content).toBeString();
 });
 
 test("a retry with the same evidence gets the same answer without paying again", async () => {

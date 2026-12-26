@@ -207,6 +207,7 @@ export const stagedTrack = sqliteTable(
   (table) => [primaryKey({ columns: [table.jobId, table.kind] })],
 );
 
+/** Not used since public links were removed on 2026-12-26. The next migration can drop it. */
 export const share = sqliteTable("share", {
   songId: text("song_id")
     .primaryKey()
@@ -225,7 +226,7 @@ export const astraSettings = sqliteTable("astra_settings", {
   keyHint: text("key_hint"),
   /** In billionths of a dollar per month. */
   cap: integer("cap"),
-  /** The admin lets this user spend from the server's key. */
+  /** Not used since everybody needs a key of their own. The next migration can drop it. */
   shared: integer("shared", { mode: "boolean" }).notNull().default(false),
   problem: text("problem").$type<NonNullable<AstraStatus["problem"]>>(),
   problemAt: integer("problem_at"),
@@ -236,8 +237,9 @@ export const astraCall = sqliteTable(
   "astra_call",
   {
     id: text("id").primaryKey(),
-    /** Outlives the account, or deleting one would give the server's budget its money back. */
+    /** Outlives the account: OpenAI bills a call all the same. */
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    /** `server` only in rows from before 2026-12-26, when the server could have a key of its own. */
     payer: text("payer").$type<"own" | "server">().notNull(),
     purpose: text("purpose").$type<"interpret" | "coach">().notNull(),
     reserved: integer("reserved").notNull(),

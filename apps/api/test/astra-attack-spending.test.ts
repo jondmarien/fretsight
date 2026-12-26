@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import type { AstraStatus, UserView } from "@fretsight/schema";
+import type { AstraStatus } from "@fretsight/schema";
 import { eq } from "drizzle-orm";
 import { AstraError } from "../src/astra/errors.ts";
 import { placeNotes } from "../src/astra/interpret/evidence.ts";
@@ -9,12 +9,18 @@ import { toNanos } from "../src/astra/prices.ts";
 import { astraCall, song } from "../src/db/schema.ts";
 import { evidence, note, reply } from "./astra-samples.ts";
 import { answer, COACH_USAGE_USD, FakeOpenAi, refusal, USAGE_USD } from "./fake-openai.ts";
-import { type Client, createHarness, demoSong, type Harness, readySong } from "./harness.ts";
+import {
+  type Client,
+  createHarness,
+  demoSong,
+  giveKey,
+  type Harness,
+  OWN_KEY,
+  readySong,
+} from "./harness.ts";
 
 // Attempts to spend more than allowed, somebody else's money, or money nobody wants spent any more.
 
-const SERVER_KEY = "sk-server-0123456789abcdefghijklmnopqrstuv";
-const OWN_KEY = "sk-own-0123456789abcdefghijklmnopqrstuvwxyz";
 const usd = toNanos;
 
 let openai: FakeOpenAi;
@@ -23,10 +29,10 @@ let admin: Client;
 beforeEach(async () => {
   openai = new FakeOpenAi();
   harness = await createHarness({
-    config: { openaiApiKey: SERVER_KEY },
     deps: { openAiFetcher: openai.fetch },
   });
   admin = await harness.client("admin@example.com");
+  giveKey(harness, "admin@example.com");
 });
 afterEach(() => harness[Symbol.asyncDispose]());
 
@@ -40,12 +46,6 @@ const coaching = (bars: object[] = []) =>
   answer({ onTopic: true, text: "Hello.", summary: null, bars, chords: [] });
 /** Impossible to play, so it is sent back for a correction. */
 const badBar = { bar: 2, beats: ["0+4 6:1 1:9"] };
-
-const setShared = async (email: string, sharedAstra: boolean): Promise<void> => {
-  const users = (await (await admin.send("GET", "/api/users")).json()) as UserView[];
-  const id = users.find((item) => item.email === email)?.id;
-  expect((await admin.json("PATCH", `/api/users/${id}`, { sharedAstra })).status).toBe(200);
-};
 
 /** Enough for sixteen requests, of which four run at a time. */
 const long = evidence({
@@ -79,7 +79,7 @@ const passages = (first: () => Promise<unknown>): void => {
 test("money added to a December call in January counts against December's cap", () => {
   let time = Date.UTC(2026, 11, 31, 23, 59);
   const ledger = new Ledger(harness.db, () => time);
-  const account: Account = { userId: null, payer: "server", cap: usd(1) };
+  const account: Account = { userId: null, cap: usd(1) };
   ledger.reserve(account, "interpret", usd(0.5));
   const late = ledger.reserve(account, "coach", usd(0.4));
   time += 120_000;
@@ -94,7 +94,7 @@ test("money added to a December call in January counts against December's cap", 
 test("setting the clock back does not bring any money back", () => {
   let time = Date.UTC(2027, 0, 1, 0, 1);
   const ledger = new Ledger(harness.db, () => time);
-  const account: Account = { userId: null, payer: "server", cap: usd(1) };
+  const account: Account = { userId: null, cap: usd(1) };
   ledger.reserve(account, "coach", usd(1));
   for (const back of [60_000, 3_600_000, 40 * 86_400_000]) {
     time -= back;
@@ -102,40 +102,11 @@ test("setting the clock back does not bring any money back", () => {
   }
 });
 
-test("many people at once cannot pass the server's budget together", async () => {
-  harness.config.astraMonthlyBudgetUsd = 0.25;
-  const people = await Promise.all(
-    ["b", "c", "d", "e", "f"].map(async (name) => {
-      const client = await harness.client(`${name}@example.com`);
-      await setShared(`${name}@example.com`, true);
-      return client;
-    }),
-  );
-  const songs: string[] = [];
-  for (const client of people) {
-    songs.push((await client.upload()).id);
-    await harness.worker.finishAnalysis();
-  }
-  let worst = 0;
-  openai.next(
-    ...people.map(() => async () => {
-      await Bun.sleep(20);
-      worst = Math.max(worst, total());
-      return coaching();
-    }),
-  );
-  const replies = await Promise.all(people.map((client, i) => ask(client, songs[i] ?? "")));
-  const codes = new Set(replies.map(({ status }) => status));
-  expect(codes).toEqual(new Set([200, 402]));
-  expect(worst).toBeLessThanOrEqual(0.25);
-});
-
-test("when the admin takes the server's key away, a song under way stops using it", async () => {
-  harness.config.astraMonthlyBudgetUsd = 100;
+test("a key deleted while a song is being checked pays for nothing more", async () => {
   const ben = await harness.client("ben@example.com");
-  await setShared("ben@example.com", true);
+  giveKey(harness, "ben@example.com");
   const { id, interpret } = await analyze(ben);
-  passages(() => setShared("ben@example.com", false));
+  passages(() => ben.send("DELETE", "/api/astra/key"));
   expect((await interpret()).status).toBe(204);
   expect(openai.sent).toHaveLength(4);
   expect((await ben.song(id)).astra).toMatchObject({ outcome: "failed" });
@@ -174,7 +145,6 @@ test.each<[string, (id: string) => Promise<unknown>]>([
   ["deleted", (id) => admin.send("DELETE", `/api/songs/${id}`)],
   ["whose worker went silent", () => Promise.resolve(harness.advance(61_000))],
 ])("a song %s sends nothing more", async (_, happen) => {
-  harness.config.astraMonthlyBudgetUsd = 100;
   const { id, interpret } = await analyze(admin);
   passages(() => happen(id));
   expect((await interpret()).status).toBe(409);
@@ -182,7 +152,6 @@ test.each<[string, (id: string) => Promise<unknown>]>([
 });
 
 test("what a lost attempt cost still shows on the song", async () => {
-  harness.config.astraMonthlyBudgetUsd = 100;
   const first = await analyze(admin);
   passages(() => Promise.resolve(harness.advance(61_000)));
   await first.interpret();

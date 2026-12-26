@@ -39,8 +39,8 @@ export function securityHeaders(publicOrigin: string): MiddlewareHandler {
       formAction: ["'self'"],
       frameAncestors: ["'none'"],
     },
-    // Share links carry their token in the path, so other sites may only ever learn our origin. The
-    // YouTube player refuses to start without a referrer, which rules out `no-referrer`.
+    // Other sites may only ever learn our origin, never which song is open. The YouTube player
+    // refuses to start without a referrer, which rules out `no-referrer`.
     referrerPolicy: "strict-origin-when-cross-origin",
     xFrameOptions: "DENY",
     strictTransportSecurity: publicOrigin.startsWith("https:") ? "max-age=31536000" : false,

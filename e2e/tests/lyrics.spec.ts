@@ -198,3 +198,25 @@ test("a print has the rows of the music alone", async ({ songPage: page }) => {
   // The page itself still has its rows for the words.
   expect(await collisions(page)).toEqual([]);
 });
+
+test("without LYRICS_ENABLED there is no button, even for somebody who had the words on", async ({
+  songPage: page,
+}) => {
+  await page.getByTestId("lyrics-toggle").click();
+  await expect(page.getByTestId("lyrics-toggle")).toHaveAttribute("aria-pressed", "true");
+  await page.route(/\/api\/config$/, async (route) => {
+    const config = (await (await route.fetch()).json()) as object;
+    await route.fulfill({ json: { ...config, lyricsEnabled: false } });
+  });
+  let asked = 0;
+  await page.route(/\/lyrics$/, (route) => {
+    asked++;
+    return route.fulfill({ json: { lines: [], otherVersion: null } });
+  });
+  await page.reload();
+  await scoreReady(page);
+  await expect(page.getByTestId("arrangement-original")).toBeVisible();
+  await expect(page.getByTestId("lyrics-toggle")).toHaveCount(0);
+  await expect(page.getByTestId("lyrics-note")).toHaveCount(0);
+  expect(asked).toBe(0);
+});

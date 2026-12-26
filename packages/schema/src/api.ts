@@ -1,15 +1,6 @@
 import { z } from "zod";
 import { EditSchema, RearrangeRequestSchema } from "./edits.ts";
-import {
-  ArrangementIdSchema,
-  ArrangementSchema,
-  CapoSchema,
-  ChordEventSchema,
-  SectionSchema,
-  SongAnalysisSchema,
-  TuningSchema,
-  TuningSuggestionSchema,
-} from "./song.ts";
+import { ArrangementIdSchema, SongAnalysisSchema } from "./song.ts";
 
 export const SongStatusSchema = z.enum(["queued", "processing", "ready", "failed", "needs_audio"]);
 export const SourceKindSchema = z.enum(["youtube", "upload", "recording"]);
@@ -127,7 +118,6 @@ export const SongDetailSchema = SongSummarySchema.extend({
   mediaExpiresAt: z.int().nullable(),
   /** The admin deleted the audio to free up space. False again once there is new audio. */
   audioRemoved: z.boolean(),
-  shared: z.boolean(),
   /** What Astra did for the last analysis. Null when it was never asked. */
   astra: AstraRunSchema.nullable(),
 });
@@ -138,27 +128,11 @@ export const PatchSongSchema = z.strictObject({
   edits: z.array(EditSchema).min(1).max(100),
 });
 export const RearrangeSongSchema = RearrangeRequestSchema.extend({ revision: z.int().min(0) });
-export const ShareCreatedSchema = z.object({ token: z.string(), path: z.string() });
-
-/** The complete public payload. Built field by field in `toSharedSong`; add nothing without review. */
-export const SharedSongSchema = z
-  .strictObject({
-    title: z.string(),
-    artist: z.string().nullable(),
-    key: z.strictObject({ tonic: z.string(), mode: z.enum(["major", "minor"]) }).nullable(),
-    tempoBpm: z.number(),
-    bars: z.array(z.strictObject({ numerator: z.int(), denominator: z.int() })),
-    sections: z.array(SectionSchema),
-    chords: z.array(ChordEventSchema),
-    tuning: TuningSchema,
-    capo: CapoSchema,
-    suggestions: z.array(TuningSuggestionSchema),
-    arrangements: z.array(ArrangementSchema),
-  })
-  .meta({ id: "SharedSong" });
 
 export const ServerConfigSchema = z.object({
   ytdlpEnabled: z.boolean(),
+  /** Whether songs can show their words, which are looked up at LRCLIB. */
+  lyricsEnabled: z.boolean(),
   maxUploadBytes: z.int(),
   maxDurationMs: z.int(),
   mediaTtlHours: z.int(),
@@ -180,18 +154,16 @@ export const ServerConfigSchema = z.object({
  *   POST   /api/songs/{id}/coach      CoachRequest -> CoachReply
  */
 export const AstraStatusSchema = z.object({
-  /** Which key pays for this user. */
-  source: z.enum(["own", "server", "none"]),
+  /** Whether this user has a key. Everybody pays with their own. */
+  source: z.enum(["own", "none"]),
   /** Last four characters of the user's own key. */
   keyHint: z.string().length(4).nullable(),
-  /** This calendar month (UTC), own key and server key together. */
+  /** This calendar month (UTC). */
   spentUsd: z.number().min(0),
-  /** The user's own cap. Null = none. Only applies to their own key. */
+  /** The user's own cap. Null = none. */
   capUsd: z.number().min(0).nullable(),
   /** Set when the last call failed because of the key, until one succeeds. */
   problem: z.enum(["key_rejected", "no_credit", "over_cap"]).nullable(),
-  /** Whether this server sends the recording to OpenAI when it checks a song. */
-  sendsAudio: z.boolean(),
 });
 export const SaveAstraKeySchema = z.strictObject({
   key: z
@@ -207,7 +179,6 @@ export const UserViewSchema = z.object({
   name: z.string(),
   email: z.string(),
   admin: z.boolean(),
-  sharedAstra: z.boolean(),
   /** The audio of this user's songs never expires. */
   keepAudio: z.boolean(),
 });
@@ -223,11 +194,7 @@ export const UserStorageSchema = z.object({
     }),
   ),
 });
-/** One switch at a time. */
-export const UserChangeSchema = z.union([
-  z.strictObject({ sharedAstra: z.boolean() }),
-  z.strictObject({ keepAudio: z.boolean() }),
-]);
+export const UserChangeSchema = z.strictObject({ keepAudio: z.boolean() });
 
 export const CoachRequestSchema = z.strictObject({
   revision: z.int().min(0),
@@ -276,7 +243,6 @@ export type JobView = z.infer<typeof JobViewSchema>;
 export type Track = z.infer<typeof TrackSchema>;
 export type SongSummary = z.infer<typeof SongSummarySchema>;
 export type SongDetail = z.infer<typeof SongDetailSchema>;
-export type SharedSong = z.infer<typeof SharedSongSchema>;
 export type ServerConfig = z.infer<typeof ServerConfigSchema>;
 export type LyricLine = z.infer<typeof LyricLineSchema>;
 export type Lyrics = z.infer<typeof LyricsSchema>;

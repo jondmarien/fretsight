@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { FetchLike } from "../youtube.ts";
 import type { AstraErrorCode } from "./errors.ts";
-import { SAMPLE_RATE } from "./interpret/recording.ts";
 import { type Model, PRICES, type Usage } from "./prices.ts";
 
 const API = "https://api.openai.com/v1";
@@ -11,8 +10,6 @@ export interface Message {
   /** `developer` is only ever our own fixed text. Everything a person can influence is `user`. */
   role: "developer" | "user" | "assistant";
   content: string;
-  /** Heard before the text is read. Bare samples, see `interpret/recording.ts`. Astra only. */
-  audio?: Uint8Array;
 }
 export interface AstraRequest {
   model: Model;
@@ -88,20 +85,6 @@ const readJson = async (response: Response): Promise<unknown> => {
   }
 };
 
-const toInput = ({ role, content, audio }: Message) => ({
-  role,
-  content: audio
-    ? [
-        {
-          type: "input_audio",
-          audio_url: `data:audio/pcm;base64,${Buffer.from(audio.buffer, audio.byteOffset, audio.byteLength).toString("base64")}`,
-          format: { type: "audio/pcm", sample_rate: SAMPLE_RATE },
-        },
-        { type: "input_text", text: content },
-      ]
-    : content,
-});
-
 type KeyCheck = "ok" | "rejected" | "no_model" | "unreachable";
 
 /** Talks to OpenAI's Responses API. The only file that sends a key anywhere. */
@@ -132,7 +115,7 @@ export class OpenAiClient {
           prompt_cache_options: { mode: "explicit" },
           // Lets OpenAI act against one person without closing the key for all others.
           ...(person && { safety_identifier: person }),
-          input: messages.map(toInput),
+          input: messages,
           text: { format: { type: "json_schema", strict: true, ...format } },
         }),
       });

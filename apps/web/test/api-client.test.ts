@@ -20,7 +20,6 @@ const detail = {
   tracks: [{ kind: "original", url: "/api/songs/s1/tracks/original", mime: "audio/mp4" }],
   mediaExpiresAt: null,
   audioRemoved: false,
-  shared: false,
   astra: null,
 };
 
@@ -108,7 +107,6 @@ describe("Astra", () => {
     spentUsd: 0.4,
     capUsd: 5,
     problem: null,
-    sendsAudio: true,
   };
 
   test("sends the key once, in the body, and never in the address", async () => {
@@ -132,11 +130,10 @@ describe("Astra", () => {
       name: "Robin",
       email: "r@example.com",
       admin: false,
-      sharedAstra: true,
-      keepAudio: false,
+      keepAudio: true,
     };
     const users = answering(200, user);
-    expect((await users.api.changeUser("u 1", { sharedAstra: true })).sharedAstra).toBe(true);
+    expect((await users.api.changeUser("u 1", { keepAudio: true })).keepAudio).toBe(true);
     expect(users.calls[0]?.url).toBe("/api/users/u%201");
   });
 

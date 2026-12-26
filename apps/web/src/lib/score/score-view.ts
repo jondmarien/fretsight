@@ -26,7 +26,7 @@ export interface Box {
 }
 
 export interface ScoreViewOptions {
-  /** Null for a score that cannot be played, like a shared one. */
+  /** Null for a score that cannot be played. */
   clock: Clock | null;
   scrollElement: HTMLElement;
   scale: number;

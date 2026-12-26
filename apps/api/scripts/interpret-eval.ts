@@ -6,7 +6,6 @@ import { Ledger } from "../src/astra/ledger.ts";
 import { OpenAiClient } from "../src/astra/openai.ts";
 import { toNanos, toUsd } from "../src/astra/prices.ts";
 import { type AstraDeps, type PaidAccount, worstCost } from "../src/astra/session.ts";
-import { apiKeyFrom } from "../src/config.ts";
 import { openDatabase } from "../src/db/client.ts";
 import { runMigrations } from "../src/db/migrate.ts";
 import { createLogger } from "../src/log.ts";
@@ -88,7 +87,7 @@ function dryRun(files: EvidenceFile[]): void {
 }
 
 async function liveRun(files: EvidenceFile[], out: string, maxUsd: number): Promise<void> {
-  const apiKey = apiKeyFrom(process.env) ?? fail("OPENAI_API_KEY is not set.");
+  const apiKey = process.env.OPENAI_API_KEY?.trim() || fail("OPENAI_API_KEY is not set.");
   await mkdir(out, { recursive: true });
   const report = join(out, `spending-${Date.now()}.txt`);
   const { db, close } = openDatabase(":memory:");
@@ -99,7 +98,7 @@ async function liveRun(files: EvidenceFile[], out: string, maxUsd: number): Prom
     ledger: new Ledger(db, Date.now),
     log: createLogger((entry) => void calls.push(JSON.parse(entry))),
   };
-  const account: PaidAccount = { userId: null, payer: "server", cap: toNanos(maxUsd), apiKey };
+  const account: PaidAccount = { userId: null, cap: toNanos(maxUsd), apiKey };
   const spending: { name: string; outcome: string; costUsd: number }[] = [];
   try {
     for (const { name, request } of files) {
@@ -111,7 +110,6 @@ async function liveRun(files: EvidenceFile[], out: string, maxUsd: number): Prom
       // Sent without a name: the recordings are named after their chords.
       const outcome = await runInterpretation(deps, account, {
         evidence: request,
-        recording: null,
         song: null,
       });
       if (outcome.ok) {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { type AstraStatus, AstraStatusSchema, type UserView } from "@fretsight/schema";
+import { type AstraStatus, AstraStatusSchema } from "@fretsight/schema";
 import { eq } from "drizzle-orm";
 import { KeyVault } from "../src/astra/key-vault.ts";
 import { astraSettings, user } from "../src/db/schema.ts";
@@ -8,16 +8,12 @@ import { type Client, createHarness, type Harness } from "./harness.ts";
 
 // Made up. Joined here because GitHub refuses pushes with anything shaped like a real key.
 const KEY = ["sk", "proj", "abcdefghijklmnopqrstuvwxyz0123456789WXYZ"].join("-");
-const SERVER_KEY = "sk-server-0123456789abcdefghijklmnopqrstuv";
 
 let openai: FakeOpenAi;
 let harness: Harness;
 beforeEach(async () => {
   openai = new FakeOpenAi();
-  harness = await createHarness({
-    config: { openaiApiKey: SERVER_KEY },
-    deps: { openAiFetcher: openai.fetch },
-  });
+  harness = await createHarness({ deps: { openAiFetcher: openai.fetch } });
 });
 afterEach(() => harness[Symbol.asyncDispose]());
 
@@ -53,7 +49,6 @@ test("a key is checked, stored sealed, and never comes back", async () => {
     spentUsd: 0,
     capUsd: null,
     problem: null,
-    sendsAudio: true,
   });
   // Once for every model we use.
   expect(openai.checked).toEqual([KEY, KEY]);
@@ -64,8 +59,7 @@ test("a key is checked, stored sealed, and never comes back", async () => {
     expect(place).not.toContain(KEY.slice(3, 20));
 
   const removed = await anna.send("DELETE", "/api/astra/key");
-  // The first user is the admin, so the server's key takes over.
-  expect(await removed.json()).toMatchObject({ source: "server", keyHint: null });
+  expect(await removed.json()).toMatchObject({ source: "none", keyHint: null });
   expect(harness.db.select().from(astraSettings).get()).toMatchObject({
     sealedKey: null,
     keyHint: null,
@@ -86,7 +80,7 @@ test.each([
   expect((JSON.parse(text) as { error: { code: string } }).error.code).toBe(ours);
   expect(text).not.toContain("sk-leaked");
   expect(harness.logs.join("\n")).not.toContain("sk-leaked");
-  expect((await status(anna)).source).toBe("server");
+  expect((await status(anna)).source).toBe("none");
 });
 
 test("a restricted key that may not look up models is accepted", async () => {
@@ -115,25 +109,12 @@ test("trying out many keys is limited", async () => {
   expect(codes).toEqual([424, 424, 424, 424, 424, 429, 429]);
 });
 
-test("the server's key is for the admin and for people the admin allows", async () => {
+test("everybody needs a key of their own, the admin too, and one key helps nobody else", async () => {
   const admin = await harness.client("admin@example.com");
   const ben = await harness.client("ben@example.com");
-  expect((await status(admin)).source).toBe("server");
-  expect((await status(ben)).source).toBe("none");
-
-  const users = (await (await admin.send("GET", "/api/users")).json()) as UserView[];
-  expect(
-    users.map(({ email, admin: isAdmin, sharedAstra }) => [email, isAdmin, sharedAstra]),
-  ).toEqual([
-    ["admin@example.com", true, true],
-    ["ben@example.com", false, false],
-  ]);
-  const benId = users[1]?.id ?? "";
-  const share = (sharedAstra: boolean) =>
-    admin.json("PATCH", `/api/users/${benId}`, { sharedAstra });
-  expect(await (await share(true)).json()).toMatchObject({ id: benId, sharedAstra: true });
-  expect((await status(ben)).source).toBe("server");
-  await share(false);
+  expect((await status(admin)).source).toBe("none");
+  await saveKey(admin);
+  expect((await status(admin)).source).toBe("own");
   expect((await status(ben)).source).toBe("none");
 });
 
@@ -142,18 +123,20 @@ test("only the admin can see or change people", async () => {
   const ben = await harness.client("ben@example.com");
   const benId = harness.db.select().from(user).where(eq(user.email, "ben@example.com")).get()?.id;
   expect((await ben.send("GET", "/api/users")).status).toBe(403);
-  const grab = await ben.json("PATCH", `/api/users/${benId}`, { sharedAstra: true });
+  const grab = await ben.json("PATCH", `/api/users/${benId}`, { keepAudio: true });
   expect(grab.status).toBe(403);
-  expect((await status(ben)).source).toBe("none");
   expect((await harness.request("/api/users")).status).toBe(401);
   expect((await harness.request("/api/astra")).status).toBe(401);
-  expect((await admin.json("PATCH", "/api/users/nobody", { sharedAstra: true })).status).toBe(404);
+  expect((await admin.json("PATCH", "/api/users/nobody", { keepAudio: true })).status).toBe(404);
   // Nothing else about a person can be changed here.
   const promote = await admin.json("PATCH", `/api/users/${benId}`, {
-    sharedAstra: true,
+    keepAudio: true,
     admin: true,
   });
   expect(promote.status).toBe(400);
+  // Nobody can be given the use of a key any more.
+  const lend = await admin.json("PATCH", `/api/users/${benId}`, { sharedAstra: true });
+  expect(lend.status).toBe(400);
 });
 
 test("each user sees only their own settings", async () => {
@@ -161,7 +144,7 @@ test("each user sees only their own settings", async () => {
   const ben = await harness.client("ben@example.com");
   await saveKey(ben);
   await ben.json("PATCH", "/api/astra", { capUsd: 2.5 });
-  expect(await status(anna)).toMatchObject({ source: "server", keyHint: null, capUsd: null });
+  expect(await status(anna)).toMatchObject({ source: "none", keyHint: null, capUsd: null });
   expect(await status(ben)).toMatchObject({ source: "own", keyHint: "WXYZ", capUsd: 2.5 });
   await ben.json("PATCH", "/api/astra", { capUsd: null });
   expect((await status(ben)).capUsd).toBeNull();

@@ -1,7 +1,6 @@
 import type { Logger } from "../log.ts";
 import { AstraError, type AstraErrorCode } from "./errors.ts";
 import type { Account, Ledger, Purpose, Reservation } from "./ledger.ts";
-import { audioTokens } from "./interpret/recording.ts";
 import type { AstraRequest, Attempt, OpenAiClient } from "./openai.ts";
 import {
   inputCost,
@@ -20,11 +19,7 @@ const MIN_CALL_MS = 5000;
 
 export const maxInputTokens = ({ messages, format }: AstraRequest): number =>
   Buffer.byteLength(JSON.stringify(format.schema)) +
-  messages.reduce(
-    (sum, { content, audio }) =>
-      sum + Buffer.byteLength(content) + (audio ? audioTokens(audio) : 0),
-    FRAMING_TOKENS,
-  );
+  messages.reduce((sum, { content }) => sum + Buffer.byteLength(content), FRAMING_TOKENS);
 
 /** The most one request can cost. */
 export const worstCost = (request: AstraRequest): Nanos =>
@@ -171,7 +166,6 @@ export class AstraSession {
     this.deps.log[attempt.ok ? "info" : "warn"]("astra call", {
       purpose: this.limits.purpose,
       model: request.model,
-      payer: this.account.payer,
       outcome: attempt.ok ? "answered" : attempt.code,
       detail: attempt.ok ? undefined : attempt.detail,
       inputTokens: typeof billed === "object" ? billed.inputTokens : undefined,

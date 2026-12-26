@@ -78,8 +78,6 @@ interface JobsDeps {
   >;
   now: () => number;
   log: Logger;
-  /** Whether the check of this person's songs can use the sound. */
-  wantsRecording: (ownerId: string) => boolean;
 }
 
 export class JobService {
@@ -136,7 +134,7 @@ export class JobService {
   }
 
   /** Hands the oldest waiting job to a worker, or returns null when there is nothing to do. */
-  lease(kinds: JobKind[], canRecord: boolean): Lease | null {
+  lease(kinds: JobKind[]): Lease | null {
     this.reclaimExpired();
     return writeTransaction(this.deps.db, (tx) => {
       for (;;) {
@@ -149,7 +147,7 @@ export class JobService {
           .limit(1)
           .get();
         if (!next) return null;
-        const lease = this.#start(tx, next.job, next.song, canRecord);
+        const lease = this.#start(tx, next.job, next.song);
         if (lease) return lease;
       }
     });
@@ -335,7 +333,7 @@ export class JobService {
   }
 
   /** Returns null, after failing the job, when it cannot be worked on with the current settings. */
-  #start(tx: Tx, row: JobRow, target: SongRow, canRecord: boolean): Lease | null {
+  #start(tx: Tx, row: JobRow, target: SongRow): Lease | null {
     const { config } = this.deps;
     const isRearrange = row.kind === "rearrange";
     if (!isRearrange && !target.sourceFile && !(target.youtubeId && config.ytdlpEnabled)) {
@@ -365,9 +363,6 @@ export class JobService {
       title: target.title,
       artist: target.artist,
       maxDurationMs: config.maxDurationMs,
-      ...(canRecord &&
-        row.kind === "analyze" &&
-        this.deps.wantsRecording(target.ownerId) && { wantsRecording: true }),
       source: isRearrange
         ? null
         : target.sourceFile || !target.youtubeId

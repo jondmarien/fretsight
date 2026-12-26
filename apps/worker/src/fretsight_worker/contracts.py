@@ -349,7 +349,6 @@ class Lease(BaseModel):
     title: str
     artist: str | None
     maxDurationMs: conint(ge=-9007199254740991, le=9007199254740991)
-    wantsRecording: bool | None = None
     source: Source | Source1 | None
     rearrange: Rearrange | None
 

@@ -14,7 +14,7 @@ Work on the branch `fix/first-run`. It already has a draft pull request.
 - **Astra was off** (no key), so all of this is the local models alone.
 
 ## Fixed since that run
-1. **Let-ring labels** are hidden on the song and share pages. The notes still ring, also in the Guitar Pro file.
+1. **Let-ring labels** are hidden on the song page. The notes still ring, also in the Guitar Pro file.
 2. **The chord diagram is whole.** The name takes the room the diagram leaves (`.now-name`), so no size has to be guessed per screen width.
 3. **Short chords in the chart** keep at least 14 px type. A bar that is too full gets a second line.
 4. **Chord names** have more room above the tab (`effectBandPaddingBottom`).
@@ -23,10 +23,12 @@ Work on the branch `fix/first-run`. It already has a draft pull request.
 ## Known: YouTube refuses downloads
 Checked on 2026-12-24 from Jon's home connection: every video is refused with "Sign in to confirm you're not a bot", not only this song. The newest `yt-dlp` (2026.12.12), IPv4 only, and the clients `ios_producer`, `tv_simply`, `android_vr` and `mweb` make no difference. The `yt-dlp` maintainers say that a PO token provider does not get past this check. The page asks for a file, and adding one works.
 
+**Downloads are off by default since 2026-12-26** (`YTDLP_ENABLED`), for legal reasons. The sign-in below stays for self-hosters, as Jon decided on that day. It does nothing while downloads are off, and must never be used on a public server.
+
 **Optional sign-in, asked for by Jon on 2026-12-24** after first deciding against it: `YTDLP_COOKIES_FROM_BROWSER=firefox`. Off by default, only after YouTube refused a normal try, never in Docker. It is for everybody on the server: Jon chose that over admin only. From Jon's connection YouTube refuses nearly every normal try, so expect nearly every link to use the account. Tested with a spare account. A sign-in is only readable once Firefox has saved it, so close Firefox after signing in. Keep these limits: Google can restrict the account, and `yt-dlp` reads every cookie of that Firefox profile.
 
 ## Lyrics
-From LRCLIB, looked up by the server (`apps/api/src/lyrics.ts`) only when someone turns them on, and never stored. Compared on 2026-12-24:
+**Off by default since 2026-12-26** (`LYRICS_ENABLED`), because LRCLIB gives no licence for the words. From LRCLIB, looked up by the server (`apps/api/src/lyrics.ts`) only when someone turns them on, and never stored. Compared on 2026-12-24:
 - **LRCLIB:** free, no key, synced by line. It has "backwoods", and its times are within 40 to 80 ms of the singing in Jon's recording.
 - **Musixmatch:** synced lyrics need a paid plan, which does not allow caching.
 - **Spotify:** no public lyrics API.
@@ -85,17 +87,17 @@ bun run test:e2e
 
 ## Known limits, accepted for now
 - The audio limit (`MAX_AUDIO_MB_PER_USER`, 1 GB) is checked before new audio comes in, so songs already on their way can end up a little over it. The admin has no limit.
-- One allowed user can use up the shared Astra budget.
+- The table `share` and the column `astra_settings.shared` are not used any more. The next migration can drop them.
 - Prompt injection through song titles is limited, not solved. The worst case is bad advice or a proposal the player must still accept.
 - In a native run the worker could read `.env` as the same user. Docker separates them.
 - Large jumps between neighbouring beats are not refused in coach proposals.
 
 ## Decisions Jon made
 - Non-commercial model weights are fine, because the app is free for good. Invite-only, self-hosted. **Windows is a must.**
-- **Since 2026-12-26: always free, tabs always private.** The rules are in [AGENTS.md](AGENTS.md). What still has to be built for them is in [the list](docs/legal/README.md#before-a-public-server-opens): among it yt-dlp and lyrics off by default, no recordings to OpenAI, no shared OpenAI budget, no share links.
-- **The coach is called Wren** since 2026-12-25. GPT-6.3 Astra (song check) and GPT-6.2 Sol (coach) are only the models behind it, chosen in [a test](docs/research/2026-12-25-models.md), and are named where people add a key. In the code, the database and `ASTRA_MONTHLY_BUDGET_USD` it is still `astra`: renaming those would lose settings and gain players nothing.
-- Astra is central. **Only the API holds keys.** Users add their own; the server's key serves only the admin and people the admin allows.
-- **The song check hears the recording** since 2026-12-25 ([test](docs/research/2026-12-25-audio.md)): a small gain on chords for about 6 cents a song. `ASTRA_SEND_AUDIO=false` turns it off. The coach reads only, because Sol takes no audio.
+- **Since 2026-12-26: always free, tabs always private.** The rules are in [AGENTS.md](AGENTS.md). What still has to be built for them is in [the list](docs/legal/README.md#before-a-public-server-opens). Done on that day: YouTube downloads and lyrics off by default, no recordings to OpenAI, no shared OpenAI key, no public links.
+- **The coach is called Wren** since 2026-12-25. GPT-6.3 Astra (song check) and GPT-6.2 Sol (coach) are only the models behind it, chosen in [a test](docs/research/2026-12-25-models.md), and are named where people add a key. In the code and the database it is still `astra`: renaming those would lose settings and gain players nothing.
+- Astra is central. **Only the API holds keys.** Everybody adds their own in Settings, the admin too. The server has none: an `OPENAI_API_KEY` that is left in `.env` does nothing.
+- **OpenAI never gets a recording.** For one day it did ([test](docs/research/2026-12-25-audio.md)): a small gain on chords for about 6 cents a song. Jon decided against it on 2026-12-26, and the code for it is gone.
 - README in the style of `ai-ugc-pipeline`, `cert-study`, `orca-discord-presence`. No em-dashes.
 
 ## Money

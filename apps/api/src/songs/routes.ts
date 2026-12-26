@@ -3,14 +3,13 @@ import {
   LyricsSchema,
   PatchSongSchema,
   RearrangeSongSchema,
-  ShareCreatedSchema,
   SongDetailSchema,
   SongSummarySchema,
 } from "@fretsight/schema";
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { Config } from "../config.ts";
-import { HttpError } from "../errors.ts";
+import { HttpError, notFound } from "../errors.ts";
 import type { Logger } from "../log.ts";
 import { fetchLyrics } from "../lyrics.ts";
 import { DEFAULT_TIMEOUTS, type MediaStore } from "../media/store.ts";
@@ -26,7 +25,6 @@ import {
   noContent,
 } from "../router.ts";
 import type { RateLimiter } from "../security.ts";
-import type { ShareService } from "../shares.ts";
 import { cleanText, extractVideoId, type FetchLike, fetchYouTubeInfo } from "../youtube.ts";
 import type { SongService } from "./service.ts";
 
@@ -109,24 +107,10 @@ const deleteRoute = createRoute({
   request: { params: IdParam },
   responses: noContent,
 });
-const shareRoute = createRoute({
-  method: "post",
-  path: "/{id}/share",
-  request: { params: IdParam },
-  responses: { 201: json(ShareCreatedSchema, "The link. Shown once."), ...errors },
-});
-const unshareRoute = createRoute({
-  method: "delete",
-  path: "/{id}/share",
-  request: { params: IdParam },
-  responses: noContent,
-});
-
 interface SongRoutesDeps {
   songs: SongService;
-  shares: ShareService;
   store: MediaStore;
-  config: Pick<Config, "maxUploadBytes">;
+  config: Pick<Config, "maxUploadBytes" | "lyricsEnabled">;
   fetcher: FetchLike;
   youtubeLimiter: RateLimiter;
   lyricsLimiter: RateLimiter;
@@ -136,7 +120,7 @@ interface SongRoutesDeps {
 
 /** Expects the signed-in user in `c.var.user`. */
 export function songRoutes(deps: SongRoutesDeps) {
-  const { songs, shares, store, config, fetcher, youtubeLimiter, lyricsLimiter, log } = deps;
+  const { songs, store, config, fetcher, youtubeLimiter, lyricsLimiter, log } = deps;
   const uploads = new Map<string, number>();
 
   /** Stores the request body. `accept` gets the number of files this user is already sending. */
@@ -165,6 +149,7 @@ export function songRoutes(deps: SongRoutesDeps) {
     .openapi(listRoute, (c) => c.json(songs.list(c.var.user.id), 200))
     .openapi(getRoute, (c) => c.json(songs.get(c.var.user.id, c.req.valid("param").id), 200))
     .openapi(lyricsRoute, async (c) => {
+      if (!config.lyricsEnabled) throw notFound();
       const song = songs.get(c.var.user.id, c.req.valid("param").id);
       lyricsLimiter.take(c.var.user.id);
       return c.json(await fetchLyrics(fetcher, song, log), 200);
@@ -204,11 +189,6 @@ export function songRoutes(deps: SongRoutesDeps) {
     .openapi(retryRoute, (c) => c.json(songs.retry(c.var.user.id, c.req.valid("param").id), 200))
     .openapi(deleteRoute, async (c) => {
       await songs.delete(c.var.user.id, c.req.valid("param").id);
-      return c.body(null, 204);
-    })
-    .openapi(shareRoute, (c) => c.json(shares.create(c.var.user.id, c.req.valid("param").id), 201))
-    .openapi(unshareRoute, (c) => {
-      shares.revoke(c.var.user.id, c.req.valid("param").id);
       return c.body(null, 204);
     });
 }

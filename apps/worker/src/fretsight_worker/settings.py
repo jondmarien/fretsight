@@ -36,7 +36,8 @@ class Settings(BaseSettings):
     """`basic_pitch` finds fewer of the right notes, but is much faster without a graphics card."""
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
 
-    ytdlp_enabled: bool = True
+    ytdlp_enabled: bool = False
+    """YouTube's terms do not allow downloads."""
     ytdlp_cookies_from_browser: (
         Annotated[str, StringConstraints(pattern=r"^firefox(:.+)?$")] | None
     ) = None

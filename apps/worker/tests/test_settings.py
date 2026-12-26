@@ -15,7 +15,7 @@ def token(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_defaults_match_the_design() -> None:
     settings = load_settings()
     assert settings.pipeline == "real"
-    assert settings.ytdlp_enabled
+    assert not settings.ytdlp_enabled
     assert (settings.separator, settings.beat_tracker) == ("demucs", "beat_this")
     assert settings.chord_detector == "lv_chordia"
     assert settings.note_transcriber == "guitar_gaps"
@@ -24,12 +24,12 @@ def test_defaults_match_the_design() -> None:
 
 def test_reads_the_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("API_URL", "https://songs.example/base")
-    monkeypatch.setenv("YTDLP_ENABLED", "false")
+    monkeypatch.setenv("YTDLP_ENABLED", "true")
     monkeypatch.setenv("WORK_DIR", str(tmp_path))
     monkeypatch.setenv("PIPELINE", "")  # Compose passes unset variables as empty strings
     settings = load_settings()
     assert str(settings.api_url) == "https://songs.example/base"
-    assert not settings.ytdlp_enabled
+    assert settings.ytdlp_enabled
     assert settings.work_dir == tmp_path
     assert settings.pipeline == "real"
 

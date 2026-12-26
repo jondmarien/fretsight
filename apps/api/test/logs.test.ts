@@ -8,11 +8,9 @@ import { createHarness, demoSong, PASSWORD, readySong } from "./harness.ts";
 test("nothing secret or personal is logged over the life of a song", async () => {
   await using harness = await createHarness();
   const { owner, id } = await readySong(harness, "private.person@example.com");
-  const shared = await owner.send("POST", `/api/songs/${id}/share`);
-  const { token } = (await shared.json()) as { token: string };
-  await harness.request(`/api/shared/${token}`);
+  const token = newToken();
   await harness.request(`/s/${token}`);
-  await harness.request(`/api/shared/${token}x`);
+  await owner.send("GET", `/api/songs/${id}/lyrics?token=${token}`);
   await harness.request(`/api/nope/${token}?code=${token}`);
   const invite = await owner.send("POST", "/api/invites");
   const { code } = (await invite.json()) as { code: string };
@@ -28,7 +26,7 @@ test("nothing secret or personal is logged over the life of a song", async () =>
 
   const log = harness.logs.join("\n");
   expect(harness.logs.length).toBeGreaterThan(10);
-  expect(log).toContain('"route":"/api/shared/:token"');
+  expect(log).toContain('"route":"/api/songs/:id/lyrics"');
   const sessionToken = owner.cookie.split("=")[1]?.split(".")[0] ?? "";
   expect(sessionToken.length).toBeGreaterThan(20);
   for (const secret of [
@@ -90,7 +88,7 @@ test("a failed query is described without its values", () => {
 test("an unexpected error reaches the client as a bare code", async () => {
   await using harness = await createHarness();
   const { owner, id } = await readySong(harness);
-  harness.db.run(sql`DROP TABLE share`);
+  harness.db.run(sql`DROP TABLE track`);
   const response = await owner.send("GET", `/api/songs/${id}`);
   expect(response.status).toBe(500);
   expect(await response.json()).toEqual({

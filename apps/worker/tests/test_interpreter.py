@@ -57,10 +57,8 @@ def job(api: tuple[FakeApi, str]) -> JobState:
 def ask(api: tuple[FakeApi, str], job: JobState) -> Iterator[Ask]:
     client = ApiClient(api[1], TOKEN, "tester", sleep=lambda _: None)
 
-    def interpret(
-        check: Callable[[], None] = lambda: None, recording: bytes | None = None
-    ) -> Interpretation | None:
-        return ApiInterpreter(client, job.lease, check).interpret(evidence(), recording)
+    def interpret(check: Callable[[], None] = lambda: None) -> Interpretation | None:
+        return ApiInterpreter(client, job.lease, check).interpret(evidence())
 
     yield interpret
     client.close()
@@ -112,22 +110,7 @@ def test_the_api_gets_the_evidence_and_its_answer_comes_back(ask: Ask, job: JobS
     assert answer
     assert answer.model_dump() == ANSWER
     assert job.evidence == [evidence()]
-    assert job.recordings == [None]
-
-
-def test_the_recording_travels_with_the_evidence(ask: Ask, job: JobState) -> None:
-    job.interpretation = json.dumps(ANSWER).encode()
-    recording = bytes(range(256)) * 40
-    assert ask(recording=recording)
-    assert job.evidence == [evidence()]
-    assert job.recordings == [recording]
-
-
-def test_a_recording_that_is_too_large_does_not_cost_the_check(ask: Ask, job: JobState) -> None:
-    job.interpretation = json.dumps(ANSWER).encode()
-    job.refuse_recording = True
-    assert ask(recording=b"\0" * 64)
-    assert job.recordings == [None]
+    assert job.interpret_types == ["application/json"]
 
 
 @pytest.mark.parametrize(

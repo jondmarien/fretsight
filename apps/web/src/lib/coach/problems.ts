@@ -10,23 +10,13 @@ export interface AstraProblem {
   next: "ask-again" | "settings" | null;
 }
 
-type Payer = Pick<AstraStatus, "source" | "capUsd"> | undefined;
+type Payer = Pick<AstraStatus, "capUsd"> | undefined;
 export type KeyProblem = NonNullable<AstraStatus["problem"]>;
 
 const NEXT_MONTH = "It starts again on the 1st.";
 
-/** Words for a key that cannot be used. The way out depends on whose key it is. */
+/** Words for a key that cannot be used, and the way out. */
 export function keyProblem(problem: KeyProblem, payer: Payer): AstraProblem {
-  if (payer?.source === "server") {
-    const messages: Record<KeyProblem, string> = {
-      key_rejected:
-        "OpenAI did not accept this server's key. Tell the person who runs it, or use a key of your own.",
-      no_credit:
-        "This server's OpenAI account is out of credit. Tell the person who runs it, or use a key of your own.",
-      over_cap: `This server's budget for Wren is used up for this month. ${NEXT_MONTH} A key of your own works right away.`,
-    };
-    return { message: messages[problem], next: "settings" };
-  }
   const cap = payer?.capUsd ? ` of ${formatUsd(payer.capUsd)}` : "";
   const messages: Record<KeyProblem, string> = {
     key_rejected: "OpenAI did not accept your key. It may have been deleted. Replace it to go on.",

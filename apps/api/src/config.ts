@@ -14,26 +14,18 @@ const count = (fallback: number, max: number) =>
 const flag = (fallback: boolean) => optional(z.stringbool().default(fallback));
 const secret = z.string().min(32, "must be at least 32 characters");
 
-/** Sent as a header. A stray space or line break would fail there, in an error that quotes the key. */
-const apiKey = z
-  .string()
-  .trim()
-  .regex(/^[\x21-\x7e]+$/, "must be one line without spaces");
-
 const EnvSchema = z.object({
   DATA_DIR: optional(z.string().default(DEFAULT_DATA_DIR)),
   PUBLIC_URL: optional(z.url({ protocol: /^https?$/ }).optional()),
   AUTH_SECRET: secret,
   WORKER_TOKEN: secret,
   SECRETS_KEY: secret,
-  OPENAI_API_KEY: optional(apiKey.optional()),
-  ASTRA_MONTHLY_BUDGET_USD: optional(z.coerce.number().min(0).max(10_000).default(5)),
-  ASTRA_SEND_AUDIO: flag(true),
   HOST: optional(z.string().default("127.0.0.1")),
   PORT: optional(z.coerce.number().int().min(1).max(65_535).default(3000)),
   WEB_DIST: optional(z.string().optional()),
   TRUST_PROXY: flag(false),
-  YTDLP_ENABLED: flag(true),
+  YTDLP_ENABLED: flag(false),
+  LYRICS_ENABLED: flag(false),
   MAX_UPLOAD_MB: count(200, 4096),
   MAX_DURATION_MIN: count(15, 180),
   MEDIA_TTL_HOURS: count(168, 24 * 365),
@@ -49,18 +41,15 @@ export interface Config {
   workerToken: string;
   /** Encrypts the API keys people save. Changing it makes every saved key unreadable. */
   secretsKey: string;
-  /** Pays for the admin and for the users the admin allows. */
-  openaiApiKey: string | null;
-  /** For the server's key, across everyone, per calendar month. */
-  astraMonthlyBudgetUsd: number;
-  /** Lets the song check hear the recording. Off = it only gets notes and chords. */
-  astraSendAudio: boolean;
   host: string;
   port: number;
   webDist: string | null;
   /** Take the client address from the last `X-Forwarded-For` entry. Only behind a reverse proxy. */
   trustProxy: boolean;
+  /** Off unless switched on: YouTube's terms do not allow downloads. */
   ytdlpEnabled: boolean;
+  /** Off unless switched on: the collection they come from gives no licence for them. */
+  lyricsEnabled: boolean;
   maxUploadBytes: number;
   maxDurationMs: number;
   mediaTtlHours: number;
@@ -100,25 +89,18 @@ export function loadConfig(env: Env): Config {
     authSecret: values.AUTH_SECRET,
     workerToken: values.WORKER_TOKEN,
     secretsKey: values.SECRETS_KEY,
-    openaiApiKey: values.OPENAI_API_KEY ?? null,
-    astraMonthlyBudgetUsd: values.ASTRA_MONTHLY_BUDGET_USD,
-    astraSendAudio: values.ASTRA_SEND_AUDIO,
     host: values.HOST,
     port: values.PORT,
     webDist: values.WEB_DIST ? resolve(values.WEB_DIST) : null,
     trustProxy: values.TRUST_PROXY,
     ytdlpEnabled: values.YTDLP_ENABLED,
+    lyricsEnabled: values.LYRICS_ENABLED,
     maxUploadBytes: values.MAX_UPLOAD_MB * MIB,
     maxDurationMs: values.MAX_DURATION_MIN * 60_000,
     mediaTtlHours: values.MEDIA_TTL_HOURS,
     maxAudioBytes: values.MAX_AUDIO_MB_PER_USER * MIB,
     maxActiveJobsPerUser: values.MAX_ACTIVE_JOBS_PER_USER,
   };
-}
-
-/** For scripts that need the server's OpenAI key and nothing else. */
-export function apiKeyFrom(env: Env): string | null {
-  return parse(EnvSchema.pick({ OPENAI_API_KEY: true }), env).OPENAI_API_KEY ?? null;
 }
 
 /** For the command line, which needs the database but none of the secrets. */

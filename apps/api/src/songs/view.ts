@@ -46,18 +46,12 @@ export function songSummary(row: Omit<SongRow, "analysis">, jobs: JobRow[]): Son
   };
 }
 
-export const songDetail = (
-  row: SongRow,
-  jobs: JobRow[],
-  tracks: TrackRow[],
-  shared: boolean,
-): SongDetail => ({
+export const songDetail = (row: SongRow, jobs: JobRow[], tracks: TrackRow[]): SongDetail => ({
   ...songSummary(row, jobs),
   revision: row.revision,
   analysis: row.analysis,
   tracks: tracks.map(trackView),
   mediaExpiresAt: row.mediaExpiresAt,
   audioRemoved: row.audioRemoved,
-  shared,
   astra: row.astra,
 });

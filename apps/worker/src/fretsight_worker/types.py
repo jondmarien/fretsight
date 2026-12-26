@@ -121,9 +121,7 @@ class Interpreter(Protocol):
     name: str
     version: str
 
-    def interpret(
-        self, evidence: InterpretRequest, recording: bytes | None
-    ) -> Interpretation | None:
+    def interpret(self, evidence: InterpretRequest) -> Interpretation | None:
         """None = not available. The caller then uses the confidence filter instead."""
         ...
 

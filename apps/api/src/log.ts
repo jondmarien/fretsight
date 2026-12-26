@@ -4,7 +4,7 @@ type Fields = Record<string, string | number | boolean | null | undefined>;
 export type Logger = Record<Level, (message: string, fields?: Fields) => void>;
 
 /**
- * Session, share, invite and lease tokens and all hashes are unbroken runs of 32 or more characters.
+ * Session, invite and lease tokens and all hashes are unbroken runs of 32 or more characters.
  * Nothing we log on purpose looks like that, except our own ids, which are UUIDs and not secret.
  */
 const LONG_TOKEN = /[A-Za-z0-9_\-+/=%.]{32,}/g;

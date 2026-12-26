@@ -9,11 +9,9 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?run bun scripts/setup.ts or fill in .env}
       WORKER_TOKEN: ${WORKER_TOKEN:?run bun scripts/setup.ts or fill in .env}
       SECRETS_KEY: ${SECRETS_KEY:?run bun scripts/setup.ts or fill in .env}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      ASTRA_MONTHLY_BUDGET_USD: ${ASTRA_MONTHLY_BUDGET_USD:-5}
-      ASTRA_SEND_AUDIO: ${ASTRA_SEND_AUDIO:-true}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${PORT:-8787}}
-      YTDLP_ENABLED: ${YTDLP_ENABLED:-true}
+      YTDLP_ENABLED: ${YTDLP_ENABLED:-false}
+      LYRICS_ENABLED: ${LYRICS_ENABLED:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-200}
       MAX_DURATION_MIN: ${MAX_DURATION_MIN:-15}
@@ -34,7 +32,7 @@ services:
     environment:
       API_URL: http://app:8787
       WORKER_TOKEN: ${WORKER_TOKEN:?run bun scripts/setup.ts or fill in .env}
-      YTDLP_ENABLED: ${YTDLP_ENABLED:-true}
+      YTDLP_ENABLED: ${YTDLP_ENABLED:-false}
       PIPELINE: ${PIPELINE:-real}
       NOTE_TRANSCRIBER: ${NOTE_TRANSCRIBER:-guitar_gaps}
     volumes: ["models:/models"]

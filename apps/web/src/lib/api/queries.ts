@@ -1,5 +1,5 @@
 import type { SongDetail, SongSummary } from "@fretsight/schema";
-import { keepPreviousData, queryOptions, replaceEqualDeep } from "@tanstack/react-query";
+import { queryOptions, replaceEqualDeep } from "@tanstack/react-query";
 import { api } from "./client.ts";
 import { RequestError } from "./errors.ts";
 
@@ -72,14 +72,6 @@ export const astraQuery = queryOptions({
 export const usersQuery = queryOptions({ queryKey: ["users"], queryFn: () => api.users() });
 /** Only the admin may ask for this. */
 export const storageQuery = queryOptions({ queryKey: ["storage"], queryFn: () => api.storage() });
-
-export const sharedQuery = (token: string) =>
-  queryOptions({
-    queryKey: ["shared", token],
-    queryFn: () => api.shared(token),
-    staleTime: 60_000,
-    placeholderData: keepPreviousData,
-  });
 
 /** Asking again does not change these answers. */
 const FINAL = new Set([

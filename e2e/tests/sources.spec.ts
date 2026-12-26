@@ -1,4 +1,3 @@
-import type { Page } from "@playwright/test";
 import { expect, scoreReady, test, upload } from "../helpers.ts";
 
 test("records from the microphone", async ({ player: page }) => {
@@ -29,32 +28,3 @@ test("rejects links that are not YouTube videos", async ({ player: page }) => {
     await expect(page).toHaveURL(/\/new/);
   }
 });
-
-/** What the server says about the key that pays and about sound. No OpenAI key is needed. */
-async function astraStatus(page: Page, source: string, sendsAudio: boolean): Promise<void> {
-  const json = { source, keyHint: null, spentUsd: 0, capUsd: null, problem: null, sendsAudio };
-  await page.route(/\/api\/astra$/, (route) => route.fulfill({ json }));
-}
-
-for (const source of ["own", "server"])
-  test(`says that recordings go to OpenAI (${source} key)`, async ({ player: page }) => {
-    await astraStatus(page, source, true);
-    await page.goto("/new");
-    const notice = page.getByTestId("recording-notice");
-    await expect(notice).toContainText("its recording goes to OpenAI");
-    await notice.getByRole("link").click();
-    await expect(page.getByRole("heading", { name: "Before you add a key" })).toBeInViewport();
-  });
-
-for (const [why, source, sendsAudio] of [
-  ["there is no key", "none", true],
-  ["the server keeps recordings to itself", "own", false],
-] as const)
-  test(`says nothing about OpenAI when ${why}`, async ({ player: page }) => {
-    await astraStatus(page, source, sendsAudio);
-    const answered = page.waitForResponse(/\/api\/astra$/);
-    await page.goto("/new");
-    await answered;
-    await expect(page.getByTestId("youtube-url")).toBeVisible();
-    await expect(page.getByTestId("recording-notice")).toHaveCount(0);
-  });

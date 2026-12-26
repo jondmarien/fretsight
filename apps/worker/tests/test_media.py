@@ -9,8 +9,6 @@ import numpy as np
 import pytest
 
 from fretsight_worker.media import (
-    MAX_RECORDING_MS,
-    RECORDING_RATE,
     Media,
     MediaToolMissing,
     is_silent,
@@ -18,7 +16,7 @@ from fretsight_worker.media import (
     write_wav,
 )
 from fretsight_worker.settings import Settings
-from fretsight_worker.types import SAMPLE_RATE, Audio, StageError
+from fretsight_worker.types import SAMPLE_RATE, StageError
 
 MAX_MS = 10_000
 
@@ -182,20 +180,3 @@ def test_tool_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(MediaToolMissing, match="not installed"):
         Media.from_settings(Settings(worker_token="t" * 32))
-
-
-def test_a_recording_is_bare_mono_samples(media: Media, tone_wav: Path, tmp_path: Path) -> None:
-    data = media.recording(Audio(tone_wav, 2000), tmp_path / "recording.pcm", ignore)
-    assert data
-    samples = np.frombuffer(data, dtype="<i2") / 32768
-    assert len(samples) == 2 * RECORDING_RATE
-    spectrum = np.abs(np.fft.rfft(samples))
-    assert np.argmax(spectrum) / 2 == 220
-    assert np.abs(samples).max() == pytest.approx(0.3, abs=0.02)
-
-
-def test_a_song_too_long_for_astra_has_no_recording(
-    media: Media, tone_wav: Path, tmp_path: Path
-) -> None:
-    audio = Audio(tone_wav, MAX_RECORDING_MS + 1)
-    assert media.recording(audio, tmp_path / "recording.pcm", ignore) is None

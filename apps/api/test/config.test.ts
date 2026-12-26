@@ -20,7 +20,8 @@ const failure = (env: Record<string, string>): string => {
 test("the three secrets are enough to start, with the documented defaults", () => {
   expect(loadConfig(SECRETS)).toMatchObject({
     publicOrigin: "http://localhost:3000",
-    ytdlpEnabled: true,
+    ytdlpEnabled: false,
+    lyricsEnabled: false,
     maxUploadBytes: 200 * 1024 * 1024,
     maxDurationMs: 15 * 60_000,
     mediaTtlHours: 168,
@@ -33,7 +34,7 @@ test("the three secrets are enough to start, with the documented defaults", () =
 
 test("empty variables count as missing", () => {
   const config = loadConfig({ ...SECRETS, PORT: "", YTDLP_ENABLED: "", WEB_DIST: "" });
-  expect(config).toMatchObject({ port: 3000, ytdlpEnabled: true, webDist: null });
+  expect(config).toMatchObject({ port: 3000, ytdlpEnabled: false, webDist: null });
 });
 
 test("PUBLIC_URL is reduced to its origin", () => {
@@ -41,15 +42,13 @@ test("PUBLIC_URL is reduced to its origin", () => {
   expect(loadConfig(env).publicOrigin).toBe("https://songs.example.com");
 });
 
-test.each(["false", "0", "no", "off"])("YTDLP_ENABLED=%s turns yt-dlp off", (value) => {
-  expect(loadConfig({ ...SECRETS, YTDLP_ENABLED: value }).ytdlpEnabled).toBe(false);
-});
-
-test("the recording goes to Astra unless that is turned off", () => {
-  expect(loadConfig(SECRETS).astraSendAudio).toBe(true);
-  expect(loadConfig({ ...SECRETS, ASTRA_SEND_AUDIO: "" }).astraSendAudio).toBe(true);
-  expect(loadConfig({ ...SECRETS, ASTRA_SEND_AUDIO: "false" }).astraSendAudio).toBe(false);
-});
+test.each(["true", "1", "yes", "on"])(
+  "YouTube downloads and lyrics are off until %s switches them on",
+  (value) => {
+    const env = { ...SECRETS, YTDLP_ENABLED: value, LYRICS_ENABLED: value };
+    expect(loadConfig(env)).toMatchObject({ ytdlpEnabled: true, lyricsEnabled: true });
+  },
+);
 
 test("bad settings are named without repeating their values", () => {
   const message = failure({ AUTH_SECRET: "hunter2-short", PORT: "seventy", PUBLIC_URL: "ftp://x" });
@@ -87,19 +86,7 @@ test("the key for saved API keys is a secret of its own", () => {
     expect(failure({ ...SECRETS, SECRETS_KEY: other })).toContain("SECRETS_KEY: must differ");
 });
 
-test("Astra's settings are optional, and a broken key is refused without being repeated", () => {
-  expect(loadConfig({ ...SECRETS, OPENAI_API_KEY: "" })).toMatchObject({
-    openaiApiKey: null,
-    astraMonthlyBudgetUsd: 5,
-  });
-  const env = { ...SECRETS, OPENAI_API_KEY: " sk-abc\n", ASTRA_MONTHLY_BUDGET_USD: "0.5" };
-  expect(loadConfig(env)).toMatchObject({ openaiApiKey: "sk-abc", astraMonthlyBudgetUsd: 0.5 });
-  const message = failure({
-    ...SECRETS,
-    OPENAI_API_KEY: "sk-abc def",
-    ASTRA_MONTHLY_BUDGET_USD: "-1",
-  });
-  expect(message).toContain("OPENAI_API_KEY");
-  expect(message).toContain("ASTRA_MONTHLY_BUDGET_USD");
-  expect(message).not.toContain("sk-abc");
+test("the server takes no OpenAI key of its own, and a leftover one does not end up in the settings", () => {
+  const config = loadConfig({ ...SECRETS, OPENAI_API_KEY: "sk-left-over" });
+  expect(JSON.stringify(config)).not.toContain("sk-left-over");
 });
