@@ -17,7 +17,7 @@ import {
   runAstra,
   worstCost,
 } from "../session.ts";
-import { ownAiRequest } from "./own-ai.ts";
+import { ownAiRequest, strayBars } from "./own-ai.ts";
 import { coachRequest, correctionText } from "./prompt.ts";
 import { buildProposal, type CoachAnswer, readCoachReply } from "./proposal.ts";
 import type { BarRange } from "./song-text.ts";
@@ -67,8 +67,8 @@ interface Answerer {
   again: (reply: Written, problems: string[]) => Promise<Written | null>;
   /** Bars that a proposal may touch. */
   allowed: BarRange;
-  /** Says so in the answer when a model wrote bars that change nothing. */
-  admitsNoChange: boolean;
+  /** Models of OpenAI passed our tests. All others are watched more closely. */
+  ownAi: boolean;
 }
 
 export class Coach {
@@ -124,7 +124,7 @@ export class Coach {
         first: () => session.ask(first),
         again: (reply, problems) => correct(session, first, reply, problems),
         allowed: shown,
-        admitsNoChange: false,
+        ownAi: false,
       }),
     );
     this.deps.accounts.note(account, outcome.ok ? null : outcome.code);
@@ -152,7 +152,7 @@ export class Coach {
             ? session.ask(first, { text, feedback: correctionText(problems) })
             : null,
         allowed: shown,
-        admitsNoChange: true,
+        ownAi: true,
       }),
     );
   }
@@ -172,17 +172,20 @@ export class Coach {
 
   async #converse(
     { song, request: { arrangement, revision } }: Question,
-    { first, again, allowed, admitsNoChange }: Answerer,
+    { first, again, allowed, ownAi }: Answerer,
   ): Promise<Draft> {
     const { applyEdits, log } = this.deps;
     const check = (answer: CoachAnswer) => {
       const idPrefix = `astra-${crypto.randomUUID().slice(0, 13)}`;
-      return buildProposal(answer, { song, arrangement, allowed, applyEdits, idPrefix });
+      const scope = { song, arrangement, allowed, applyEdits, idPrefix };
+      const { edits, problems } = buildProposal(answer, scope);
+      const stray = ownAi && problems.length === 0 ? strayBars(edits, song, arrangement) : [];
+      return { edits, problems: [...problems, ...stray] };
     };
     const finish = (answer: CoachAnswer, { edits }: ReturnType<typeof check>): Draft => {
       const wroteMusic = answer.bars.length + answer.chords.length > 0;
       const text =
-        edits.length === 0 && wroteMusic && admitsNoChange
+        edits.length === 0 && wroteMusic && ownAi
           ? textWith(answer, NOTHING_CHANGED)
           : textOf(answer, MAX_TEXT);
       return {

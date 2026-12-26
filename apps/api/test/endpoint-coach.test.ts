@@ -93,6 +93,21 @@ describe("the coach with an own AI", () => {
     expect(reply.text).toContain("did not pass the app's checks");
   });
 
+  test("notes from another chord are sent back, because small models copy the example", async () => {
+    // Bar 3 is an E, which is a D shape above the capo. These are the notes of a G shape.
+    const other = { bar: 3, beats: ["0+4 6:3p 1:3a", "4+4 3:0i", "8+4 4:0p 2:0m", "12+4 3:0i"] };
+    const right = { bar: 3, beats: ["0+4 4:0p 1:2a", "4+4 3:2i", "8+8 4:0p 2:3m"] };
+    ai.next(completion(coaching({ bars: [other] })), completion(coaching({ bars: [right] })));
+    expect((await parsed(await ask())).proposal).not.toBeNull();
+    expect(ai.sent[1]?.body.messages[1]?.content).toContain(
+      "Bar 3: most of these notes do not belong to its chord, E",
+    );
+    // With the chord changed as well, they are what was asked for.
+    ai.next(completion(coaching({ bars: [other], chords: [{ bar: 3, start: 0, symbol: "A" }] })));
+    expect((await parsed(await ask())).proposal?.edits).toHaveLength(2);
+    expect(ai.sent).toHaveLength(3);
+  });
+
   test("a claim to have changed something is put right when nothing changed", async () => {
     const same = ownBars(demoSong(), 1);
     ai.next(completion(coaching({ text: "I made it easier.", bars: [same] })));
