@@ -16,8 +16,21 @@ interface Package {
   folder: string;
 }
 
+/**
+ * Packages that forgot to include the text of their licence. Look at the package itself before adding
+ * one here: this says that somebody has checked which licence it has.
+ */
+const FORGOTTEN: Record<string, string> = { "drizzle-orm": "Apache-2.0" };
+
 /** Everything that is not a package: models are downloaded by the worker, the rest is in the web app. */
-const CREDITS = `Models
+const CREDITS = `This list
+---------
+It covers the web app and its server. The worker, which works out the songs, is a program of its own
+that never reaches a browser. Its Python packages are listed in apps/worker/uv.lock and are installed
+with their own licences. Whoever passes on a finished image of the worker passes on those too, and
+some of them (ffmpeg, for one) ask for more than a notice.
+
+Models
 ------
 The worker downloads these when it first runs. They are not part of this repository, and some may
 only be used for things that are not commercial.
@@ -65,6 +78,17 @@ function readPackage(folder: string): Package {
   };
 }
 
+const readText = (path: string): string =>
+  readFileSync(path, "utf8").replace(/\r\n?/g, "\n").trim();
+
+/** Our own licence asks that everybody who gets a part of the app gets this too. */
+function ownNotice(): string {
+  const licence = readText(join(ROOT, "LICENSE"));
+  const notice = /^Required Notice: .+$/m.exec(licence)?.[0];
+  if (!notice) throw new Error("LICENSE has no Required Notice.");
+  return `This app\n--------\nPolyForm Noncommercial License 1.0.0\nhttps://polyformproject.org/licenses/noncommercial/1.0.0\n${notice}`;
+}
+
 /** Looks for a package the way an import does. */
 function find(name: string, from: string): string | null {
   for (let folder = from; ; folder = dirname(folder)) {
@@ -96,13 +120,16 @@ export function shippedPackages(): Package[] {
   );
 }
 
-function licenceText({ folder }: Package): string {
+function licenceText({ name, licence, folder }: Package): string {
   const files = readdirSync(folder)
     .filter((file) => /^(licen[cs]e|copying|notice)/i.test(file))
     .sort();
-  return files
-    .map((file) => readFileSync(join(folder, file), "utf8").replace(/\r\n?/g, "\n").trim())
-    .join("\n\n");
+  if (files.length === 0) {
+    if (FORGOTTEN[name] !== licence)
+      throw new Error(`${name} has no licence text. Check it, then add it to FORGOTTEN.`);
+    return readText(join(import.meta.dir, "licences", `${licence}.txt`));
+  }
+  return files.map((file) => readText(join(folder, file))).join("\n\n");
 }
 
 export function notices(): string {
@@ -110,7 +137,7 @@ export function notices(): string {
   /** Many packages have exactly the same text, which is then there once. */
   const byText = new Map<string, string[]>();
   for (const entry of packages) {
-    const text = licenceText(entry) || `${entry.licence}. The package has no licence file.`;
+    const text = licenceText(entry);
     const title = `${entry.name} ${entry.version} (${entry.licence})`;
     byText.set(text, [...(byText.get(text) ?? []), title]);
   }
@@ -119,7 +146,8 @@ export function notices(): string {
     ([text, titles]) => `${line}\n${titles.join("\n")}\n${line}\n\n${text}`,
   );
   return [
-    "Third-party notices",
+    "Notices",
+    ownNotice(),
     "This app is built with the work of others. Their licences follow. This file is made by scripts/notices.ts.",
     CREDITS,
     ...texts,

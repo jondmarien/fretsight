@@ -16,6 +16,20 @@ test("the notices are up to date (bun run gen:notices)", () => {
   expect(file === notices()).toBe(true);
 });
 
+test("the file has our own licence, and a full text for a package that forgot its own", () => {
+  const file = read(NOTICES_FILE);
+  const notice = /^Required Notice: .+$/m.exec(read(join(ROOT, "LICENSE")))?.[0] ?? "missing";
+  expect(file).toContain(notice);
+  expect(file).toContain("https://polyformproject.org/licenses/noncommercial/1.0.0");
+  const drizzle = file.slice(file.search(/^drizzle-orm /m));
+  expect(drizzle.slice(0, 1000)).toContain("TERMS AND CONDITIONS FOR USE, REPRODUCTION");
+});
+
+test("both Docker images have our licence", () => {
+  for (const name of ["app", "worker"])
+    expect(read(join(ROOT, "docker", `${name}.Dockerfile`))).toMatch(/^COPY .*\bLICENSE\b/m);
+});
+
 test("nothing that ships has a licence we have not looked at", () => {
   const known = /^\(?(MIT|ISC|0BSD|BSD-[23]-Clause|Apache-2\.0|MPL-2\.0|OFL-1\.1|Unlicense)\b/;
   const others = shippedPackages().filter(({ licence }) => !known.test(licence));
