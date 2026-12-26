@@ -130,12 +130,14 @@ describe("Astra", () => {
     const url = "http://localhost:11434/v1";
     await api.saveEndpoint({ url, model: "m", checkSongs: false, key: "secret" });
     await api.chooseProvider("openai");
+    await api.deleteEndpointKey();
     await api.deleteEndpoint();
     const tested = answering(200, { models: ["m"], problem: null, contextTokens: 8192 });
     expect((await tested.api.testEndpoint({ url, model: "m" })).models).toEqual(["m"]);
     expect([...calls, ...tested.calls].map((call) => `${call.init.method} ${call.url}`)).toEqual([
       "PUT /api/astra/endpoint",
       "PUT /api/astra/provider",
+      "DELETE /api/astra/endpoint/key",
       "DELETE /api/astra/endpoint",
       "POST /api/astra/endpoint/test",
     ]);

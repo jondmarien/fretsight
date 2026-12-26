@@ -221,6 +221,22 @@ describe("the coach with an own AI", () => {
     expect(await errorCode(response)).toBe(code);
   });
 
+  test("a bar without its beats is no silence", async () => {
+    ai.next(completion(coaching({ bars: [{ bar: 2 }] })));
+    expect(await errorCode(await ask())).toBe("astra_failed");
+    ai.next(completion(coaching({ bars: [{ bar: 2, beats: [] }] })));
+    expect((await parsed(await ask())).proposal).not.toBeNull();
+  });
+
+  test("settings that change while we look for the server keep the song here", async () => {
+    ai.models = async () => {
+      await connect({ url: "http://other:1/v1" });
+      return Response.json({ data: [] });
+    };
+    expect(await errorCode(await ask())).toBe("astra_unavailable");
+    expect(ai.sent).toEqual([]);
+  });
+
   test("a changed address ends the conversation with the old one", async () => {
     ai.next(async () => {
       await connect({ url: "http://other:1/v1" });
@@ -271,6 +287,26 @@ test("stopping ends the question at once, so that the next one can start", async
 describe("what a small model is asked", () => {
   const ownRequest = (changes: Partial<CoachRequest> = {}, song = demoSong()) =>
     ownAiRequest(song, question(changes)).request;
+
+  test("may write every chord name that the app knows", () => {
+    const { request } = ownAiRequest(demoSong(), question());
+    const pattern = /"symbol":\{"type":"string","pattern":"(.*?)"\}/.exec(
+      JSON.stringify(request.format.schema),
+    )?.[1];
+    const symbol = new RegExp(JSON.parse(`"${pattern}"`) as string);
+    for (const name of [
+      "N.C.",
+      "A",
+      "Bb",
+      "F#m7/C#",
+      "B\u00f87",
+      "C\u00b07",
+      "C7(b9,#11)",
+      "Dm7b5",
+    ])
+      expect(symbol.test(name)).toBe(true);
+    for (const name of ["A@0", "H", "rest", "A B"]) expect(symbol.test(name)).toBe(false);
+  });
 
   test("holds the bars and chords to what there is", () => {
     const { properties } = ownRequest().format.schema as {
@@ -344,6 +380,30 @@ describe("what a small model is asked", () => {
       // Enough is left to work with.
       expect(shown.end).toBeGreaterThanOrEqual(6);
       expect(request.maxOutputTokens).toBeGreaterThan(2700);
+    });
+
+    test("a very long song full of chords, with one bar selected", () => {
+      const long = busySong(480);
+      const chords = long.bars.flatMap(({ index }) =>
+        ["F#m7b5", "B7b9#11", "Emaj7#11", "C#m7/G#"].map((symbol, i) => ({
+          id: `c-${index}-${i}`,
+          bar: index,
+          tick: i * 960,
+          durationTicks: 960,
+          symbol,
+          confidence: 1,
+          shape: null,
+          edited: false,
+        })),
+      );
+      const { request, shown } = ownAiRequest(
+        { ...long, chords },
+        question({ range: { startBar: 200, endBar: 201 } }),
+      );
+      expect(roomLeft(chatRequest(request))).toBeGreaterThanOrEqual(0);
+      expect(shown).toEqual({ start: 200, end: 201 });
+      // What is played around the bar is still there.
+      expect(request.messages[1]?.content).toContain("F#m7b5 B7b9#11 Emaj7#11 C#m7/G# | F#m7b5");
     });
 
     test("a correction gets the room that is left, and none is tried without any", async () => {

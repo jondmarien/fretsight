@@ -209,10 +209,11 @@ export class EndpointClient {
   }
 
   /** Ollama gives a model little room unless told otherwise, and says how much only here. */
-  async #contextTokens({ url, apiKey, model }: EndpointAccess): Promise<number | null> {
+  async #contextTokens({ url, model }: EndpointAccess): Promise<number | null> {
     if (!url.endsWith("/v1")) return null;
     try {
-      const response = await this.#get(`${url.slice(0, -"/v1".length)}/api/ps`, apiKey);
+      // Without the key: this is outside the address it belongs to, and Ollama itself asks for none.
+      const response = await this.#get(`${url.slice(0, -"/v1".length)}/api/ps`, null);
       const loaded = LoadedSchema.safeParse(parseJson(await readBody(response))).data?.models;
       const names = [model, `${model}:latest`];
       return loaded?.find(({ name }) => names.includes(name))?.context_length ?? null;
@@ -312,6 +313,8 @@ function readAnswer(body: string, { noThinking }: Manner): ChatAttempt {
       // Not a word of an answer: it has thought until there was no room left.
       ...(noThinking && text.trim() === "" && { about: "thinking" }),
     };
+  if (text.trim() === "")
+    return { ok: false, code: "astra_failed", detail: "empty", about: "unknown" };
   return {
     ok: true,
     text,

@@ -119,6 +119,19 @@ describe("the key", () => {
     expect(await keyUsed()).toBeNull();
   });
 
+  test("can be deleted alone, which chooses nothing and changes nothing else", async () => {
+    await save({ key: KEY, checkSongs: true });
+    await saveOpenAiKey();
+    const response = await player.send("DELETE", "/api/astra/endpoint/key");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      source: "own",
+      endpoint: { url: URL_A, model: "small:4b", checkSongs: true, hasKey: false },
+    });
+    await choose("endpoint");
+    expect(await keyUsed()).toBeNull();
+  });
+
   test("is deleted with a new address, and does not come back with the old one", async () => {
     await save({ key: KEY });
     await save({ url: URL_B });

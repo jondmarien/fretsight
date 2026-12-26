@@ -23,7 +23,7 @@ function chordsOf(song: SongAnalysis): Map<number, string[]> {
 }
 
 /** The whole song as one line of chords per section, so the model knows what surrounds the bars. */
-function outline(song: SongAnalysis): string[] {
+function outline(song: SongAnalysis, near: BarRange): string[] {
   const chords = Map.groupBy(song.chords, (chord) => chord.bar);
   const bars = (start: number, end: number): string =>
     song.bars
@@ -34,10 +34,14 @@ function outline(song: SongAnalysis): string[] {
     song.sections.length > 0
       ? song.sections
       : [{ name: "Song", startBar: 0, endBar: song.bars.length }];
-  return sections.map(
-    ({ name, startBar, endBar }) =>
-      `${quoted(name)} bars ${startBar + 1}-${endBar}: ${bars(startBar, endBar)}`,
-  );
+  return sections.map(({ name, startBar, endBar }) => {
+    const start = Math.max(startBar, near.start);
+    const end = Math.min(endBar, near.end);
+    const title = `${quoted(name)} bars ${startBar + 1}-${endBar}`;
+    if (start >= end) return title;
+    const part = start > startBar || end < endBar ? `, here ${start + 1}-${end}` : "";
+    return `${title}${part}: ${bars(start, end)}`;
+  });
 }
 
 function shapes(song: SongAnalysis): string[] {
@@ -58,6 +62,7 @@ export function songText(
   arrangementId: ArrangementId,
   range: BarRange,
   maxCharacters = MAX_TAB_CHARACTERS,
+  chordsNearby = Infinity,
 ): { text: string; shown: BarRange } {
   const { tab, end } = tabLines(song, arrangementId, range, maxCharacters);
   const { key, tuning } = song;
@@ -69,7 +74,7 @@ export function songText(
     `tuning, string 1 to 6: ${tuning.strings.map((pitch) => noteName(pitch)).join(" ")}, capo: ${song.capo}`,
     ...shapes(song),
     `OUTLINE, sounding chords, ${song.bars.length} bars`,
-    ...outline(song),
+    ...outline(song, { start: range.start - chordsNearby, end: end + chordsNearby }),
     `TAB of the "${arrangementId}" arrangement, bars ${range.start + 1} to ${end}`,
     ...tab,
     "</song>",

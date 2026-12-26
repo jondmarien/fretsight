@@ -165,6 +165,7 @@ export const ServerConfigSchema = z.object({
  *   PATCH  /api/astra                 AstraSettings -> AstraStatus
  *   PUT    /api/astra/endpoint        SaveEndpoint -> AstraStatus, and Plucky uses it from then on
  *   DELETE /api/astra/endpoint        AstraStatus
+ *   DELETE /api/astra/endpoint/key    AstraStatus. Everything else about it stays
  *   POST   /api/astra/endpoint/test   TestEndpoint -> EndpointTest. Saves nothing
  *   PUT    /api/astra/provider        AstraProvider -> AstraStatus
  *   GET    /api/users                 UserView[], admin only

@@ -60,6 +60,11 @@ const deleteEndpointRoute = createRoute({
   path: "/endpoint",
   responses: status,
 });
+const deleteEndpointKeyRoute = createRoute({
+  method: "delete",
+  path: "/endpoint/key",
+  responses: status,
+});
 const testEndpointRoute = createRoute({
   method: "post",
   path: "/endpoint/test",
@@ -96,6 +101,7 @@ export const astraRoutes = (
       c.json(accounts.saveEndpoint(c.var.user.id, c.req.valid("json")), 200),
     )
     .openapi(deleteEndpointRoute, (c) => c.json(accounts.deleteEndpoint(c.var.user.id), 200))
+    .openapi(deleteEndpointKeyRoute, (c) => c.json(accounts.deleteEndpointKey(c.var.user.id), 200))
     .openapi(testEndpointRoute, async (c) => {
       testLimiter.take(c.var.user.id);
       allowSlowReply(c);

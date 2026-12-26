@@ -44,21 +44,18 @@ export function OwnAi({ status }: { status: AstraStatus }) {
     mutationFn: async (asked: { url: string; model: string }) =>
       api.testEndpoint({ url: asked.url, model: asked.model || null, ...typedKey() }),
   });
-  const save = useAstraChange((endpointKey: "typed" | "none") =>
-    api.saveEndpoint({
-      url,
-      model: model.trim(),
-      checkSongs,
-      ...(endpointKey === "none" ? { key: null } : typedKey()),
-    }),
+  const save = useAstraChange(() =>
+    api.saveEndpoint({ url, model: model.trim(), checkSongs, ...typedKey() }),
   );
+  const forgetKey = useAstraChange(() => api.deleteEndpointKey());
   const remove = useAstraChange(() => api.deleteEndpoint());
-  const busy = test.isPending || save.isPending || remove.isPending;
+  const busy = test.isPending || save.isPending || forgetKey.isPending || remove.isPending;
 
   /** What was said before was about something else. */
   const changed = (): void => {
     test.reset();
     save.reset();
+    forgetKey.reset();
     setNews("");
     setBadAddress(false);
     setNoModel(false);
@@ -68,15 +65,15 @@ export function OwnAi({ status }: { status: AstraStatus }) {
     setBadAddress(!good);
     return good;
   };
-  const submit = (key: "typed" | "none", done: string): void => {
+  const submit = (): void => {
     setNews("");
     setNoModel(model.trim() === "");
     if (!hasAddress() || model.trim() === "") return;
-    save.mutate(key, {
+    save.mutate(undefined, {
       onSuccess: (next) => {
         form.current?.reset();
         setUrl(next.endpoint?.url ?? url);
-        setNews(done);
+        setNews("Saved. Plucky uses your own AI from now on.");
       },
     });
   };
@@ -98,7 +95,7 @@ export function OwnAi({ status }: { status: AstraStatus }) {
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          submit("typed", "Saved. Plucky uses your own AI from now on.");
+          submit();
         }}
       >
         <div className="grid gap-2">
@@ -160,7 +157,12 @@ export function OwnAi({ status }: { status: AstraStatus }) {
               type="button"
               className="link justify-self-start text-sm"
               disabled={busy}
-              onClick={() => submit("none", "The key is deleted from this server.")}
+              onClick={() => {
+                setNews("");
+                forgetKey.mutate(undefined, {
+                  onSuccess: () => setNews("The key is deleted from this server."),
+                });
+              }}
               data-testid="own-ai-key-delete"
             >
               Delete the saved key
@@ -277,6 +279,7 @@ export function OwnAi({ status }: { status: AstraStatus }) {
       </form>
       {test.error ? <Problem>{failureMessage(test.error)}</Problem> : null}
       {save.error ? <Problem>{failureMessage(save.error)}</Problem> : null}
+      {forgetKey.error ? <Problem>{failureMessage(forgetKey.error)}</Problem> : null}
       {remove.error ? <Problem>{failureMessage(remove.error)}</Problem> : null}
       {result?.tone === "bad" ? (
         <Problem testId="own-ai-problem">

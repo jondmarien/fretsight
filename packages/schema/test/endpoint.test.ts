@@ -24,6 +24,8 @@ test.each([
   "http://name:secret@localhost/v1",
   "http://localhost/v1?key=secret",
   "http://localhost/v1#x",
+  "http://localhost/v1?",
+  "http://localhost/v1#",
 ])("%p is not", (text) => {
   expect(endpointUrl(text)).toBeNull();
   expect(EndpointUrlSchema.safeParse(text).success).toBe(false);

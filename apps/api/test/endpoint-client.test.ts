@@ -240,6 +240,17 @@ describe("a test of the connection", () => {
     ]);
   });
 
+  test("keeps the key within the address, although Ollama's list is beside it", async () => {
+    fake.next(completion({ ok: true }));
+    await client.test({ ...access, apiKey: "secret", model: "small:4b" });
+    expect(fake.asked.map(({ key }) => key)).toEqual(["Bearer secret", null]);
+  });
+
+  test("an empty answer is no answer", async () => {
+    fake.next(completion(""), completion(" \n"));
+    expect(await check()).toMatchObject({ problem: "astra_failed", contextTokens: null });
+  });
+
   test("without a model only lists them", async () => {
     expect(await check(null)).toMatchObject({ models: ["small:4b", "big:30b"], problem: null });
     expect(fake.sent).toEqual([]);
@@ -301,6 +312,15 @@ describe("answers around the JSON", () => {
 
   test("a missing list is an empty one, a missing text stays missing", () => {
     expect(JSON.parse(jsonIn("{}", schema))).toEqual({ note: null, list: [] });
+  });
+
+  test("a list that is missing further inside stays missing, because empty means something there", () => {
+    const item = {
+      type: "object",
+      properties: { bar: { type: "integer" }, beats: { type: "array" } },
+    };
+    const bars = { type: "object", properties: { bars: { type: "array", items: item } } };
+    expect(JSON.parse(jsonIn('{"bars":[{"bar":2}]}', bars))).toEqual({ bars: [{ bar: 2 }] });
   });
 
   test("what is no JSON stays as it is", () => {

@@ -65,19 +65,26 @@ interface Shape {
   anyOf?: Shape[];
 }
 
-/** Without a schema to hold it, a model adds fields, and leaves out those with nothing in them. */
-function fitted(value: unknown, shape: Shape): unknown {
+/**
+ * Without a schema to hold it, a model adds fields, and leaves out those with nothing in them. Only of
+ * the whole answer is a missing list an empty one: a bar without beats would be silence.
+ */
+function fitted(value: unknown, shape: Shape, isInside = false): unknown {
   const { items, properties } = shape.anyOf?.find((option) => option.properties) ?? shape;
-  if (Array.isArray(value)) return items ? value.map((item) => fitted(item, items)) : value;
+  if (Array.isArray(value)) return items ? value.map((item) => fitted(item, items, true)) : value;
   if (typeof value !== "object" || value === null || !properties) return value;
   const given = new Map(Object.entries(value));
   return Object.fromEntries(
     Object.entries(properties).map(([name, part]) => [
       name,
-      given.has(name) ? fitted(given.get(name), part) : nothing(part),
+      given.has(name) ? fitted(given.get(name), part, true) : nothing(part, isInside),
     ]),
   );
 }
 
-const nothing = ({ type, anyOf }: Shape): unknown =>
-  type === "array" ? [] : anyOf?.some((option) => option.type === "null") ? null : undefined;
+const nothing = ({ type, anyOf }: Shape, isInside: boolean): unknown =>
+  type === "array" && !isInside
+    ? []
+    : anyOf?.some((option) => option.type === "null")
+      ? null
+      : undefined;

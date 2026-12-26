@@ -82,6 +82,8 @@ export interface Api {
   changeAstra(settings: AstraSettings): Promise<AstraStatus>;
   saveEndpoint(endpoint: SaveEndpoint): Promise<AstraStatus>;
   deleteEndpoint(): Promise<AstraStatus>;
+  /** Everything else about it stays. */
+  deleteEndpointKey(): Promise<AstraStatus>;
   /** Saves nothing. */
   testEndpoint(endpoint: TestEndpoint): Promise<EndpointTest>;
   chooseProvider(provider: AstraProvider): Promise<AstraStatus>;
@@ -181,6 +183,7 @@ export function createApi(request: Fetch = send, sendFile: SendFile = sendOne): 
     changeAstra: (settings) => read(AstraStatusSchema, "PATCH", "/api/astra", settings),
     saveEndpoint: (endpoint) => read(AstraStatusSchema, "PUT", "/api/astra/endpoint", endpoint),
     deleteEndpoint: () => read(AstraStatusSchema, "DELETE", "/api/astra/endpoint"),
+    deleteEndpointKey: () => read(AstraStatusSchema, "DELETE", "/api/astra/endpoint/key"),
     testEndpoint: (endpoint) =>
       read(EndpointTestSchema, "POST", "/api/astra/endpoint/test", endpoint),
     chooseProvider: (provider) =>

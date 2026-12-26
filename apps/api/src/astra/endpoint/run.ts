@@ -72,6 +72,8 @@ export class EndpointSession {
       this.deps.log.warn("endpoint call", { purpose, outcome: "endpoint_unreachable" });
       throw new AstraError("endpoint_unreachable");
     }
+    // Looking took a moment, and nothing about the song may leave after a change of mind.
+    if (!mayContinue()) throw new AstraError("astra_unavailable");
     const start = performance.now();
     const timeoutMs = Math.floor(this.#deadline - start);
     if (timeoutMs < MIN_CALL_MS) throw new AstraError("endpoint_slow");

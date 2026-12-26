@@ -169,6 +169,12 @@ export class AstraAccounts {
     return this.deps.endpoints.test({ url, model, apiKey: key === undefined ? kept : key, signal });
   }
 
+  /** Changes nothing else, so whoever uses their OpenAI key goes on doing so. */
+  deleteEndpointKey(userId: string): AstraStatus {
+    if (this.#settings(userId)?.endpointSealedKey) this.#save(userId, { endpointSealedKey: null });
+    return this.status(userId);
+  }
+
   /** Goes back to the OpenAI key, if there is one. */
   deleteEndpoint(userId: string): AstraStatus {
     if (this.#settings(userId)?.endpointUrl)

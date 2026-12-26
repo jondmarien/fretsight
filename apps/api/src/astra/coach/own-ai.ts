@@ -17,6 +17,8 @@ import type { BarRange } from "./song-text.ts";
 const ROOM: Room = { changedBars: 8, tabCharacters: 5000, thinkingTokens: 0 };
 /** With less tab than this there would be nothing left to talk about. */
 const MIN_TAB_CHARACTERS = 300;
+/** How many bars around the tab keep their chords, when those of the whole song leave no room for it. */
+const CHORDS_NEARBY = [undefined, 16, 4];
 const MAX_HISTORY = 4;
 /** What was said last, and what it was said to. */
 const MIN_HISTORY = 2;
@@ -36,7 +38,8 @@ Say that you changed something only when it is in bars or chords, and never writ
 const TIME = String.raw`[0-9]{1,2}(\.5)?`;
 const NOTE = `[1-6]:[0-9]{1,2}[pima]?(/(${TechniqueSchema.options.join("|")}))?`;
 const BEAT = String.raw`^${TIME}\+${TIME}( (down|up))?( ${NOTE}){1,6}$`;
-const SYMBOL = String.raw`^(N\.C\.|[A-G][#b]?[A-Za-z0-9#+()/-]{0,12})$`;
+/** As `ChordSymbolSchema`, but with an end, or a small model may never find one. */
+const SYMBOL = String.raw`^(N\.C\.|[A-G][#b]?[A-Za-z0-9#+(),°ø-]{0,14}(/[A-G][#b]?)?)$`;
 
 /** The shape of the answer with the rules that a server can hold a model to while it writes. */
 function schemaFor(song: SongAnalysis, { start, end }: BarRange): Record<string, unknown> {
@@ -89,12 +92,16 @@ export function ownAiRequest(
   question: Omit<CoachRequest, "revision">,
   draft: SongAnalysis | null = null,
 ): { request: AstraRequest; shown: BarRange } {
-  for (let { tabCharacters } = ROOM; ; tabCharacters = Math.floor(tabCharacters * 0.85)) {
-    const turns = tabCharacters === ROOM.tabCharacters ? MAX_HISTORY : MIN_HISTORY;
-    const built = requestWith(song, question, draft, { ...ROOM, tabCharacters }, turns);
-    if (roomLeft(chatRequest(built.request)) >= 0 || tabCharacters < MIN_TAB_CHARACTERS)
-      return built;
+  let built = requestWith(song, question, draft, ROOM, MAX_HISTORY);
+  for (const chordsNearby of CHORDS_NEARBY) {
+    let { tabCharacters } = ROOM;
+    while (roomLeft(chatRequest(built.request)) < 0 && tabCharacters >= MIN_TAB_CHARACTERS) {
+      tabCharacters = Math.floor(tabCharacters * 0.85);
+      const room = { ...ROOM, tabCharacters, chordsNearby };
+      built = requestWith(song, question, draft, room, MIN_HISTORY);
+    }
   }
+  return built;
 }
 
 function requestWith(

@@ -79,6 +79,8 @@ const SCHEMA = {
 export interface Room {
   changedBars: number;
   tabCharacters: number;
+  /** Leaves the chords of bars further away out of the outline. */
+  chordsNearby?: number | undefined;
   /** Hidden thinking before the answer. */
   thinkingTokens: number;
 }
@@ -117,12 +119,12 @@ export function coachRequest(
   { arrangement, range, history, message }: Omit<CoachRequest, "revision">,
   /** The song as the proposal that is still open would make it. */
   draft: SongAnalysis | null = null,
-  { changedBars, tabCharacters, thinkingTokens }: Room = ROOM,
+  { changedBars, tabCharacters, chordsNearby, thinkingTokens }: Room = ROOM,
 ): { request: AstraRequest; shown: BarRange } {
   const wanted = range
     ? { start: range.startBar, end: range.endBar }
     : { start: 0, end: song.bars.length };
-  const { text, shown } = songText(song, arrangement, wanted, tabCharacters);
+  const { text, shown } = songText(song, arrangement, wanted, tabCharacters, chordsNearby);
   const scope = range
     ? `The player selected ${barsIn(wanted)}.`
     : "The player selected nothing, so this is about the whole song.";

@@ -8,7 +8,8 @@ import { z } from "zod";
 export function endpointUrl(text: string): string | null {
   const url = URL.parse(text.trim());
   if (!url || !/^https?:$/.test(url.protocol)) return null;
-  if (url.username || url.password || url.search || url.hash) return null;
+  // A lone ? or # counts too, and `search` and `hash` are empty then.
+  if (url.username || url.password || /[?#]/.test(url.href)) return null;
   return url.href.replace(/\/+$/, "");
 }
 
