@@ -10,7 +10,7 @@
 
 Listen for the chorus at 0:27. You’ll hear the same bar twice, first as written and then with the coach’s easier picking pattern.
 
-Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time, with the lyrics if you like. Then ask the built-in coach to make it easier. **Free, always.** Self-hosted, and it runs on a normal CPU.
+Give it a YouTube link, an audio or video file, or a mic recording. It works out the chords, writes strumming and fingerpicking tabs, suggests a tuning and capo, and plays along with you in time, with the lyrics if you like. Then ask the built-in coach to make it easier. **Free to self-host, source on GitHub.** It runs on a normal CPU.
 
 [![CI](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml/badge.svg)](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml)
 [![Runtime: Bun 1.5](https://img.shields.io/badge/runtime-Bun_1.5-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
@@ -453,7 +453,7 @@ This app helps you to learn songs you love. Musicians wrote those songs, so we w
 
 Do you run a server for others? [Read this first](docs/legal/self-hosting.md). The [paperwork](docs/legal/README.md) has drafts of the terms, the privacy policy and the copyright page.
 
-**Is this open source?** Not in the strict sense, because the licence does not allow commercial use. You can read all of the code, change it and host it yourself for free. Versions from before 26 December 2026 were MIT, and copies of those stay MIT.
+**Is this open source?** We say "free to self-host, source on GitHub". The strict meaning of open source includes commercial use, and the licence does not allow that. You can read all of the code, change it and host it yourself for free. Versions from before 26 December 2026 were MIT, and copies of those stay MIT.
 
 ## 🔒 Non-negotiables
 

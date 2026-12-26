@@ -4,7 +4,7 @@ This app
 --------
 PolyForm Noncommercial License 1.0.0
 https://polyformproject.org/licenses/noncommercial/1.0.0
-Required Notice: Copyright (c) 2026 jondmarien (https://github.com/jondmarien/fretsight)
+Required Notice: Copyright (c) 2026 Jonathan Marien (https://github.com/jondmarien/fretsight)
 
 This app is built with the work of others. Their licences follow. This file is made by scripts/notices.ts.
 

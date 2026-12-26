@@ -144,7 +144,7 @@ try {
     c.height = 904;
     box(0, 0, 1920, 904, "#111b16");
     type("Hear a song. See how to play it.", 180, 505, 79, "#f6f3e7");
-    type("Open source. Self-hosted.", 180, 616, 60, "#c4cec0", "Atkinson", 520);
+    type("Free to self-host, source on GitHub.", 180, 616, 60, "#c4cec0", "Atkinson", 520);
     box(180, 693, 1140, 130, "#fc9329", 20);
     type("github.com/jondmarien/fretsight", 222, 779, 66, "#271b11", "Atkinson", 730);
     save("outro");
