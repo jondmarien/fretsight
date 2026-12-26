@@ -30,7 +30,7 @@ const HINTS: Record<LevelHint, string> = {
 
 const STOP_EARLY_MS = 1000;
 
-export function FromMicrophone({ config, onCreated }: NewSongProps) {
+export function FromMicrophone({ config, askPromise, onCreated }: NewSongProps) {
   // The recorder stops a moment after its limit, and the server refuses anything over its own.
   const maxMs = (config?.maxDurationMs ?? DEFAULT_MAX_MS) - STOP_EARLY_MS;
   const [recorder, setRecorder] = useState<MicRecorder | null>(null);
@@ -46,12 +46,19 @@ export function FromMicrophone({ config, onCreated }: NewSongProps) {
       <h2 id="from-mic" className="font-semibold">
         Play it yourself
       </h2>
-      {recorder ? <Take recorder={recorder} config={config} onCreated={onCreated} /> : null}
+      {recorder ? (
+        <Take recorder={recorder} config={config} askPromise={askPromise} onCreated={onCreated} />
+      ) : null}
     </section>
   );
 }
 
-function Take({ recorder, config, onCreated }: NewSongProps & { recorder: MicRecorder }) {
+function Take({
+  recorder,
+  config,
+  askPromise,
+  onCreated,
+}: NewSongProps & { recorder: MicRecorder }) {
   const mic = useStore(recorder.state, (state) => state.mic);
   const upload = useUpload(config, onCreated);
   const [title, setTitle] = useState("");
@@ -83,9 +90,16 @@ function Take({ recorder, config, onCreated }: NewSongProps & { recorder: MicRec
             <button
               type="button"
               className="btn btn-main"
-              onClick={() =>
-                upload.send({ file: mic.blob, title: title.trim(), source: "recording" })
-              }
+              onClick={() => {
+                const promise = askPromise();
+                if (promise)
+                  upload.send({
+                    file: mic.blob,
+                    title: title.trim(),
+                    source: "recording",
+                    promise,
+                  });
+              }}
               data-testid="recording-use"
             >
               Use this take

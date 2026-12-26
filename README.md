@@ -439,7 +439,7 @@ This app helps you to learn songs you love. Musicians wrote those songs, so we w
 - Musicians and publishers have a way to complain, and get an answer.
 - People who keep breaking the rules lose their account.
 
-> **We are not done yet.** The confirmation, the complaints page, closing accounts and deleting your own account are still being built. [This list](docs/legal/README.md#before-a-public-server-opens) shows what is left. Until then, please do not open a server to the public.
+> **We are not done yet.** The complaints page, closing accounts and deleting your own account are still being built. [This list](docs/legal/README.md#before-a-public-server-opens) shows what is left. Until then, please do not open a server to the public.
 
 Do you run a server for others? [Read this first](docs/legal/self-hosting.md). The [paperwork](docs/legal/README.md) has drafts of the terms, the privacy policy and the copyright page.
 

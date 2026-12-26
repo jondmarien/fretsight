@@ -175,6 +175,7 @@ class Fail(BaseModel):
         "rate_limited",
         "too_many_jobs",
         "storage_full",
+        "promise_needed",
         "audio_expired",
         "youtube_unavailable",
         "youtube_blocked",

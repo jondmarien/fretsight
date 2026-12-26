@@ -115,7 +115,7 @@ test.each(["youtube_blocked", "youtube_unavailable", "ytdlp_disabled"])(
   async (code) => {
     const owner = await harness.client("a@example.com");
     const url = `https://youtu.be/${VIDEO_ID}`;
-    const created = await owner.json("POST", "/api/songs/youtube", { url });
+    const created = await owner.json("POST", "/api/songs/youtube", { url, promise: 1 });
     const { id } = (await created.json()) as { id: string };
     await harness.worker.fail(await harness.worker.lease(), code);
     expect(await owner.song(id)).toMatchObject({
@@ -124,7 +124,7 @@ test.each(["youtube_blocked", "youtube_unavailable", "ytdlp_disabled"])(
       job: null,
       youtube: { videoId: VIDEO_ID },
     });
-    await owner.send("PUT", `/api/songs/${id}/audio`, { body: "from my disk" });
+    await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "from my disk" });
     const lease = await harness.worker.lease();
     expect(lease).toMatchObject({ kind: "analyze", source: { type: "file" } });
   },

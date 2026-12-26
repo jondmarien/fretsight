@@ -124,6 +124,28 @@
     accent-color: var(--ink);
   }
 
+  .promise {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 62ch);
+    gap: 0.25rem 0.75rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--raised);
+  }
+  .promise[data-missing] {
+    border-color: var(--danger);
+  }
+  .promise input {
+    width: 1.375rem;
+    height: 1.375rem;
+    margin-top: 0.125rem;
+    accent-color: var(--ink);
+  }
+  .promise p {
+    grid-column: 2;
+  }
+
   .notice {
     display: flex;
     flex-wrap: wrap;

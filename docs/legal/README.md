@@ -16,7 +16,7 @@ The texts describe the app as it has to be by then. Each of these must be true f
 
 | | Now |
 | --- | --- |
-| The upload promise is asked every time and kept with its date | Not built |
+| The upload promise is asked every time and kept with its date | Done |
 | Public links to tabs are gone | Done |
 | People can delete their account, with everything in it | Not built |
 | The person who runs the server can remove any one song and close an account | Partly: only audio can be removed |

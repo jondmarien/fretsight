@@ -7,6 +7,11 @@ test("records from the microphone", async ({ player: page }) => {
   await page.waitForTimeout(2_000);
   await page.getByTestId("record-stop").click();
   await expect(page.getByTestId("recording-preview")).toBeVisible();
+  // Asked for a take of one's own too, and it does not get lost over it.
+  await page.getByTestId("recording-use").click();
+  await expect(page.getByRole("alert")).toContainText("Confirm this first");
+  await expect(page.getByTestId("promise")).toBeFocused();
+  await page.getByTestId("promise").check();
   await page.getByTestId("recording-use").click();
   await page.waitForURL(/\/songs\//);
   await scoreReady(page);
@@ -27,4 +32,31 @@ test("rejects links that are not YouTube videos", async ({ player: page }) => {
     await expect(page.getByText("That is not a link to a YouTube video.")).toBeVisible();
     await expect(page).toHaveURL(/\/new/);
   }
+});
+
+test("no song is taken without the promise, and it is asked again for the next one", async ({
+  player: page,
+}) => {
+  let sent = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes("/api/songs/")) sent++;
+  });
+  await page.goto("/new");
+  const box = page.getByTestId("promise");
+  await expect(box).not.toBeChecked();
+  // The file picker does not even open.
+  let pickers = 0;
+  page.on("filechooser", () => pickers++);
+  await page.getByRole("button", { name: "Choose a file" }).click();
+  await expect(page.getByRole("alert")).toContainText("Confirm this first");
+  await expect(box).toBeFocused();
+  await page.getByTestId("youtube-url").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await page.getByTestId("youtube-submit").click();
+  await expect(page).toHaveURL(/\/new/);
+  expect([sent, pickers]).toEqual([0, 0]);
+
+  await upload(page);
+  expect(sent).toBe(1);
+  await page.goto("/new");
+  await expect(box).not.toBeChecked();
 });

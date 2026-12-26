@@ -30,6 +30,7 @@ export const ErrorCodeSchema = z.enum([
   "rate_limited",
   "too_many_jobs",
   "storage_full",
+  "promise_needed",
   "audio_expired",
   "youtube_unavailable",
   "youtube_blocked",
@@ -122,7 +123,11 @@ export const SongDetailSchema = SongSummarySchema.extend({
   astra: AstraRunSchema.nullable(),
 });
 
-export const CreateYouTubeSongSchema = z.strictObject({ url: z.string().min(1).max(500) });
+export const CreateYouTubeSongSchema = z.strictObject({
+  url: z.string().min(1).max(500),
+  /** `UPLOAD_PROMISE.version`. Without it the answer is `promise_needed`. */
+  promise: z.unknown().optional(),
+});
 export const PatchSongSchema = z.strictObject({
   revision: z.int().min(0),
   edits: z.array(EditSchema).min(1).max(100),

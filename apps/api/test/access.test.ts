@@ -26,7 +26,7 @@ test("every song route answers 404 for someone else's song, exactly as for a mis
       ["patch", () => other.json("PATCH", path, patch)],
       ["rearrange", () => other.json("POST", `${path}/rearrange`, rearrange)],
       ["retry", () => other.send("POST", `${path}/retry`)],
-      ["audio", () => other.send("PUT", `${path}/audio`, { body: "abc" })],
+      ["audio", () => other.send("PUT", `${path}/audio?promise=1`, { body: "abc" })],
       ["delete", () => other.send("DELETE", path)],
     ];
   };

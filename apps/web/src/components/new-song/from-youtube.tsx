@@ -1,4 +1,4 @@
-import type { ServerConfig } from "@fretsight/schema";
+import type { Promised, ServerConfig } from "@fretsight/schema";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../lib/api/client.ts";
@@ -8,16 +8,19 @@ import { failureMessage } from "../../lib/messages.ts";
 import { Field } from "../ui/field.tsx";
 
 export interface NewSongProps {
+  /** The promise for this song, or null while it is missing. The page then shows what to do. */
+  askPromise: () => Promised | null;
   config: ServerConfig | undefined;
   onCreated: (songId: string) => void;
 }
 
-export function FromYouTube({ config, onCreated }: NewSongProps) {
+export function FromYouTube({ config, askPromise, onCreated }: NewSongProps) {
   const [url, setUrl] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const client = useQueryClient();
   const create = useMutation({
-    mutationFn: (link: string) => api.createFromYouTube(link),
+    mutationFn: ({ link, promise }: { link: string; promise: Promised }) =>
+      api.createFromYouTube(link, promise),
     onSuccess: () => client.invalidateQueries({ queryKey: songsQuery.queryKey, exact: true }),
   });
 
@@ -27,9 +30,13 @@ export function FromYouTube({ config, onCreated }: NewSongProps) {
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (looksLikeYouTube(url))
-          create.mutate(url.trim(), { onSuccess: (song) => onCreated(song.id) });
-        else setProblem("That is not a link to a YouTube video.");
+        if (!looksLikeYouTube(url)) {
+          setProblem("That is not a link to a YouTube video.");
+          return;
+        }
+        const promise = askPromise();
+        if (promise)
+          create.mutate({ link: url.trim(), promise }, { onSuccess: (song) => onCreated(song.id) });
       }}
     >
       <Field

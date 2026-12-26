@@ -50,8 +50,11 @@ test("the admin deletes audio, the song says so, and new audio brings it back", 
   await expect(notice).toHaveAttribute("data-reason", "removed");
   await expect(page.getByTestId("play")).toBeDisabled();
 
-  await notice
-    .locator("input[type=file]")
+  await notice.getByTestId("attach-audio").click();
+  const dialog = page.getByTestId("attach-dialog");
+  await dialog.getByTestId("promise").check();
+  await dialog
+    .getByTestId("attach-audio-input")
     .setInputFiles({ name: "again.wav", mimeType: "audio/wav", buffer: toneWav() });
   await expect(notice).toHaveCount(0);
   await expect(page.getByTestId("play")).toBeEnabled();

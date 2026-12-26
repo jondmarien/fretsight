@@ -296,7 +296,7 @@ test("with two jobs on one song, the newest one is shown", async () => {
   const { owner, id } = await readySong(harness);
   await owner.json("POST", `/api/songs/${id}/rearrange`, { revision: 1, ...request });
   harness.advance(1000);
-  await owner.send("PUT", `/api/songs/${id}/audio`, { body: "new audio" });
+  await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "new audio" });
   expect((await owner.song(id)).job?.kind).toBe("separate");
   harness.advance(1000);
   await owner.json("POST", `/api/songs/${id}/rearrange`, { revision: 1, ...request });
@@ -313,7 +313,9 @@ test("a request far larger than any edit is refused", async () => {
 test("new audio for a ready song rebuilds only the tracks", async () => {
   const { owner, id } = await readySong(harness);
   const before = await owner.song(id);
-  const response = await owner.send("PUT", `/api/songs/${id}/audio`, { body: "new audio" });
+  const response = await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, {
+    body: "new audio",
+  });
   expect(await response.json()).toMatchObject({ status: "ready", job: { kind: "separate" } });
   harness.advance(1000);
 
@@ -334,7 +336,7 @@ test("new audio for a ready song rebuilds only the tracks", async () => {
 test("rebuilding the tracks without sending any is refused and keeps the old ones", async () => {
   const { owner, id } = await readySong(harness);
   const before = await owner.song(id);
-  await owner.send("PUT", `/api/songs/${id}/audio`, { body: "new audio" });
+  await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "new audio" });
   const lease = await harness.worker.lease();
   expect((await harness.worker.complete(lease, null)).status).toBe(400);
   await harness.worker.fail(lease, "internal");
@@ -346,7 +348,7 @@ test("rebuilding the tracks without sending any is refused and keeps the old one
 
 test("a tuning change that finishes does not hide why the audio failed meanwhile", async () => {
   const { owner, id } = await readySong(harness);
-  await owner.send("PUT", `/api/songs/${id}/audio`, { body: "new audio" });
+  await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "new audio" });
   await owner.json("POST", `/api/songs/${id}/rearrange`, { revision: 1, ...request });
   const light = await harness.worker.lease(["rearrange"]);
   await harness.worker.fail(await harness.worker.lease(["separate"]), "unsupported_media");
@@ -375,7 +377,7 @@ test("retry runs a failed song again, and only a failed one", async () => {
 
 test("deleting a song removes its rows and files", async () => {
   const { owner, id } = await readySong(harness);
-  await owner.send("PUT", `/api/songs/${id}/audio`, { body: "more audio" });
+  await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "more audio" });
   const lease = await harness.worker.lease();
   await harness.worker.track(lease, "original", "staged");
   expect(await harness.mediaFiles()).toHaveLength(4);
@@ -390,7 +392,7 @@ test("deleting a song removes its rows and files", async () => {
 test("active songs per user are limited, without holding back tuning changes", async () => {
   const { owner, id } = await readySong(harness);
   for (let i = 0; i < 3; i++) await owner.upload(`Song ${i}`);
-  const refused = await owner.send("POST", "/api/songs/upload", { body: "one too many" });
+  const refused = await owner.send("POST", "/api/songs/upload?promise=1", { body: "one too many" });
   expect(refused.status).toBe(429);
   expect(await harness.mediaFiles()).toHaveLength(5);
   const rearrange = await owner.json("POST", `/api/songs/${id}/rearrange`, {

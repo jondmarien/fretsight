@@ -1,4 +1,4 @@
-import type { ServerConfig } from "@fretsight/schema";
+import type { Promised, ServerConfig } from "@fretsight/schema";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -11,6 +11,7 @@ interface Take {
   file: Blob;
   title: string;
   source: "upload" | "recording";
+  promise: Promised;
 }
 
 const letGo = (): boolean => false;
@@ -25,11 +26,12 @@ export function useUpload(config: ServerConfig | undefined, onCreated: (id: stri
   const [progress, setProgress] = useState(0);
   const [tooLarge, setTooLarge] = useState(false);
   const upload = useMutation({
-    mutationFn: ({ file, title, source }: Take) => {
+    mutationFn: ({ file, title, source, promise }: Take) => {
       abort.current = new AbortController();
       return api.createFromFile(file, {
         title,
         source,
+        promise,
         onProgress: setProgress,
         signal: abort.current.signal,
       });

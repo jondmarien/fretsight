@@ -3,6 +3,7 @@ import { type Db, writeTransaction } from "../db/client.ts";
 import { job, song, stagedTrack, track } from "../db/schema.ts";
 import type { JobService } from "../jobs/service.ts";
 import { errorFields, type Logger } from "../log.ts";
+import { forgetOldPromises } from "../songs/promises.ts";
 import { forgetAudio } from "./storage.ts";
 import { DEFAULT_TIMEOUTS, type MediaStore } from "./store.ts";
 
@@ -19,6 +20,7 @@ interface SweepDeps {
 
 export async function sweep({ db, store, jobs, now }: SweepDeps): Promise<void> {
   jobs.reclaimExpired();
+  forgetOldPromises(db, now());
   await store.remove(expireMedia(db, now()));
   await store.remove(await findOrphans(db, store, now()));
 }

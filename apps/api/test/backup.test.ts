@@ -146,7 +146,7 @@ test("without audio, songs ask for the recording again", async () => {
   const cookie = await signIn(after, ADMIN);
   const song = (await (await as(after, cookie, `/api/songs/${id}`)).json()) as object;
   expect(song).toMatchObject({ status: "ready", tracks: [], audioRemoved: false });
-  const attached = await after.request(`/api/songs/${id}/audio`, {
+  const attached = await after.request(`/api/songs/${id}/audio?promise=1`, {
     method: "PUT",
     headers: { cookie, origin: ORIGIN },
     body: "again",

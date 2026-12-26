@@ -299,3 +299,27 @@ export const practiceTime = sqliteTable(
     index("practice_time_song_idx").on(table.songId),
   ],
 );
+
+/** What somebody confirmed when they added a song or a recording, and when. */
+export const uploadPromise = sqliteTable(
+  "upload_promise",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Not a reference on purpose: it outlives the song, because a complaint can come later. */
+    songId: text("song_id").notNull(),
+    /** As it was at that moment. */
+    title: text("title").notNull(),
+    /** Of the text, see `UPLOAD_PROMISE`. */
+    version: integer("version").notNull(),
+    createdAt: integer("created_at").notNull(),
+    songDeletedAt: integer("song_deleted_at"),
+  },
+  (table) => [
+    index("upload_promise_song_idx").on(table.songId),
+    index("upload_promise_user_idx").on(table.userId),
+    index("upload_promise_deleted_idx").on(table.songDeletedAt),
+  ],
+);

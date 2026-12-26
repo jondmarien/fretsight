@@ -165,7 +165,7 @@ export class Client {
   }
 
   async upload(title = "My song", bytes = "source audio"): Promise<SongDetail> {
-    const query = new URLSearchParams({ title, source: "upload" });
+    const query = new URLSearchParams({ title, source: "upload", promise: "1" });
     const response = await this.send("POST", `/api/songs/upload?${query}`, { body: bytes });
     if (response.status !== 201) throw new Error(`Upload failed: ${await response.text()}`);
     return response.json() as Promise<SongDetail>;

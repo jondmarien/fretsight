@@ -129,7 +129,7 @@ test("only the owner can ask, and a broken LRCLIB says so", async () => {
   await using harness = await createHarness({ deps: { fetcher } });
   const owner = await harness.client("a@example.com");
   const other = await harness.client("b@example.com");
-  const upload = await owner.send("POST", "/api/songs/upload", {
+  const upload = await owner.send("POST", "/api/songs/upload?promise=1", {
     body: new Uint8Array([1, 2, 3]),
     headers: { "content-type": "application/octet-stream" },
   });
