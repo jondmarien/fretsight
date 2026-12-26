@@ -56,7 +56,9 @@ test("an own AI is set up in Settings, and says what is wrong until it works", a
     await expect(page.getByTestId("own-ai-problem")).toHaveCount(0);
     await page.getByTestId("own-ai-test").click();
     await expect(page.getByTestId("own-ai-news")).toContainText("It works");
-    expect(new Set(ai.seen.map(({ key }) => key))).toEqual(new Set(["Bearer house-key"]));
+    // The key goes to the address it belongs to, and not to what Ollama has beside it.
+    for (const { path, key } of ai.seen)
+      expect(key, path).toBe(path.startsWith("/v1/") ? "Bearer house-key" : null);
 
     await expect(page.getByTestId("own-ai-songs")).not.toBeChecked();
     await page.getByTestId("own-ai-save").click();
@@ -66,6 +68,14 @@ test("an own AI is set up in Settings, and says what is wrong until it works", a
     await expect(page.getByTestId("own-ai-key")).toHaveValue("");
     await expect(page.getByTestId("own-ai")).toContainText("A key is saved for this address");
     await expect(page.locator("body")).not.toContainText("house-key");
+
+    // Only the key goes, not what somebody has typed but not saved.
+    await page.getByTestId("own-ai-model").fill("not saved");
+    await page.getByTestId("own-ai-key-delete").click();
+    await expect(page.getByTestId("own-ai-news")).toContainText("The key is deleted");
+    await expect(page.getByTestId("own-ai-key-delete")).toHaveCount(0);
+    await expect(page.getByTestId("own-ai-state")).toContainText("your own AI: small:4b");
+    await page.getByTestId("own-ai-model").fill("small:4b");
 
     await page.getByTestId("own-ai-songs").check();
     await page.getByTestId("own-ai-save").click();
